@@ -3477,3 +3477,7 @@ The controller report now checks 54 additional keyboard measurements. Each virtu
 ## Keyboard combinations on the interactive map
 
 The Windows controller input panel shows the key for each of the twelve buttons. Pick a square to see the keys for that combination or select buttons to build one. Toggling any of the four ignored XInput bits changes the Windows controller value without changing the displayed keys, raw value or delivered game bits. The key combinations come from software tests. Actual keyboards can limit simultaneous presses.
+
+## Windows controls with keyboard equivalents
+
+The README lists each key beside its controller button and the three numeric representations. Each green square represents one delivered combination shared by keyboard and controller. The map keeps the same 4,096 squares and the same two independent stick ranges. The hardware requirements remain open.

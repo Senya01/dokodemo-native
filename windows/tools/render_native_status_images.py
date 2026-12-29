@@ -251,7 +251,7 @@ def topic_results(columns):
     return "".join(result)
 
 
-def draw_controller(svg, left, top, counts, buttons):
+def draw_controller(svg, left, top, counts, buttons, keys):
     """Expand checked software inputs without counting them as hardware tests."""
     muted = "#aec6db"
     green, blue = "#39b873", "#84bdc8"
@@ -272,12 +272,13 @@ def draw_controller(svg, left, top, counts, buttons):
 
     table = left+width+9
     svg.append(rectangle(table, top, 347, height, "#1b242c"))
-    for offset, label in ((10, "Button"), (146, "Windows"), (222, "Raw"), (291, "Game")):
+    for offset, label in ((10, "Button"), (116, "Key"), (172, "XInput"), (232, "Raw"), (291, "Game")):
         svg.append(text(table+offset, top+17, label, 12))
     for bit, name in enumerate(buttons):
         y = top+40+21*bit
         svg.append(text(table+10, y, name, 12, muted))
-        for offset, word in ((146, "host"), (222, "raw"), (291, "delivered")):
+        svg.append(text(table+116, y, keys[bit], 12, "#d8efff"))
+        for offset, word in ((172, "host"), (232, "raw"), (291, "delivered")):
             value = counts[f"{word}_{bit}"]
             svg.append(text(table+offset, y, f"0x{value:04X}", 12))
 
@@ -451,9 +452,10 @@ def map_svg(data: dict) -> str:
         heading = f"Windows controller input    {counts['windows_masks']:,} values · {counts['chords']:,} game combinations"
         top = section(bottom+18, heading, (("#39b873", "Game button combination"),
                                          ("#84bdc8", "Left stick output byte")))
-        bottom = draw_controller(svg, margin, top, counts, verification["controller"]["buttons"])
-        caption = (f"Each green square covers {counts['aliases']} Windows values. The stick test uses "
-                   f"{counts['axis_pairs']:,} pairs. Physical controller testing is separate.")
+        bottom = draw_controller(svg, margin, top, counts, verification["controller"]["buttons"],
+                                 verification["controller"]["keys"])
+        caption = (f"Each green square covers {counts['aliases']} Windows controller values and one keyboard combination. "
+                   "Physical controller testing is separate.")
         svg.append(text(margin, bottom+16, caption, 12, "#aec6db"))
         bottom += 27
     if verification.get("holds") and not progress["stale"]:
