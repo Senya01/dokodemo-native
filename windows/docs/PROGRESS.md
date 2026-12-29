@@ -3279,3 +3279,7 @@ The README groups early and later results in the same actor and source order. Th
 ## What opens the seven conversations
 
 The five catalog tests include every subset of two lessons about people, one activity and the first card interview. In the 112 comparisons, 75 combinations opened the conversation and 37 declined. Two Toro entries needed two people. A card counted as a person. Usagi’s entry required the interview in every tested combination. The checks exercise these four inputs with the original callbacks. Other words and relationships can have different effects.
+
+## The calendar input controls
+
+In Calendar conversations, choose An initial refusal. Select any of the seven affected entries to compare 16 households. The two name lessons, the activity and the card interview can be switched independently. Each square shows the result of a recorded run and the number of paths that returned.

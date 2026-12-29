@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
-from native_verification import (ROOT, actor_command_summary, calendar_decisions, cue_summary, load_json,
+from native_verification import (ROOT, actor_command_summary, calendar_decisions, calendar_inputs, cue_summary, load_json,
                                  outing_lessons, program_summary, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
@@ -278,6 +278,7 @@ def build(boot=None, record=RUN, local=None):
                                 if run and not status["stale"] and status["verified_targets"] else [])
     status["motion_sounds"] = cue_summary(run["tests"]) if status["actor_commands"] else []
     status["calendar_decisions"] = calendar_decisions(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
+    status["calendar_inputs"] = calendar_inputs(run["tests"]) if status["calendar_decisions"] else {}
     status["initial_calendar"] = (calendar_decisions(run["tests"], initial=True)
                                   if status["calendar_decisions"] else {})
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}

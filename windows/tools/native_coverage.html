@@ -309,6 +309,18 @@ dialog #close {display:block}
 #calendar [data-runs=many] {--shade:#49cc69}
 #calendar [data-runs=most] {--shade:#abed77}
 #calendar [data-runs=refused] {--shade:#efbe60}
+#calendar-inputs {margin:14px 0;padding:12px;background:var(--panel)}
+#calendar-inputs h3 {font-size:15px;margin:0}
+#calendar-inputs .input-controls {display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
+#calendar-inputs label {display:flex;align-items:center;gap:7px;cursor:pointer}
+#calendar-inputs input {width:17px;height:17px;margin:0;accent-color:var(--green)}
+#input-grid {--shade:var(--green);grid-template-columns:repeat(16,1fr);grid-auto-rows:23px;max-width:432px;margin:14px 0 8px}
+#input-grid span {display:grid;place-items:center;font:700 13px/1 var(--mono);color:var(--bg)}
+#input-grid span:hover {outline:1px solid white;z-index:1}
+#calendar-info #input-result {color:var(--ink);margin-bottom:0}
+@media (max-width:600px) {
+  #input-grid {grid-template-columns:repeat(8,1fr);max-width:256px}
+}
 #excursion-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,203px),1fr));gap:7px;margin:12px 0}
 #excursion-grid .questions-group {grid-column:auto}
 #excursion-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(25px,1fr));grid-auto-rows:25px}
@@ -635,7 +647,7 @@ dialog #close {display:block}
 
 <section id="calendar" aria-labelledby="calendar-heading" hidden>
   <div class="header-line"><h2 id="calendar-heading">Calendar conversations</h2><span id="calendar-total" class="muted"></span></div>
-  <p class="description" id="calendar-help">Each square is a calendar entry. Switch between the initial vocabulary and the same entry after three lessons and a friend interview. Repeated procedures keep their original positions. Use the arrow keys to inspect choices. Each alternative ran from a recorded decision. Combinations may remain untested.</p>
+  <p class="description" id="calendar-help">Each square is a calendar entry. Switch between the initial vocabulary and the same entry after three lessons and a friend interview. Repeated procedures keep their original positions. Select An initial refusal to compare the 16 household combinations. Use the arrow keys to inspect choices. Each alternative ran from a recorded decision. Combinations may remain untested.</p>
   <div class="excursion-controls">
     <label>Household
       <select id="calendar-stage" aria-controls="calendar-grid">
@@ -667,6 +679,18 @@ dialog #close {display:block}
   <div id="calendar-grid"></div>
   <div id="calendar-info">
     <div role="status"><strong id="calendar-title"></strong><p id="calendar-description"></p></div>
+    <div id="calendar-inputs" hidden>
+      <div class="header-line"><h3>What opens this conversation?</h3><span class="count" id="input-total"></span></div>
+      <p id="input-instructions">The test compared all 16 combinations. Toggle a lesson or an interview, or use the arrow keys on the squares. Green opened the conversation. Amber means the script declined.</p>
+      <div class="input-controls" role="group" aria-label="Completed lessons and interview">
+        <label><input type="checkbox">First name lesson</label>
+        <label><input type="checkbox">Second name lesson</label>
+        <label><input type="checkbox">Activity lesson</label>
+        <label><input type="checkbox">Card interview</label>
+      </div>
+      <div id="input-grid" class="questions-field" tabindex="0" role="slider" aria-label="Tested household combinations" aria-valuemin="1" aria-valuemax="16" aria-describedby="input-instructions"></div>
+      <p id="input-result" role="status"></p>
+    </div>
     <div class="question-actions"><a id="calendar-test">Test details</a><a id="calendar-code" target="_blank" rel="noreferrer">Test source</a></div>
   </div>
 </section>
@@ -1582,6 +1606,40 @@ dialog #close {display:block}
   function calendarMap() {
     if(!fresh || !v.calendar_decisions || !v.initial_calendar) return;
     const stage=$("#calendar-stage"), picker=$("#calendar-picker");
+    const panel=$("#calendar-inputs");
+    const boxes=Array.from(panel.querySelectorAll("input"));
+    let chosenInputs;
+    function compareInputs(actor,row,first) {
+      const match=v.calendar_inputs?.[actor]?.[row.position-1];
+      panel.hidden=!match || match.entry!==row.entry;
+      if(panel.hidden) return;
+      const field=$("#input-grid");
+      field.replaceChildren();
+      const names=boxes.map(box=>box.parentElement.textContent);
+      const cases=match.direct.map((returned,i)=>{
+        const node=el("span",returned?"✓":"–");
+        const played=names.filter((_,bit)=>i & (1<<bit)).join(", ") || "No lessons or interview";
+        const detail=returned?count(returned,"returning path"):"Refused";
+        node.title=played+" · "+detail;
+        node.dataset.index=i;
+        if(!returned) node.dataset.runs="refused";
+        field.append(node);
+        return {node,returned};
+      });
+      $("#input-total").textContent=cases.filter(x=>x.returned).length+" / 16 opened";
+      const choose=index=>{
+        const {node}=cases[index];
+        chosenInputs=index;
+        boxes.forEach((box,bit)=>box.checked=!!(index & (1<<bit)));
+        for(const cell of cases) cell.node.classList.toggle("chosen",cell.node===node);
+        field.setAttribute("aria-valuenow",index+1);
+        field.setAttribute("aria-valuetext",node.title);
+        $("#input-result").textContent=node.title;
+      };
+      linkGrid(field,cases,choose);
+      for(const box of boxes) box.onchange=()=>choose(boxes.reduce((mask,b,i)=>mask+(b.checked?1<<i:0),0));
+      choose(chosenInputs ?? (first?0:15));
+    }
     let selection;
     const fmt=n=>n.toLocaleString("en-US");
     const count=(n,thing)=>fmt(n)+" "+thing+(n===1?"":"s");
@@ -1663,6 +1721,7 @@ dialog #close {display:block}
             outcomes.join(", ")+".",count(arrived,"scene change")+".",
             row.same.length>1?"This procedure appears in entries "+row.same.join(", ")+".":""
           ].join(" ").trim();
+          compareInputs(actor,row,first);
           $("#calendar-test").href="#"+testId("game-"+actor.toLowerCase()+"-catalog");
         };
         linkGrid(field,cells,choose);
@@ -1678,7 +1737,8 @@ dialog #close {display:block}
     };
     $("#calendar").hidden=$("#calendar-link").hidden=false;
     $("#calendar-code").href=source+"tools/room_talk_sweep_test.inc";
-    stage.onchange=picker.onchange=draw;
+    stage.onchange=()=>{chosenInputs=undefined;draw()};
+    picker.onchange=draw;
     draw();
   }
   calendarMap();
@@ -2810,7 +2870,7 @@ dialog #close {display:block}
     const record = fresh && run.tests[item.name];
     detail.append(el("code",item.name));
     if (record) {
-      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
+      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
         detail.append(el("h3","Observed in this test"),definitionList(evidence.map(
