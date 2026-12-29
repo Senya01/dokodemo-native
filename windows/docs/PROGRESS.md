@@ -3717,3 +3717,7 @@ The Usagi, Inu and Kaeru tests exchange local cards with five blood group settin
 ## Birthday checks after exchanging cards
 
 With the room date set to November 19, a local card exchange supplies a matching day in another month, yesterday, today and tomorrow. All five companions check their birthday greeting. Robo also distinguishes the earlier date from the later one and changes its follow-up using the relative gender bits on the card. Both choices run from the corresponding post-exchange state, giving 44 completed replies. No host clock changes are involved.
+
+## Inu checks the score before replying
+
+After two local card owners return from the exchange, Inu computes 20 plus the result of a draw with bound 80. The component controls just that request. It checks the number in the actual message, the matching pair of replies and the absence of the other pairs at 20, 29, 30, 59, 60 and 99. Only completed script returns enter the instruction map.

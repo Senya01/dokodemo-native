@@ -90,12 +90,26 @@ struct PartnerAnswers {
     }
 };
 
+// A controlled test draw applies only to the named request. Every other
+// draw still advances and uses the same RNG as the partner rank sweep.
+struct CardDraw {
+    unsigned resume=0, bound=0, pick=0;
+};
+
 // The report records only the controlled profile case and the script sites.
 // No card names, dates of birth or phone numbers are written to the log.
 struct CardReply {
     std::map<unsigned,std::string> lines;
     std::map<unsigned,std::vector<RoomMessageWord>> words;
     unsigned body=0;
+    CardDraw draw;
+    bool consumed=false;
+    unsigned Roll(unsigned site,unsigned bound,unsigned natural) {
+        if(!draw.resume || site!=draw.resume) return natural;
+        Check(!consumed && bound==draw.bound && draw.pick<bound,"Invalid guest random request");
+        consumed=true;
+        return draw.pick;
+    }
     bool Has(unsigned pc) const { return lines.count(pc)!=0; }
     unsigned Spelling(unsigned pc) const {
         const auto& line=words.at(pc);
@@ -137,7 +151,9 @@ unsigned Draw(RoomTalkState& talk,const Side& who,RoomActivityEvent& events,reco
     for(unsigned i=0;i<16000 && !talk.finished();++i) {
         if(auto bound=talk.random_requested()) {
             Check(*bound>0 && (drew || *bound==count),"Partner procedure lost the first draw");
-            talk.SupplyRandom(drew?rng.NextC3234()%*bound:rank);
+            auto pick=drew?rng.NextC3234()%*bound:rank;
+            if(drew && card) pick=card->Roll(talk_sweep::Observe(talk).resume,*bound,pick);
+            talk.SupplyRandom(pick);
             if(!drew) {
                 History(talk,previous?previous:target,previous?target:0);
                 Check(talk.PartnerTopic()==script.entry,"Partner cleared before the body returned");
@@ -208,7 +224,7 @@ template<class Verify>
 void PlayCardReplies(const std::filesystem::path& media,const recovered::PackageView& font,
                      const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor,
                      mail_forms::ProfileFields fields,unsigned rank,unsigned expected,unsigned paths,
-                     const char* group,unsigned variant,Verify verify) {
+                     const char* group,unsigned variant,Verify verify,CardDraw draw={}) {
     auto guest=std::make_unique<Side>(media,font,(actor+1)%5,false,fields);
     auto player=std::make_unique<Side>(media,font,actor,true);
     mail_forms::Exchange(*guest,*player,1,{},true,false);
@@ -228,8 +244,10 @@ void PlayCardReplies(const std::filesystem::path& media,const recovered::Package
         rng.ApplyInitializerTimeT32(168,actor+1,"Partner conversation");
         const auto trace=talk_sweep::Track(*copy,true);
         CardReply reply;
+        reply.draw=draw;
         reply.body=Draw(*copy,*player,events,rng,rank,0,false,&answers,&reply);
         Check(reply.body==expected && path<paths,"Wrong card topic or path count");
+        Check(reply.consumed==bool(draw.resume),"Missing guest random request");
         const auto result=verify(reply,answers,*trace);
         RecordProgram(seen,*trace);
         std::cout<<"Card reply "<<group<<" actor "<<actor<<" rank "<<rank<<" case "<<variant
@@ -299,6 +317,25 @@ void BirthdayReplies(const std::filesystem::path& media,const recovered::Package
                       "Robot used the wrong birthday follow-up");
                 return past?0x5930cu:future?0x5922cu:today?topic.today:0u;
             });
+    }
+}
+
+// Inu scores the pair by adding 20 to a draw with bound 80. The decimal
+// value printed at 61595 and the following two lines must agree.
+void ScoreReplies(const std::filesystem::path& media,const recovered::PackageView& font,
+                  const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
+    if(actor!=3) return;
+    constexpr unsigned reactions[][2]{{0x615b7,0x615dd},{0x6160f,0x61631},{0x6165a,0x61676}};
+    for(unsigned score:{20,29,30,59,60,99}) {
+        PlayCardReplies(media,font,start,seen,actor,{1,1,1,1},28,0x6141b,1,
+            "score",score,[&](const CardReply& reply,const PartnerAnswers&,const RoomScriptVisits&) {
+                Check(reply.lines.at(0x61595).find("\x16"+std::to_string(score)+"\x16\x93\x5f")==0,
+                      "Guest compatibility score changed in the message");
+                const unsigned band=score<30?0:score<60?1:2;
+                for(unsigned n=0;n<3;++n) for(auto site:reactions[n])
+                    Check(reply.Has(site)==(n==band),"Wrong reaction to the compatibility score");
+                return reactions[band][0];
+            },{0x6154a,80,score-20});
     }
 }
 
@@ -543,6 +580,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     }
     BloodReplies(media,font,start,seen,actor);
     BirthdayReplies(media,font,start,seen,actor);
+    ScoreReplies(media,font,start,seen,actor);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);
