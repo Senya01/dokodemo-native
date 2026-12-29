@@ -3355,3 +3355,7 @@ Every activity row now records the conversation approach on the home background 
 ## The approach paths in the saved test report
 
 The report keeps the full order of the home and destination backgrounds. It compares all 21,046 baseline approaches with the scene totals. The 237 further paths after an explicit walking setup stay separate, including the 210 that changed from turning in place to walking. Missing backgrounds, exchanged paths or invalid setup records prevent the report from crediting the scene.
+
+## The scene activities on the interactive map
+
+The activity panel keeps all 7,318 source rows in order. Select a companion, scene, setup or approach and open the exact motion and setup commands. Compare a walk with its control on each background. There are 7,298 linked rows, including 174 that need a setup command. The 20 other rows have separate selector and motion checks. Each scene shows its input counts, the longest candidate list and the effect of resetting the previous activity.

@@ -254,9 +254,9 @@ dialog #close {display:block}
 @container visits (max-width:1110px) {
   #visit-body {grid-template-columns:minmax(0,1fr)}
 }
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info) p {color:var(--muted);margin:7px 0}
-:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info) a {overflow-wrap:anywhere}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info,#jobs-info) {grid-column:1 / -1;border-left:2px solid var(--line);padding:3px 0 0 16px;font-size:14px}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info,#jobs-info) p {color:var(--muted);margin:7px 0}
+:is(#visit-info,#card-info,#present-info,#letter-info,#invite-info,#recall-info,#partner-info,#excursion-info,#calendar-info,#menus-info,#jobs-info) a {overflow-wrap:anywhere}
 :is(#visits,#cards,#presents,#letters,#invites,#recall) .description {margin:9px 0}
 :is(#present-body,#letter-body,#invite-body) {grid-template-columns:repeat(2,minmax(0,1fr))}
 :is(#present-body,#letter-body,#invite-body) caption {text-align:left;color:var(--ink);font-weight:600;margin-bottom:8px;line-height:1.35}
@@ -299,6 +299,26 @@ dialog #close {display:block}
 #topic-info {font-size:13px;color:var(--muted);line-height:1.55;margin:5px 0}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
+#jobs {container-type:inline-size}
+#jobs [data-setup=idle] {--shade:var(--green)}
+#jobs [data-setup=sit] {--shade:#84bdc8}
+#jobs [data-setup=walk] {--shade:#ce99ec}
+#jobs [data-setup=split] {--shade:var(--amber)}
+#jobs .legend {margin:9px 0}
+#jobs-count {font:12px var(--mono);color:var(--muted)}
+#jobs-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0}
+#jobs-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(7px,1fr));grid-auto-rows:7px}
+#jobs-grid .questions-field span:hover {outline:1px solid white;z-index:2}
+#jobs-grid .questions-group {grid-column:auto}
+#jobs .excursion-controls select {max-width:100%;margin-left:0}
+#jobs .excursion-controls label {display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+@container (max-width:690px) {
+  #jobs-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:440px) {
+  #jobs-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #jobs-grid .questions-field {grid-template-columns:repeat(auto-fill,minmax(6px,1fr));grid-auto-rows:6px}
+}
 #menus {container-type:inline-size}
 #menus .legend {margin-top:8px}
 #menus [data-delivery=now] {--shade:var(--green)}
@@ -480,6 +500,7 @@ dialog #close {display:block}
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
     <a id="menus-link" href="#menus" hidden>Room menus</a>
     <a id="motion-link" href="#motion" hidden>Actors</a>
+    <a id="jobs-link" href="#jobs" hidden>Activities</a>
     <a id="cues-link" href="#cues" hidden>Sounds</a>
     <a id="rotation-link" href="#rotation" hidden>Music</a>
     <a id="visits-link" href="#visits" hidden>Guests</a>
@@ -517,7 +538,7 @@ dialog #close {display:block}
 <section id="cases" aria-labelledby="th">
   <div class="header-line"><h2 id="th">Release tests</h2><span id="case-count" class="muted"></span></div>
   <table id="matrix" aria-label="Companion test results"><thead></thead><tbody></tbody></table>
-  <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Unlock checks 28 offers per companion. Trip checks the invitation and cancellation. Visit checks conversations and memos at every earned place, including one across closing time. Tour keeps all 14 places together in memory. Known checks familiar destinations and word lengths. Hours follows menu trips at both ends of all six periods across seven seasons. Jobs checks activities and approaches, including 924 detours. 194 activity rows need separate setup. Meet checks offers, eligibility and cancellation. Ask checks 17 waiting actions, a timeout, an empty visitor name, the player's reply and two restarts. Guest checks saved birthdays, automatic questions, duplicate names and a second visit from the guest list. Topics checks five first-visit questions, a guest lesson, and both quizzes on a third visit. Gift follows both presents home and into a fresh game process. Rumor checks a saved local story. Series follows consecutive conversations across saves. Long checks 30 conversations, a cancelled lesson and a cold restart. Diary checks a second-day entry after ten contacts, a save and an independent evening restart. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
+  <p class="description">Types checks categories, repeat lessons and homophones. Edit and Load follow a corrected reading through a restart. Place checks words taught on two trips. Unlock checks 28 offers per companion. Trip checks the invitation and cancellation. Visit checks conversations and memos at every earned place, including one across closing time. Tour keeps all 14 places together in memory. Known checks familiar destinations and word lengths. Hours follows menu trips at both ends of all six periods across seven seasons. Jobs checks activities and approaches, including 924 detours. 174 rows follow a controlled setup. Another 20 have separate selection and motion tests. Meet checks offers, eligibility and cancellation. Ask checks 17 waiting actions, a timeout, an empty visitor name, the player's reply and two restarts. Guest checks saved birthdays, automatic questions, duplicate names and a second visit from the guest list. Topics checks five first-visit questions, a guest lesson, and both quizzes on a third visit. Gift follows both presents home and into a fresh game process. Rumor checks a saved local story. Series follows consecutive conversations across saves. Long checks 30 conversations, a cancelled lesson and a cold restart. Diary checks a second-day entry after ten contacts, a save and an independent evening restart. Dates covers calendar topics through the day before departure. Night, Wake and Dreams cover sleep and morning responses. Answers checks dialogue choices and Replies covers timed invitations.</p>
   <div class="map test-map"></div>
 </section>
 <section id="menus" aria-labelledby="menus-heading" hidden>
@@ -557,6 +578,48 @@ dialog #close {display:block}
   <div id="motion-grid"></div>
   <p id="motion-current" role="status"></p>
   <p class="description" id="motion-note">Pose slots are internal animation selectors. A source-only entry is present in the original table and absent from the game package for that model. It may belong to a different participant. Empty source slots contain only an end command.</p>
+</section>
+<section id="jobs" aria-labelledby="jobs-heading" hidden>
+  <div class="header-line"><h2 id="jobs-heading">Scene activities</h2><span id="jobs-total" class="muted"></span></div>
+  <p class="description" id="jobs-help">Each square is a row in one companion’s activity table. The same command can occur in several rows. Pick a square or use the arrow keys to see how the actor got there and approached the player.</p>
+  <div id="jobs-legend" class="legend" aria-label="State before the activity"></div>
+  <div class="excursion-controls">
+    <label>Companion <select id="jobs-actor"><option value="">All five</option></select></label>
+    <label>Scene <select id="jobs-scene"><option value="">All scenes</option></select></label>
+    <label>Show <select id="jobs-kind">
+      <option value="">All rows</option>
+      <optgroup label="Starting state">
+        <option value="idle">From idle</option>
+        <option value="sit">After sitting</option>
+        <option value="walk">After a walk</option>
+        <option value="split">Separate checks</option>
+      </optgroup>
+      <optgroup label="Approach to a conversation">
+        <option value="T">Turn in place</option>
+        <option value="W">Straight walk</option>
+        <option value="D">Detour</option>
+        <option value="changed">Changed after a walk</option>
+      </optgroup>
+    </select></label>
+    <button class="link" id="jobs-clear" type="button">Show all</button>
+    <span id="jobs-count" role="status"></span>
+  </div>
+  <div id="jobs-grid"></div>
+  <div id="jobs-info">
+    <div aria-live="polite" aria-atomic="true">
+      <h3 id="jobs-title"></h3>
+      <p id="jobs-entry"></p>
+      <p id="jobs-path"></p>
+      <p id="jobs-mask"></p>
+    </div>
+    <div class="question-actions">
+      <button class="link" id="jobs-action" type="button"></button>
+      <button class="link" id="jobs-start" type="button"></button>
+      <a id="jobs-test">Test details</a><a id="jobs-source" target="_blank" rel="noreferrer">Actor test</a>
+      <a id="jobs-media" target="_blank" rel="noreferrer">Scene data check</a>
+    </div>
+  </div>
+  <p class="description">The tests explore choices from the idle actor and also request specific setup commands. In scene 7, the filter and motion for four rows per companion were tested separately. The input counts include artificial combinations of posture, time, mood, television state and previous activity.</p>
 </section>
 <section id="cues" aria-labelledby="cues-heading" hidden>
   <div class="header-line"><h2 id="cues-heading">Motion sounds</h2><span id="cues-total" class="muted"></span></div>
@@ -1279,8 +1342,117 @@ dialog #close {display:block}
       reveal(groups[model].cells[$("#asc-number").valueAsNumber-1]);
     };
     select(groups[5].cells[255]);
+    return (actor,number)=>reveal(groups[actors.indexOf(actor)].cells[number-1]);
   }
-  actorMap();
+  const showCommand=actorMap();
+  function activityMap() {
+    if(!fresh || !showCommand || !v.activities || !Object.keys(v.activities).length) return;
+    const byActor=$("#jobs-actor"), byScene=$("#jobs-scene"), byKind=$("#jobs-kind");
+    const board=$("#jobs-grid"), reset=$("#jobs-clear"), info=$("#jobs-info");
+    const actorNames=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const fmt=n=>n.toLocaleString("en-US");
+    const locationName=n=>n===0?"Home (0)":n===12?"Rooftop (12)":"Scene "+n;
+    const legend={idle:"From idle",sit:"After sitting",walk:"After a walk",split:"Separate checks"};
+    const approaches={T:"turn in place",W:"straight walk",D:"detour"};
+    const all=[];
+    let current=null;
+    $("#jobs").hidden=$("#jobs-link").hidden=false;
+    $("#jobs-source").href=source+"tools/room_scene_jobs_test.inc";
+    $("#jobs-media").href=source+"tools/test_room_activity_paths.py";
+    for(const actor of actorNames) {
+      byActor.add(new Option(actor,actor));
+      const {rows,paths}=v.activities[actor];
+      rows.forEach(([scene,command,setup],index)=>{
+        const kind=setup===0?"idle":setup<0?"split":setup===306?"sit":"walk";
+        const path=paths[index], after=path.slice(3);
+        const title=actor+" · Row "+index+" · "+locationName(scene)+" · ASC "+command;
+        const node=el("span");
+        node.title=title+" · "+legend[kind]+" · "+approaches[path.at(-1)];
+        node.dataset.setup=kind;
+        node.setAttribute("aria-hidden","true");
+        all.push({actor,scene,command,setup,kind,title,node,path,after});
+      });
+    }
+    for(let i=0;i<20;i++) byScene.add(new Option(locationName(i),i));
+    const separate=all.filter(c=>c.kind==="split").length;
+    $("#jobs-total").textContent=fmt(all.length-separate)+" linked · "+fmt(all.length)+" rows";
+    for(const [kind,text] of Object.entries(legend)) {
+      const item=el("span"), dot=el("i",undefined,"swatch");
+      dot.dataset.setup=kind;
+      item.append(dot,text+" "+fmt(all.filter(c=>c.kind===kind).length));
+      $("#jobs-legend").append(item);
+    }
+    function select(c) {
+      current?.node.classList.remove("chosen");
+      current=c;
+      c.node.classList.add("chosen");
+      const {actor,scene,command,setup,kind,path,after}=c;
+      const field=c.node.parentNode;
+      field.setAttribute("aria-valuenow",Number(c.node.dataset.index)+1);
+      field.setAttribute("aria-valuetext",c.node.title);
+      $("#jobs-title").textContent=c.title;
+      $("#jobs-entry").textContent=kind==="split"?
+        "Previous activity 62 required. No command in the five resident banks sets it. The tests selected the row and played the motion separately.":
+        kind==="idle"?"Reached from idle through the activity selector.":
+        "The test requested ASC "+setup+" first. The selector then chose this row "+(kind==="walk"?"after walking.":"from the seated pose.");
+      const showPaths=marks=>Array.from(marks,(letter,i)=>
+        (scene?"BG "+(30+3*scene+i):"Home")+" · "+approaches[letter]).join(" / ");
+      $("#jobs-path").textContent=after?"After walking · "+showPaths(after)+" — Without the walk · "+showPaths(path.slice(0,3)):
+        "Conversation · "+showPaths(path);
+      const f=v.activities[actor].filters[scene];
+      $("#jobs-mask").textContent="Across this scene · "+fmt(f.nonempty)+" of "+fmt(f.inputs)+
+        " input combinations gave choices. The longest list had "+f.longest+
+        " rows. Resetting the previous activity changed "+fmt(f.changes)+" lists.";
+      $("#jobs-test").href="#"+testId("game-"+actor.toLowerCase()+"-scene-jobs");
+      $("#jobs-action").textContent="View ASC "+command;
+      $("#jobs-start").hidden=setup<=0;
+      $("#jobs-start").textContent=setup>0?"View setup ASC "+setup:"";
+    }
+    function matches(c) {
+      if(byActor.value && byActor.value!==c.actor) return false;
+      if(byScene.value && Number(byScene.value)!==c.scene) return false;
+      const k=byKind.value;
+      if(k==="changed") return c.after && c.after!==c.path.slice(0,3);
+      if(approaches[k]) return (c.after||c.path).includes(k);
+      return !k || c.kind===k;
+    }
+    function draw() {
+      const rows=all.filter(matches);
+      board.replaceChildren();
+      reset.disabled=!byActor.value && !byScene.value && !byKind.value;
+      info.hidden=!rows.length;
+      $("#jobs-count").textContent=rows.length?fmt(rows.length)+" of "+fmt(all.length):"No matching rows";
+      if(!rows.length) return;
+      for(const actor of actorNames) {
+        const cells=rows.filter(c=>c.actor===actor);
+        if(!cells.length) continue;
+        const group=el("div",undefined,"questions-group");
+        const field=el("div",undefined,"questions-field");
+        field.tabIndex=0;
+        field.setAttribute("role","slider");
+        field.setAttribute("aria-label",actor+" activities");
+        field.setAttribute("aria-valuemin","1");
+        field.setAttribute("aria-valuemax",cells.length);
+        field.setAttribute("aria-valuenow","1");
+        field.setAttribute("aria-valuetext",cells[0].node.title);
+        field.setAttribute("aria-describedby","jobs-help");
+        cells.forEach(({node},i)=>{
+          node.dataset.index=i;
+          field.append(node);
+        });
+        linkGrid(field,cells,i=>select(cells[i]));
+        group.append(el("h3",actor),el("p",fmt(cells.length)+(cells.length===1?" row":" rows")),field);
+        board.append(group);
+      }
+      select(rows.includes(current)?current:rows[0]);
+    }
+    for(const control of [byActor,byScene,byKind]) control.onchange=draw;
+    reset.onclick=()=>{ byActor.value=byScene.value=byKind.value=""; draw(); };
+    $("#jobs-action").onclick=()=>showCommand(current.actor,current.command);
+    $("#jobs-start").onclick=()=>showCommand(current.actor,current.setup);
+    draw();
+  }
+  activityMap();
   function soundMap() {
     if(!fresh || !run || !v.motion_sounds?.length) return;
     const actors=["Toro","Robo","Usagi","Inu","Kaeru","Kuro"];
@@ -3030,6 +3202,7 @@ dialog #close {display:block}
     if (record) {
       const evidence = Object.entries(record.observations).filter(([key])=>
         !(item.name==="game-room-menu-matrix" && /^(?:pick|repeats)_/.test(key)) &&
+        !(item.name.endsWith("-scene-jobs") && /^filter_scene_\d+_/.test(key)) &&
         !/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|calendar_pick_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
@@ -3200,6 +3373,7 @@ dialog #close {display:block}
     $("#cases .description").hidden=noActors;
     $("#menus").hidden=$("#menus-link").hidden || only.checked || !!query;
     $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
+    $("#jobs").hidden=$("#jobs-link").hidden || only.checked || !!query;
     $("#cues").hidden=$("#cues-link").hidden || only.checked || !!query;
     $("#rotation").hidden=$("#rotation-link").hidden || only.checked || !!query;
     $("#visits").hidden=$("#visits-link").hidden || only.checked || !!query;
@@ -3217,7 +3391,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#menus):not(#motion):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#menus):not(#motion):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#cards):not(#partners):not(#calendar):not(#excursions):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")
