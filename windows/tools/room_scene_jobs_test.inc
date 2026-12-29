@@ -170,8 +170,17 @@ Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
     const auto& row=rows[index];
     const int period=FirstBit(row[4]),mood=FirstBit(row[5]);
     v.actor.SetMood(mood);
-    v=Play(std::move(v),setup,30);
+    if(setup==306) {
+        v=Play(std::move(v),setup,30);
+    } else {
+        // These walking controls are ASCs outside the local activity table.
+        Check(v.actor.Request(setup) && !v.actor.command_ready(),"Could not start approach setup");
+        for(unsigned tick=0;!v.actor.command_ready() && tick<8000;++tick) Update(v);
+        Check(v.actor.command_ready() && v.actor.ConversationApproachDone(),
+              "Activity setup did not finish walking");
+    }
     const auto [prev,posture,flag]=v.key();
+    const auto position=v.actor.position();
     Check(Eligible(row,row[0],prev,posture,period,mood,flag),"Setup missed its activity state");
     const RoomActivityInputs input{false,int(row[0]),int(prev),int(posture),period,mood,flag};
     for(unsigned attempt=0;attempt<4096;++attempt) {
@@ -180,7 +189,13 @@ Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
         Check(choice.effective_field58==prev && choice.command==row[1],"Setup selected a different activity");
         auto end=Play(std::move(v),choice.command.value(),30);
         std::cout<<"Activity setup "<<index<<' '<<row[0]<<' '<<setup<<' '<<prev<<' '<<posture<<' '
-                 <<choice.command.value()<<'\n';
+                 <<choice.command.value();
+        if(setup!=306) {
+            const auto [x,y]=position;
+            Check(x==int(x) && y==int(y),"Actor did not finish at an authored point");
+            std::cout<<' '<<int(x)<<' '<<int(y);
+        }
+        std::cout<<'\n';
         return end;
     }
     throw std::runtime_error("No follow-up activity after setup");
@@ -250,12 +265,16 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
         } else {
             Node v=start;
             v.actor.SetMood(FirstBit(r[5]));
-            // These rows depend on +58 values that this path does not
-            // produce. SelectRows checked their filter inputs separately.
-            // Exercise the motion from a real idle actor without editing +58.
-            Check((scene==7 && r[2]==62) || (scene==13 && r[2]==102) ||
-                  (scene==14 && (r[2]==116 || r[2]==117)) ||
-                  (scene==15 && (r[2]==121 || r[2]==122)), "New activity predecessor gap");
+            // Keep the idle approach test. Independently let an ASC walk
+            // to a point, consume the resulting state and play the next row.
+            unsigned setup=0;
+            if(scene==13 && r[2]==102) setup=842;
+            else if(scene==14 && r[2]==116) setup=871;
+            else if(scene==14 && r[2]==117) setup=872;
+            else if(scene==15 && r[2]==121) setup=900;
+            else if(scene==15 && r[2]==122) setup=901;
+            else Check(scene==7 && r[2]==62,"New activity predecessor gap");
+            if(setup) FollowSetup(start,setup,rows,i,selector,rng);
             Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");
             totals.classes.at(i)='V';
             ++isolated;

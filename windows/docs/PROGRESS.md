@@ -3331,3 +3331,7 @@ The README places the full and restricted menus next to each other. Each panel k
 ## The seated follow-up away from home
 
 For each of five companions and nineteen away scenes, command 306 seats the actor. The native selector now takes the current live posture, previous activity and screen flag and chooses the actual row for 309. The test waits for motion completion and checks a repeat request. The independent media reader checks the row, the producer and the seated state. The first seated motion is a separate setup. It adds no autonomous reachability from idle.
+
+## The previous activity after a walk
+
+The actor runs the original walk, reaches the point and updates its previous activity. A separate probe feeds the resulting actor state into the normal selector. Across the five companions it selected 79 rows using commands 842, 871, 872, 900 and 901 as setup. The reader matches the producer to its source ASC and the final coordinates to SEQUENCE_COORD.BIN. All 79 follow-up commands ran to readiness. The walking controls are requested directly. The ordinary autonomous walk remains a separate test.

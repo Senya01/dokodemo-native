@@ -111,6 +111,9 @@ def original(game, actor):
     path = game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
     with path.open("rb") as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as media:
         root = BparArchive(Region(media), alignment=2048)
+        shared = BparArchive(root.payload(root.by_name("DATA.BPM")))
+        points = shared.payload(shared.by_name("SEQ/SEQUENCE_COORD.BIN"))
+        coordinates = points.read(0, points.size)
         pack = BparArchive(root.payload(root.by_name(f"KS{species}.BPM")))
         script = pack.payload(pack.by_name(f"{species}.KSC"))
         table = project_activity_rows(script.read(0, script.size), species)
@@ -128,11 +131,23 @@ def original(game, actor):
     labels = classify(rows, assignments)
     require(306 in packed and (0, 3) in assignments[306], "Missing seated setup")
     setups = []
-    for i, (label, row) in enumerate(zip(labels, rows)):
-        if label == "P":
-            scene, command, need, mask = row[:4]
+    # Walk in scene order, preserving the original row indices within a scene.
+    for i, row in sorted(enumerate(rows), key=lambda x: x[1][0]):
+        scene, command, need, mask = row[:4]
+        if labels[i] == "P":
             require(scene != 0 and command == 309 and not need and mask == 8, "Unexpected seated row")
             setups.append(f"Activity setup {i} {scene} 306 0 3 {command}".encode())
+        elif labels[i] == "V" and need != 62:
+            producers = [code for code, changes in assignments.items() if (5, need) in changes]
+            require(len(producers) == 1 and producers[0] in packed, "Missing or ambiguous predecessor")
+            code = producers[0]
+            words = blocks[code]
+            require(len(words) >= 14, "Truncated predecessor")
+            point = words[8]
+            expected = (0x8030, 5, 0, 0x8030, 0, 1, 0x8030, 4, point, 0x8030, 5, need, 0x8031, 0x8000)
+            require(tuple(words[:14]) == expected and mask == 2, "Unexpected walk to previous activity")
+            x, y = struct.unpack_from("<ii", coordinates, point * 8)
+            setups.append(f"Activity setup {i} {scene} {code} {need} 1 {command} {x} {y}".encode())
     return labels, len(blocks), len(packed), setups
 
 
