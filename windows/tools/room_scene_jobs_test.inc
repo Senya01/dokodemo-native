@@ -167,6 +167,15 @@ Node Play(Node v,unsigned id,unsigned pause) {
 struct Approaches {
     std::vector<RoomMesh> meshes;
     unsigned rows=0, inside=0, direct=0, blocked=0;
+    std::map<unsigned,std::string> paths,prepared;
+    void Report(unsigned scene) const {
+        std::cout<<"Activity routes "<<scene;
+        for(const auto& [index,marks]:paths) {
+            std::cout<<' '<<index<<'.'<<marks;
+            if(auto it=prepared.find(index);it!=prepared.end()) std::cout<<'.'<<it->second;
+        }
+        std::cout<<'\n';
+    }
     void Load(const std::filesystem::path& directory,unsigned scene) {
         meshes.resize(scene?3:1);
         for(unsigned j=0;j<meshes.size();++j) {
@@ -177,8 +186,12 @@ struct Approaches {
         }
     }
 
-    void Probe(const Node& ending,unsigned row) {
-        ++rows;
+    void Probe(const Node& ending,unsigned row,bool after_walk=false) {
+        auto& table=after_walk?prepared:paths;
+        auto [it,inserted]=table.emplace(row,std::string{});
+        Check(inserted,"Repeated approach probe");
+        auto& marks=it->second;
+        if(!after_walk) ++rows;
         for(const auto& room:meshes) {
             auto actor=ending.actor;
             const auto start=actor.position();
@@ -190,13 +203,17 @@ struct Approaches {
                     Check(actor.position()==start,"An in-range turn moved the actor");
                 }
                 Check(actor.ConversationApproachDone() && request.target==start,"In-range turn never completed");
-                ++inside;
+                marks+='T';
+                if(!after_walk) ++inside;
                 continue;
             }
             const auto path=room.ActorRoute(start,request.target);
             if(path.empty()) throw std::runtime_error("Missing approach after activity row "+std::to_string(row));
             const bool clear=room.DirectActorRoute(start,request.target);
-            if(clear) ++direct; else ++blocked;
+            marks+=clear?'W':'D';
+            if(!after_walk) {
+                if(clear) ++direct; else ++blocked;
+            }
             Check((path.size()==1)==clear && path.back()==request.target && path.size()<=31,"Wrong GAME17 path");
             auto point=start;
             for(const auto& next:path) {
@@ -219,8 +236,6 @@ struct Approaches {
     }
 };
 
-// A controlled selector match and a state observed after another activity
-// are different evidence. Keep the two counts separate on every scene.
 // A separate actor setup can produce a state absent from the idle walk.
 // Keep draws local so this probe cannot change the traversal or its order.
 Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
@@ -331,7 +346,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             else if(scene==14 && r[2]==117) setup=872;
             else if(scene==15 && r[2]==121) setup=900;
             else if(scene==15 && r[2]==122) setup=901;
-            if(setup) FollowSetup(start,setup,rows,i,selector,rng);
+            if(setup) routes.Probe(FollowSetup(start,setup,rows,i,selector,rng),i,true);
             else {
                 // SelectRows and the idle playback below are independent for
                 // these rows. There is no assignment of 62 in the actor bank.
@@ -394,6 +409,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         Approaches routes;
         routes.Load(directory,scene);
         Walk(rows,selector,rng,species,scene,v,totals,routes);
+        routes.Report(scene);
         Check(routes.rows*(scene?3u:1u)==routes.inside+routes.direct+routes.blocked,"Incomplete approach checks");
         std::cout<<"Approach actor "<<species<<" scene "<<scene<<" rows "<<routes.rows
                  <<" inside "<<routes.inside<<" direct "<<routes.direct<<" detour "<<routes.blocked

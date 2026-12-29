@@ -3347,3 +3347,7 @@ The selector test crosses eight poses, six time periods, six moods and two telev
 ## The scene and command behind every activity row
 
 All 7,318 positions retain their source order. The report checks 7,124 links from the idle walk, 95 selections after sitting, 79 selections after another walking control, and 20 separate filter and motion probes. It checks every input summary against its own scene and preserves repeated commands as distinct choices. The report also checks the number of releases, repeated starts, approach paths and physical controls before it shows the rows.
+
+## The conversation approach after the previous walk
+
+Every activity row now records the conversation approach on the home background or on all three versions of its destination. That is 12,113 turns in place, 8,009 straight walks and 924 detours. The 79 controlled walking setups add 237 comparisons. In 70 of those rows the previous walk leaves the companion outside talking range. All three backgrounds require a walk in those cases. The other nine rows still turn in place. Each moving step must clear obstacles and reach all its waypoints.
