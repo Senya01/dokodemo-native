@@ -3219,3 +3219,7 @@ Each address prompt contributes eight paths. For both words the test either conf
 ## The four address endings
 
 In Words for a repeat outing, select Custom addresses to compare the four endings. Each group of four follows the same invitation. The word switch repeats the comparison on the replacement word. Blue tiles show where a blank editor selected the default honorific. The directions and the extra filter are available only with the corresponding evidence.
+
+## Robo's constellation question
+
+The calendar test visits the original callback with a separately initialized date for every month. It checks which season appears in the second answer and which month Robo repeats. For each of the eight compass directions, the last line must contain the selected direction and one of the nine description phrases. Both answer keys must be consumed and return normally. These component cases share the resident calendar trace and leave the computer clock alone.

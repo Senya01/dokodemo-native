@@ -879,6 +879,49 @@ void WriteCalendar(const Counts& totals,const std::vector<unsigned>& entries,
     std::cout<<std::endl;
 }
 
+// ROBO's night topic has separate draws for the sky direction and
+// the adverb. Treat the two answers as independent inputs for each pair.
+void RoboNightSky(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                  const recovered::PackageView& font,const std::vector<unsigned>& entries,Counts& totals) {
+    constexpr unsigned topic=0x60382,rank=67;
+    Check(entries.at(rank)==topic,"Robo constellation entry changed");
+    const auto speech=talk_sweep::ReadSpeech(original);
+    const auto& phrases=speech.phrases.at(0x24e6);
+    constexpr unsigned compass[]{0xd470,0xd473,0xe322,0xe325,0xde1f,0xe328,0xde2b,0xe32d};
+    Check(phrases.size()==9 && std::set<unsigned>(phrases.begin(),phrases.end()).size()==9,
+          "Unexpected constellation descriptions");
+    auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+    for(unsigned month=1;month<=12;++month) {
+        talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,int(month),15,21,30})));
+        const auto& season=speech.pool.at(0x9336+3*((month%12)/3));
+        const auto when=season+"\x81\x41"+std::to_string(month)+"\x8c\x8e";
+        const auto returned=totals.direct,accepted=totals.accepted,alternate=totals.alternate;
+        for(unsigned direction=0;direction<8;++direction) {
+            const auto& point=speech.pool.at(compass[direction]);
+            for(unsigned phrase=0;phrase<9;++phrase) for(unsigned answer:{0u,1u}) {
+                Paths paths{Draws::zero,false,true};
+                TopicProbe visit;
+                visit.draws[0x603f1]={8,direction};
+                visit.draws[0x604ac]={9,phrase,0,talk_sweep::Kind::phrase};
+                RunPath(*talk,actor,font,1,unsigned(entries.size()),rank,topic,paths,{answer},totals,
+                        nullptr,nullptr,&visit);
+                Check(visit.draws.at(0x603f1).used==1 && visit.draws.at(0x604ac).used==1 &&
+                      visit.options.size()==1 && visit.options[0].size()==2 &&
+                      visit.options[0][0]==speech.pool.at(0xe332) &&
+                      visit.options[0][1].find(season)!=std::string::npos,"Wrong night sky prompt");
+                visit.Expect(0x60501,when);
+                visit.Expect(0x60527,point+"\x82\xcc\x8b\xf3\x82\xcc");
+                visit.Expect(0x60527,speech.pool.at(phrases[phrase]));
+            }
+        }
+        Check(totals.direct-returned==144 && totals.accepted-accepted==144 &&
+              totals.alternate-alternate==72,"Incomplete constellation answers");
+        std::cout<<"Robo sky month "<<month<<" season "<<(month%12)/3<<" directions 8 descriptions 9"
+                 <<" returned "<<totals.direct-returned<<" second "<<totals.alternate-alternate<<'\n';
+    }
+}
+
 void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::PackageView& font,
                           unsigned species,const gameplay::RoomTalkState& original,
                           const gameplay::ColdRoomActor& actor,const std::vector<unsigned>& entries) {
@@ -921,6 +964,7 @@ void CalendarAfterLessons(const std::filesystem::path& dir,const recovered::Pack
     std::cout<<"calendar_resident actor="<<species<<" lessons=3 lesson_answers="<<answers<<" entries="<<entries.size()
              <<" paths="<<totals.runs<<" direct="<<totals.direct<<" refused="<<totals.refused
              <<" answers="<<totals.accepted<<" alternate="<<totals.alternate<<std::endl;
+    if(species==1) RoboNightSky(talk,body,font,entries,totals);
     WriteCalendar(totals,entries,species,roster_sweep::Profile::catalog_resident);
     Check(totals.direct==totals.runs && totals.alternate,"Unresolved resident calendar");
 }
