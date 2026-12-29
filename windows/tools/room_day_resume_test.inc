@@ -516,6 +516,31 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         if(check_deadline)
             Require(arrival_minute>=0 && deadline-arrival_minute>=5 && deadline-arrival_minute<=10,
                     "Outing did not arm a return deadline 5 to 10 minutes after departure");
+        if (!named && scene==12 && trip==0) {
+            // Let the real activities walk to both ends of the roof. A home
+            // clamp after the first sample strands the camera at +/-940.
+            auto previous=run.room.activity_snapshot();
+            unsigned left=0, right=0;
+            float west=0, east=0;
+            for (unsigned tick=0;tick<1650;++tick) {
+                step();
+                const auto now=run.room.activity_snapshot();
+                Require(!returned && now.inputs.scene==12, "Roof ended while waiting for the camera");
+                if (previous.wide_view && now.wide_view && std::abs(now.subject_x)>1000.f) {
+                    const auto target=std::clamp(now.subject_x,-2500.f,2500.f);
+                    const auto expected=std::floor(.95f*previous.camera_x+.05f*target);
+                    Require(now.camera_x==expected, "Wide camera lost the roof bounds");
+                    if (target<0) ++left;
+                    else ++right;
+                    west=std::min(west,now.camera_x);
+                    east=std::max(east,now.camera_x);
+                }
+                previous=now;
+            }
+            Require(left && right && west<=-1700 && east>=1700, "Wide camera did not reach both roof edges");
+            std::cout << "Wide roof travel updates 1650 left " << left << " right " << right
+                      << " west " << int(west) << " east " << int(east) << '\n';
+        }
         if(trip==1) {
             const unsigned elapsed=unsigned(deadline-arrival_minute);
             for(const unsigned minute:{elapsed-1,elapsed}) {

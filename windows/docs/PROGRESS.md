@@ -4057,3 +4057,7 @@ Three tiles follow one visit from the menu to the selected destination and back.
 ## The outing under the music grid
 
 The caption records the three track numbers and travel scene for the tested menu visit. Quiet updates refer to the music queue alone. An effect can continue during those updates. The final system mix remains unverified.
+
+## The wide camera follows both sides of the roof
+
+An outing now keeps its horizontal limits after the first camera sample and when the view pulls back from a conversation. The wide view follows the position with the floor step used by the game. The Toro roof test observes 1,650 live updates before the manual return, compares every moving wide sample beyond the home area and requires the camera to reach both sides. A second visit checks the return deadline.

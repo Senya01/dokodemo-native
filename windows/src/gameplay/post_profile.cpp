@@ -295,7 +295,8 @@ struct RoomCameraState {
             from_fov = fov;
             from_x = x;
             from_z = z;
-            wide_target_x = std::clamp(x, -950.f, 950.f);
+            // 78B8 uses the same scene limits as the moving wide view.
+            wide_target_x = HorizontalTarget(x, away, 0.f);
             ratio = 1.f;
             mode = Mode::retreating;
         }
@@ -320,8 +321,10 @@ struct RoomCameraState {
             const float target = HorizontalTarget(point[0],away,padding);
             x = std::floor(snap ? target : .95f*x + .05f*target); // 8578..8624
         } else if (mode == Mode::wide) {
-            x = snap ? std::floor(HorizontalTarget(point[0],away,0.f))
-                     : std::nearbyint(.95f * x + .05f * std::clamp(point[0], -950.f, 950.f));
+            // 80F0 -> 7CB8 -> 7C3C selects the scene limits on every
+            // update, including the ones after the first full-weight sample.
+            const float target = HorizontalTarget(point[0], away, 0.f);
+            x = std::floor(snap ? target : .95f*x + .05f*target);
         } else if (mode == Mode::approaching) {
             // 7FCC samples 4308 with zero endpoint tangents, then advances
             // by 1/(D98D0 * (60 / source tick scalar 2)).
@@ -2995,6 +2998,9 @@ RoomActivitySnapshot PostProfile::activity_snapshot() const {
     auto status=activity.snapshot();
     status.boundary_pc=activity.alternate_pc();
     status.waiting_control=activity.waiting_control();
+    status.subject_x=(data_->suspended_actor ? *data_->suspended_actor : data_->actor).position()[0];
+    status.camera_x=data_->camera.x;
+    status.wide_view=data_->camera.mode==RoomCameraState::Mode::wide;
     return status;
 }
 
