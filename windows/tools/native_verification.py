@@ -2414,11 +2414,11 @@ def lesson_reply_counts(actor):
     return fields
 
 
-def lesson_replies(tests, *, current=True):
-    """Keep the original 13 name prompts separate from the 54 other writers."""
+def lesson_records(tests, prefix, counts, current):
+    """Match one family of observations to the resident's own lesson test."""
     from native_code_inventory import ACTORS
     sources = {f"game-{actor.lower()}-lesson-categories": actor for actor in ACTORS}
-    fields = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("lesson_reply_")}
+    fields = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith(prefix)}
               for name, test in tests.items()}
     if not current and not any(fields.values()):
         return {}
@@ -2426,13 +2426,18 @@ def lesson_replies(tests, *, current=True):
     for name, found in fields.items():
         actor = sources.get(name)
         if actor is None or tests[name].get("state") != "passed":
-            require(not found, f"Unexpected lesson reply in {name}")
+            require(not found, f"Unexpected {prefix}observation in {name}")
             continue
-        require(found == lesson_reply_counts(actor) and all(type(n) is int for n in found.values()),
-                f"Invalid response at a lesson writer for {actor}")
+        require(found == counts(actor) and all(type(n) is int for n in found.values()),
+                f"Invalid {prefix}observations for {actor}")
         if found:
             rows[actor] = found
     return rows
+
+
+def lesson_replies(tests, *, current=True):
+    """Keep the original 13 name prompts separate from the 54 other writers."""
+    return lesson_records(tests, "lesson_reply_", lesson_reply_counts, current)
 
 
 def profile_farewell(actor, rank, row):
@@ -2455,25 +2460,50 @@ def profile_name_counts(actor):
     return counters
 
 
+# Only these Robo prompts use the dictionary entry in a later line.
+ROBO_STOCK_LINES = {
+    511: 0x1440A, 508: 0x14B8A, 507: 0x14D13, 506: 0x14E51,
+    78: 0x6256D, 79: 0x626CE, 80: 0x627E9,
+}
+
+
+def species_entries(actor):
+    """Row 1 is the species, distinct from both the nickname and the player."""
+    for rank, topic, target, lines in NAME_PROMPTS.get(actor, ()):
+        special = actor != "Robo" or rank in (499, 302)
+        reused = ROBO_STOCK_LINES.get(rank, 0) if actor == "Robo" else 0
+        yield dict(rank=rank, topic=topic, target=target, row=1, lines=lines if special else 0,
+                   editors=1 if reused else 2, answers=2 if topic == 0x3119C else 1,
+                   free=164 if topic == 0x6E801 else 163,
+                   farewell=profile_farewell(actor, rank, 0 if special else 1), reused=reused)
+    for entry in lesson_inputs(actor):
+        if entry["row"] == 0:
+            yield dict(entry, row=1)
+
+
+def species_key(entry):
+    return "species_" + (f"writer_{entry['store']}" if "store" in entry else f"prompt_{entry['rank']}")
+
+
+def species_counts(actor):
+    entries = list(species_entries(actor))
+    counts = dict(species_stock_row=1, species_inputs=len(entries))
+    for entry in entries:
+        prefix = species_key(entry) + "_"
+        for field in ("topic", "target", "lines", "editors", "answers", "free",
+                      "farewell", "reused", "visits", "repeat"):
+            if field in entry:
+                counts[prefix + field] = entry[field]
+    return counts
+
+
+def species_results(tests, *, current=True):
+    return lesson_records(tests, "species_", species_counts, current)
+
+
 def profile_name_results(tests, *, current=True):
     """Match both inputs to the resident's own word prompts."""
-    from native_code_inventory import ACTORS
-    sources = {f"game-{actor.lower()}-lesson-categories": actor for actor in ACTORS}
-    fields = {name: {k: v for k, v in test.get("observations", {}).items() if k.startswith("profile_name_")}
-              for name, test in tests.items()}
-    if not current and not any(fields.values()):
-        return {}
-    rows = {}
-    for name, found in fields.items():
-        actor = sources.get(name)
-        if actor is None or tests[name].get("state") != "passed":
-            require(not found, f"Unexpected name prompt result in {name}")
-            continue
-        require(found == profile_name_counts(actor) and all(type(n) is int for n in found.values()),
-                f"Invalid profile name responses for {actor}")
-        if found:
-            rows[actor] = found
-    return rows
+    return lesson_records(tests, "profile_name_", profile_name_counts, current)
 
 
 def town_lessons(tests, *, current=True):
@@ -2628,6 +2658,7 @@ def validate_record(run):
     town_lessons(run["tests"], current=False)
     profile_name_results(run["tests"], current=False)
     lesson_replies(run["tests"], current=False)
+    species_results(run["tests"], current=False)
     repeated_destination(run["tests"], current=False)
     gift_capacity(run["tests"], current=False)
     guest_responses(run["tests"], current=False)
@@ -2690,6 +2721,7 @@ def verification(root, features, plan, run=None, local=None):
         town_lessons(results)
         profile_name_results(results)
         lesson_replies(results)
+        species_results(results)
         repeated_destination(results)
         gift_capacity(results)
         guest_responses(results)

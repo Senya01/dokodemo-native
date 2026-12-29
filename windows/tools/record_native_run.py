@@ -17,7 +17,7 @@ from native_verification import (
     GUEST_INVITATION_WORDS, GUEST_REMARKS, guest_phrases, guest_phrase_summary,
     INVITATION_CASES, invitation_case,
     NAME_PROMPTS, profile_name_counts, profile_farewell,
-    lesson_inputs, lesson_writer_totals, lesson_reply_counts,
+    lesson_inputs, lesson_writer_totals, lesson_reply_counts, species_entries, species_counts,
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
@@ -3666,6 +3666,34 @@ def motion_clip_measurements(output):
             "rendered": keys, "retired": keys}
 
 
+# SHA-256 of each original dictionary's marked row 1 spelling, in actor order.
+STOCK_WORD_HASH = {
+    0: "eda236e2b85a907982f014e0615d3e5e7709c1c81e626d055d08d22ecdbd6e5e",
+    1: "f3985cd417ef1873f85741d882f1248c035c6534c9b173955676fb0a8abe5133",
+    2: "e3c3b16a630a4d75fa6f1771d33232bfca6050c96df568ec16e7aca05b9d7aee",
+    3: "453e72d9b2d710e03090bb2524cf5e1c754c11f41c027d7320a9a71622aaf841",
+    4: "f5e2749deacc511d29b9a3f4cb89d4e4a475757db4b1f4d35be1726d5a6e9a2a",
+}
+
+
+def read_species(actor, output):
+    resident = ACTORS[actor]
+    rows = [s for s in output.splitlines() if s.startswith(("Stock word", "Species "))]
+    stock = re.fullmatch(rf"Stock word actor {actor} row 1 bytes ((?:[0-9a-f]{{2}}){{1,16}})", rows[0] if rows else "")
+    require(stock and hashlib.sha256(bytes.fromhex(stock[1])).hexdigest() == STOCK_WORD_HASH[actor],
+            f"Missing or incorrect species word for {resident}")
+    entries = list(species_entries(resident))
+    expected = []
+    for case in entries:
+        kind = "writer" if "store" in case else "prompt"
+        expected.append(f"Species {kind} actor {actor} " +
+                        " ".join(f"{key} {value}" for key, value in case.items()) + " return 1")
+    replies = sum(case["lines"] != 0 for case in entries)
+    expected.append(f"Species verified actor {actor} inputs {len(entries)} responses {replies}")
+    require(rows[1:] == expected, f"Incomplete species transcript for {resident}")
+    return species_counts(resident)
+
+
 def read_lesson_replies(actor, output):
     """A pair belongs to one field store, even when two share a topic or target."""
     resident = ACTORS[actor]
@@ -4962,6 +4990,7 @@ def measurements(name, output):
         details.update(town_lesson(actor, output))
         details.update(profile_name_log(actor, output))
         details.update(read_lesson_replies(actor, output))
+        details.update(read_species(actor, output))
         if actor == 4:
             details.update(childhood_named=6, childhood_fallback=9, childhood_restored=3, childhood_removed=3)
         forms = []

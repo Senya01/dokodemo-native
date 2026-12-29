@@ -5627,6 +5627,45 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 sender_lessons(tests, current=False)
             record["observations"] = values
 
+    @staticmethod
+    def stock_report(actor):
+        if actor == 4:
+            return ("Stock word actor 4 row 1 bytes 414243\n"
+                    "Species verified actor 4 inputs 0 responses 0")
+        return ("Stock word actor 3 row 1 bytes 4142\n"
+                "Species writer actor 3 rank 83 topic 334368 store 334743 target 334186 row 1 lines 4 "
+                "editors 2 answers 2 free 163 visits 1 repeat 0 return 1\n"
+                "Species verified actor 3 inputs 1 responses 1")
+
+    @patch.dict("record_native_run.STOCK_WORD_HASH", {3: hashlib.sha256(b"AB").hexdigest()})
+    def test_species_names(self):
+        from native_verification import species_entries, species_results
+        from record_native_run import read_species
+
+        entries = [e for actor in ("Toro", "Robo", "Usagi", "Inu", "Kaeru") for e in species_entries(actor)]
+        self.assertEqual(len(entries), 67)
+        self.assertEqual(sum(e["lines"] > 0 for e in entries), 59)
+        self.assertEqual(len({e["reused"] for e in entries if e.get("reused")}), 7)
+        self.assertEqual([e["rank"] for e in entries if not e["lines"] and e["editors"] == 2], [481])
+        log = self.stock_report(3)
+        fields = read_species(3, log)
+        self.assertEqual(fields["species_writer_334743_answers"], 2)
+        for bad in (log.replace("4142", "4143"), log.replace("4142", "41"), log.replace("4142", "4"),
+                    log.replace("rank 83", "rank 82"), log.replace("row 1", "row 0"), log.replace("return 1", "return 0"),
+                    log.replace("responses 1", "responses 0"), log + "\n" + log, ""):
+            with self.assertRaises(ValueError):
+                read_species(3, bad)
+        name = "game-inu-lesson-categories"
+        record = dict(state="passed", observations=fields)
+        self.assertEqual(species_results({name: record}), {"Inu": fields})
+        self.assertEqual(species_results({name: {"state": "passed"}}, current=False), {})
+        for bad in ({"game-robo-lesson-categories": record}, {name: {**record, "state": "failed"}},
+                    {name: {"state": "passed"}}, {name: {**record, "observations": {**fields, "species_inputs": True}}}):
+            with self.assertRaises(ValueError):
+                species_results(bad)
+
+    @patch.dict("record_native_run.STOCK_WORD_HASH", {3: hashlib.sha256(b"AB").hexdigest(),
+                                                     4: hashlib.sha256(b"ABC").hexdigest()})
     def test_lesson_paths_require_all_answers_from_the_selected_actor(self):
         name = "game-kaeru-lesson-categories"
         log = ("Actor 4 completed lessons 19 alternatives 614 paths 633 answers 5496 errors 0\n"
@@ -5647,6 +5686,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                "City story actor 4 learned 1 row 163 uses 1 returned 1")
         log = self.letter_reports(4) + self.town_reports(4) + log
         log = "Lesson writers actor 4 assignments 0 targets 0 inputs 0\n" + log
+        log = self.stock_report(4) + "\n" + log
         self.assertEqual(measurements(name, log)["redraws"], 14)
         self.assertEqual(measurements(name, log)["restored_topics"], 7)
         self.assertEqual(measurements(name, log)["form_cases"], 2)
@@ -5680,6 +5720,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         guest = log[:log.index("Snack actor")].replace(self.town_reports(4), self.town_reports(3))
         guest = guest.replace(self.letter_reports(4), self.letter_reports(3))
         guest = guest.replace("Lesson writers actor 4 assignments 0 targets 0 inputs 0", self.inu_name_report())
+        guest = guest.replace(self.stock_report(4), self.stock_report(3))
         guest = guest.replace("actor 4", "actor 3").replace("Actor 4", "Actor 3")
         guest = guest.replace("gender 1 returned 1", "gender 1 returned 16").replace(
             "gender 2 returned 1", "gender 2 returned 16")
