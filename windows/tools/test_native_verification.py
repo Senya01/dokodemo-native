@@ -2692,6 +2692,31 @@ class JournalTests(unittest.TestCase):
                     fields[f"lookup_third_{lesson}_{rank}_{mode}"] = int(mode == 1)
         return rows, fields
 
+    def test_return_groups_keep_the_second_decline_with_its_own_control(self):
+        from unittest.mock import patch
+        from native_verification import topic_exit_groups
+        pairs = {"Toro": [914, 938], "Robo": [186, 252],
+                 "Inu": [253, 249, 374, 371, 368, 367, 366, 354]}
+        maps = {actor: {"returns": ["00000d"]*(max(ranks)+1)} for actor, ranks in pairs.items()}
+        for actor, ranks in pairs.items():
+            for rank in ranks:
+                maps[actor]["returns"][rank] = "00000e"
+        maps["Robo"]["returns"][252] = "00000f01a"
+        with patch("native_verification.imported_contact_results", return_value=True), \
+                patch("native_verification.lookup_controls", return_value=True):
+            result = topic_exit_groups({}, maps)
+            self.assertEqual(result["Toro"].count("W"), 2)
+            self.assertTrue(result["Robo"].endswith("DH"))
+            self.assertEqual(result["Robo"][186], "W")
+            self.assertEqual(result["Inu"].count("H"), 8)
+            maps["Inu"]["returns"][374] = "00000f"
+            self.assertEqual(topic_exit_groups({}, maps)["Inu"][374], "D")
+            maps["Inu"]["returns"][374] = "00000d"
+            with self.assertRaises(ValueError):
+                topic_exit_groups({}, maps)
+        self.assertTrue(topic_exit_groups({}, maps, current=False)["Robo"].endswith("D-"))
+        self.assertEqual(topic_exit_groups({}, {"Inu": {}}), {})
+
     def test_isolated_lookups_keep_their_own_transcript(self):
         from native_verification import lookup_controls
         from record_native_run import lookup_measurements

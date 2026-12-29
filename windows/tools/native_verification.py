@@ -2626,6 +2626,38 @@ def lookup_controls(tests, *, current=True):
     return found
 
 
+def topic_exit_groups(tests, maps, *, current=True):
+    """Align the isolated controls to their own return, never the whole topic."""
+    if not maps or not all("returns" in row for row in maps.values()):
+        return {}
+    history = imported_contact_results(tests, current=current)
+    controls = lookup_controls(tests, current=current)
+    isolated = {}
+    if history:
+        isolated["Robo", 252, 1] = "H"
+        for rank in INU_HISTORY_RANKS:
+            isolated["Inu", rank, 0] = "H"
+    if controls:
+        for actor, rank, _ in STOCK_LOOKUPS:
+            isolated[("Toro", "Robo")[actor], rank, 0] = "W"
+    groups = {}
+    for actor, packed in maps.items():
+        statuses = []
+        for rank, row in enumerate(packed["returns"]):
+            for i, start in enumerate(range(3, len(row), 3)):
+                value = int(row[start:start+3], 16)
+                control = isolated.pop((actor, rank, i), None)
+                require(not control or value & 2, "A refusal test points to an acceptance")
+                if value & 1:
+                    status = "D" if value & 2 else "A"
+                else:
+                    status = control or "-"
+                statuses.append(status)
+        groups[actor] = "".join(statuses)
+    require(not isolated, "An isolated lookup points outside the roster")
+    return groups
+
+
 def contact_endings(tests, *, current=True):
     """Keep the live selector separate from the three word controls."""
     main, control = "game-topic-conditions", "game-roster-history"

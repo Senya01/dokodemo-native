@@ -3969,3 +3969,7 @@ The verifier checks both partner lessons, all eight bit positions, each rank aft
 ## Measure returns from the program trace
 
 The recorder matches the literal, result and return to the same procedure in the combined command masks. A visit to the procedure alone cannot cover any of its exits. The verifier checks the original order, command bounds, executed counts and a separate fingerprint of the visit bits. Restored flags and the tests that exhaust word groups do not set these bits.
+
+## Go from an ordinary topic return to the owning procedure
+
+The new grid follows the original roster order, then command order in each topic. Find unseen goes to the first unobserved exit. Find separate check goes to the controls that use imported history or a dictionary with repeat marks. Show procedure works in either direction. A decline means that particular subject did not run to acceptance. Its replacement can still return normally.

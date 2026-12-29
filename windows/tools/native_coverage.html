@@ -703,6 +703,20 @@ dialog #close {display:block}
 #procedures {--part:#4a8fbc;--waiting:#d6a652;--other:#414f60}
 #procedures .description {margin:9px 0}
 #procedure-grid,#decision-grid,#switch-grid,#call-grid {display:grid;grid-template-columns:1.32fr 1fr 1.03fr 1fr 1fr;gap:6px}
+#topic-exits [data-exit=A] {--shade:var(--green)}
+#topic-exits [data-exit=D] {--shade:#84bdc8}
+#topic-exits [data-exit=H] {--shade:#ce99ec}
+#topic-exits [data-exit=W] {--shade:#efbe60}
+#topic-exits [data-exit="-"] {--shade:#a0a9b6}
+#exit-grid {display:grid;grid-template-columns:1.55fr 1.08fr 1fr 1fr 1fr;gap:6px;margin-top:12px}
+#exit-grid .program-field {grid-template-columns:repeat(auto-fill,minmax(7px,1fr));grid-auto-rows:7px}
+#topic-exits .description {margin:9px 0}
+#exit-current {flex-basis:100%}
+@media (max-width:1070px) {#exit-grid {grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:685px) {#exit-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-height:660px) {
+  #topic-exits .question-actions {position:sticky;bottom:0;padding:10px 0;background:var(--bg);z-index:2;border-top:1px solid var(--line)}
+}
 #decisions .description,#switches .description,#calls .description {margin:9px 0}
 #decision-grid,#switch-grid,#call-grid {margin-top:12px}
 #switches [data-edge=bounded] {--shade:#a29acc}
@@ -1555,10 +1569,31 @@ dialog #close {display:block}
     <button class="link" id="procedure-edges" hidden>Show conditions</button>
     <button class="link" id="procedure-switches" hidden>Show switch cases</button>
     <button class="link" id="procedure-calls" hidden>Show calls</button>
+    <button class="link" id="procedure-returns" hidden>Show returns</button>
   </div>
   <p id="procedure-source"></p>
   <p class="description" id="procedure-notes"></p>
   <p class="description">Each instruction counts once across all tests. Calendar uses the starting dictionary, then three lessons and a local card interview. Several events can call the same procedure. A full tile can combine visits. A command reached in a controlled lesson or a cancelled visit counts as executed. This does not establish a complete playthrough. Separate Windows controllers can implement behavior outside this runner.</p>
+</section>
+<section id="topic-exits" aria-labelledby="exit-title" hidden>
+  <div class="header-line"><h2 id="exit-title">Ordinary topic returns</h2><span class="muted" id="exit-total"></span></div>
+  <p class="description" id="exit-help">One square per return, in roster order. Pick a square or use the arrow keys to see its topic, command and procedure. A topic can have several ways out.</p>
+  <div class="legend" aria-label="Return results">
+    <span><i class="swatch" data-exit="A"></i>Accept</span>
+    <span><i class="swatch" data-exit="D"></i>Decline</span>
+    <span><i class="swatch" data-exit="H"></i>Imported history only</span>
+    <span><i class="swatch" data-exit="W"></i>Used words only</span>
+    <span><i class="swatch" data-exit="-"></i>Unseen</span>
+  </div>
+  <div id="exit-grid"></div>
+  <div class="question-actions">
+    <span id="exit-current" role="status"></span>
+    <button class="link" id="exit-miss">Find unseen</button>
+    <button class="link" id="exit-control">Find separate check</button>
+    <button class="link" id="exit-decline">Find decline</button>
+    <button class="link" id="exit-owner">Show procedure</button>
+  </div>
+  <p class="description" id="exit-notes"></p>
 </section>
 <section id="decisions" aria-labelledby="dh" hidden>
   <div class="header-line"><h2 id="dh">Conditional jumps</h2><span id="decision-total" class="muted"></span></div>
@@ -4701,6 +4736,78 @@ dialog #close {display:block}
     }
     visits[0].choose(0);
   }
+  function topicReturns(sections) {
+    if(!v.topic_exits || !sections.length || sections.some(s=>!v.topic_exits[s.actor])) return;
+    const fmt=n=>n.toLocaleString("en-US");
+    const keys={A:"Accepted",D:"Declined",H:"Declined with imported history",W:"Declined after word reuse","-":"Unseen"};
+    const grid=$("#exit-grid"), all=[];
+    let active=null;
+    for(const {actor,list} of sections) {
+      const flags=v.topic_exits[actor], cells=[];
+      const panel=el("div",undefined,"program-group");
+      const field=el("div",undefined,"program-field");
+      const show=(i,mark=true)=>{
+        const cur=cells[i];
+        const text=actor+" · Rank "+cur.rank+" · Procedure "+fmt(cur.row.ordinal)+" · Command "+cur.position+
+          " · Return "+(cur.index+1)+"/"+cur.width+" · "+(cur.state==="-"?(cur.decline?"Decline · ":"Accept · "):"")+keys[cur.state];
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",text);
+        if(!mark) return;
+        active?.node.classList.remove("chosen");
+        cur.node.classList.add("chosen");
+        active=cur;
+        $("#exit-current").textContent=text;
+        $("#exit-owner").onclick=()=>cur.row.showProcedure();
+      };
+      const reveal=i=>{
+        show(i);
+        field.focus({preventScroll:true});
+        cells[i].node.scrollIntoView({block:"nearest"});
+      };
+      for(const [rank,code] of run.script_coverage[actor].returns.entries()) {
+        const row=list[parseInt(code.slice(0,3),16)], width=code.length/3-1, first=cells.length;
+        row.showReturns=()=>reveal(first);
+        for(let index=0;index<width;index++) {
+          const raw=parseInt(code.slice(3+index*3,6+index*3),16);
+          const node=el("span"), local=cells.length, state=flags[local];
+          node.dataset.index=local;
+          node.dataset.exit=state;
+          node.setAttribute("aria-hidden","true");
+          const cell={row,index,width,state,node,rank,position:(raw>>2)+1,decline:!!(raw&2),jump:()=>reveal(local)};
+          cells.push(cell);
+          all.push(cell);
+          field.append(node);
+        }
+      }
+      const hit=cells.filter(c=>c.state==="A"||c.state==="D").length;
+      const title=el("h3",actor);
+      title.append(el("span",fmt(hit)+"/"+fmt(cells.length),"count"));
+      panel.append(title,el("p",fmt(run.script_coverage[actor].returns.length)+" topics"),field);
+      field.tabIndex=0;
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",actor+" ordinary topic returns");
+      field.setAttribute("aria-valuemin",1);
+      field.setAttribute("aria-valuemax",cells.length);
+      field.setAttribute("aria-describedby","exit-help");
+      linkGrid(field,cells,show);
+      grid.append(panel);
+      show(0,!active);
+    }
+    const jump=(selector,states)=>{
+      const subset=all.filter(c=>states.includes(c.state));
+      const button=$(selector);
+      button.disabled=!subset.length;
+      let next=0;
+      button.onclick=()=>subset[next++%subset.length].jump();
+      return subset.length;
+    };
+    const separate=jump("#exit-control","HW"), unseen=jump("#exit-miss","-"), declined=jump("#exit-decline","D");
+    const hits=all.length-separate-unseen;
+    $("#exit-total").textContent=fmt(hits)+"/"+fmt(all.length)+" in combined traces · "+fmt(separate)+" separate · "+fmt(unseen)+" unseen";
+    $("#exit-notes").textContent=fmt(hits-declined)+" acceptances and "+fmt(declined)+" declines in the combined command traces. "+
+      "Separate checks use imported flags or previous dictionary draws. The roster starts at rank 0. Procedure and command numbers start at 1.";
+    $("#topic-exits").hidden=false;
+  }
   function programMap() {
     if (!fresh || !run || !v.programs) return;
     const number=n=>n.toLocaleString("en-US");
@@ -4842,6 +4949,8 @@ dialog #close {display:block}
           $("#procedure-switches").onclick=c.openSwitches||null;
           $("#procedure-calls").hidden=!c.openCalls;
           $("#procedure-calls").onclick=c.openCalls||null;
+          $("#procedure-returns").hidden=!c.showReturns;
+          $("#procedure-returns").onclick=c.showReturns||null;
           $("#procedure-back").disabled=selected===0;
           $("#procedure-next").disabled=selected===jumps.length-1;
         };
@@ -4961,6 +5070,7 @@ dialog #close {display:block}
         choices.append(button);
       }
     }
+    topicReturns(sections);
     siteMap(sections,"decision");
     siteMap(sections,"switch");
     siteMap(sections,"call");
