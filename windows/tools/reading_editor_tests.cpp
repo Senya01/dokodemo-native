@@ -20,6 +20,22 @@ void tap(Editor& e, unsigned key) {
     e.Step(0);
 }
 void check_keyboard_holds(Editor& e,const dokodemo::recovered::PackageView& font) {
+    for (unsigned held=1;held<=37;++held) {
+        dokodemo::gameplay::SoftkeyDirections owner;
+        for (unsigned n=0;n<held;++n) owner.Read(right);
+        for (unsigned source=0;source<3;++source) {
+            if (!source) e.Open(right,owner.samples());
+            else e.OpenReading("",right,source==2,owner.samples());
+            advance(e,9,right);
+            check(e.row()==1 && e.column()==1,"Cursor advanced during opening");
+            e.Step(right);
+            const bool due=((held+9)%2)==0;
+            check(e.column()==1+unsigned(due),"Caller repeat phase lost in the editor");
+            e.Step(right);
+            check(e.column()==2,"Held key did not repeat in the editor");
+        }
+    }
+
     // The edit clip consumes nine frames. A direction first sampled
     // inside it is still held on the first frame that accepts movement.
     e.OpenReading("",0);

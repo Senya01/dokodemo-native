@@ -3383,3 +3383,7 @@ The word editor shares the direction counters with the profile keyboard. A direc
 ## Carrying a press into the title keyboard
 
 The title passes the number of samples already held to the nickname, player name and phone keyboards. Holding Down for 36 samples through character selection now moves the nickname cursor on updates 11, 13 and 15 after opening. It previously moved one update early. The test drives the title from its logos and checks repeat phases for four directions and 37 starting durations.
+
+## Entering an editor from the room
+
+A direction held on the way to a lesson now keeps its timing on the first frame that accepts a movement. In four room sessions the player adds Right a frame after Down and releases Down at the keyboard. Three cursors used to move a frame early. All four lessons now cancel and return to the correct empty memo. The same handoff covers the visitor phone, the word notebook and reading corrections during a conversation. The editor test checks 37 hold lengths in each of the three word entry modes.

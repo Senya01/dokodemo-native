@@ -1401,6 +1401,7 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
     tap(circle);
 
     bool editor=false,category=false,resumed=false;
+    unsigned held=0;
     unsigned extra_questions=0;
     std::string written,reading;
     for(;frame<6000;) {
@@ -1416,6 +1417,21 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
                     "editor belongs to the wrong room action");
             Require(greetings.size()==unsigned(greeting_due),"Wrong greeting before the menu editor");
             editor=true;
+            if(cancel) {
+                // Add Right one sample after Down during the approach. Let
+                // go of the older key once the keyboard accepts movement.
+                const auto initial=room.teaching_snapshot();
+                step(right);
+                const auto first=room.teaching_snapshot();
+                step(right);
+                const auto second=room.teaching_snapshot();
+                std::cout<<"Lesson opening "<<actor<<" held "<<held<<" column "
+                         <<initial.column<<' '<<first.column<<' '<<second.column<<'\n';
+                const bool due=((held-1)%2)==0;
+                Require(held>10 && initial.column==1 && initial.row==1 && first.row==1 &&
+                        first.column==1+unsigned(due) && second.column==2 && second.row==1,
+                        "Held direction restarted on entering the room keyboard");
+            }
             if(!cancel) {
                 tap(circle); rest(4);
                 Require(room.teaching_snapshot().picking,"menu lesson did not show the kana group");
@@ -1447,6 +1463,9 @@ void CheckRoomMenuLesson(PostProfile& room,const dokodemo::recovered::PackageVie
         } else if(status.option_count) {
             tap(circle);
             ++extra_questions;
+        } else if(cancel && !editor && status.serial==serial) {
+            ++held;
+            step(held==1?down:down|right);
         } else step(0);
         const auto activity=room.activity_snapshot();
         if(status.completed && activity.serial>initial_activity && activity.started_command) {

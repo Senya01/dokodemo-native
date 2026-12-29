@@ -50,7 +50,7 @@ bool RoomWordEntry::Load(const std::filesystem::path& dir,std::string& error) {
     }
     return conversion_.Load(dir.parent_path()/"post-profile",error);
 }
-void RoomWordEntry::Open(std::uint32_t buttons) {
+void RoomWordEntry::Open(std::uint32_t buttons, const SoftkeyDirections::Samples& samples) {
     auto groups=std::move(groups_);
     auto other=std::move(other_groups_);
     auto reading_groups=std::move(reading_groups_);
@@ -61,13 +61,14 @@ void RoomWordEntry::Open(std::uint32_t buttons) {
     reading_groups_=std::move(reading_groups);
     conversion_=std::move(conversion);
     previous_=buttons;
-    directions_.Open(buttons);
+    directions_.Open(buttons,samples);
     remaining_=timeout_ticks;
     phase_=Phase::opening;
     se_mask_=1u<<10;
 }
-void RoomWordEntry::OpenReading(std::string_view initial,std::uint32_t buttons,bool script_owned) {
-    Open(buttons);
+void RoomWordEntry::OpenReading(std::string_view initial,std::uint32_t buttons,bool script_owned,
+                                const SoftkeyDirections::Samples& samples) {
+    Open(buttons,samples);
     reading_edit_=true;
     written_=initial;
     // 1E378 starts the script's type-2 editor with 9000 ticks. The

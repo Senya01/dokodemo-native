@@ -399,6 +399,7 @@ struct PostProfile::Data {
     int last_menu_result = -1;
     bool friends_destination_pending = false;
     RoomWordEntry word_entry;
+    SoftkeyDirections keyboard_input;
     NicknameEditor phone_editor;
     bool word_open = false;
     bool introduction_done = false;
@@ -650,7 +651,8 @@ struct PostProfile::Data {
                 const auto* word = notebook.selected_item();
                 if (!word) return false;
                 const std::string_view initial = word->reading;
-                word_entry.OpenReading(initial == "(yomi=NULL)" ? std::string_view{} : initial, buttons);
+                word_entry.OpenReading(initial == "(yomi=NULL)" ? std::string_view{} : initial,
+                                       buttons, false, keyboard_input.samples());
             }
             ReceiveWordEntrySounds();
             using Phase = RoomWordEntry::Phase;
@@ -1228,6 +1230,9 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         data_=std::move(next.data_);
     }
     auto &room = *data_;
+    // The same held button can cross a scene, conversation or notebook
+    // transition. Count each sampled frame once, including the opening tick.
+    room.keyboard_input.Read(buttons);
     room.music = false;
     if (calendar)
         room.clock = *calendar;
@@ -2439,7 +2444,7 @@ void PostProfile::Data::UpdateWordEntry(std::uint32_t buttons, const recovered::
     if (talk.visitor_phone_requested()) {
         if (word_open) phone_editor.Step(buttons);
         else {
-            phone_editor.OpenPhone({}, buttons);
+            phone_editor.OpenPhone({}, buttons, keyboard_input.samples());
             word_open = true;
         }
         ReceiveWordEntrySounds();
@@ -2453,9 +2458,9 @@ void PostProfile::Data::UpdateWordEntry(std::uint32_t buttons, const recovered::
         word_entry.Step(buttons, font);
     } else {
         if (auto& initial = talk.keyboard_initial_reading(); initial)
-            word_entry.OpenReading(*initial, buttons, true);
+            word_entry.OpenReading(*initial, buttons, true, keyboard_input.samples());
         else
-            word_entry.Open(buttons);
+            word_entry.Open(buttons, keyboard_input.samples());
         word_open = true;
     }
     ReceiveWordEntrySounds();

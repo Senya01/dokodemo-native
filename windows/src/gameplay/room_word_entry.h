@@ -20,8 +20,9 @@ class RoomWordEntry {
 public:
     enum class Phase { idle, opening, editing, closing, closed_empty, closed_word, timed_out, character_input };
     bool Load(const std::filesystem::path& title_directory, std::string& error);
-    void Open(std::uint32_t buttons);
-    void OpenReading(std::string_view initial, std::uint32_t buttons, bool script_owned=false);
+    void Open(std::uint32_t buttons, const SoftkeyDirections::Samples& samples={});
+    void OpenReading(std::string_view initial, std::uint32_t buttons, bool script_owned=false,
+                     const SoftkeyDirections::Samples& samples={});
     bool is_reading_edit() const { return reading_edit_; }
     void Step(std::uint32_t buttons, const recovered::PackageView* font=nullptr);
     bool Draw(const TitleRenderer& renderer, std::vector<std::uint8_t>& vram,
