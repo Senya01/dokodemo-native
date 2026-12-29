@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -610,6 +610,26 @@ def map_svg(data: dict) -> str:
             spacing = (width-2*margin-5*(15*10+12))//4
             bottom = dense_panels(svg, margin, top, width-2*margin, spacing, actions, palette, 10, "attention")
             caption = "Rows show talks and lessons at home, then on the roof. Each cell checks the movement requested after a region check."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
+        from native_verification import posture_results
+        poses = posture_results(verification["run"]["tests"], current=False)
+        if poses:
+            palette = {"W": ("#efbe60", "Wait"), "R": ("#7abfff", "Return"),
+                       "A": ("#39b873", "Start animation"), "D": ("#ce99ec", "Arrive and change pose")}
+            cases = {}
+            for title, target in (("Any", 0), ("Stand", 1), ("Sit", 3), ("Lie", 7)):
+                cases[title] = "".join(
+                    "W" if value == 0 else "R" if value == 1 else "A"
+                    for pose in range(8) for mood in (0, 5)
+                    for value in (poses[f"pose_{pose}_{target}_{mood}"],))
+            decisions = sum(map(len, cases.values()))
+            for label, goal in (("Walk + sit", 3), ("Walk + lie", 7)):
+                cases[label] = "".join("D" for key in poses if key.endswith(f"_walk_to_{goal}"))
+            walks = sum(map(len, cases.values())) - decisions
+            top = section(bottom+18, f"Changing pose    {decisions} choices · {walks} walks", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, cases, palette, 8, "posture")
+            caption = "For each target, read the starting poses from 0 to 7, with moods 0 and 5 in each pair. The walks cover all five companions."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
     if verification.get("motion_sounds") and not progress["stale"]:

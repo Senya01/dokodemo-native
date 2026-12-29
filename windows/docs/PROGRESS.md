@@ -3665,3 +3665,7 @@ The timed room test emits 64 outcomes, eight interrupt masks and ten walk length
 ## Reading a posture change
 
 Under Calling a companion, choose the current pose and target in either mood table. The details distinguish immediate returns, waits and commands. The walk table shows the measured duration before the actor starts sitting or lying down. Its ten cells cover the five companions on a controlled route through the room.
+
+## Pose changes on the map
+
+The first four panels group the 64 choices by requested posture. Each pair shows moods 0 and 5 for one current pose. The last two panels show each companion finishing a controlled walk before the requested change. These counts describe the tests and leave the feature and Windows acceptance totals unchanged.
