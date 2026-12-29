@@ -2455,6 +2455,32 @@ class JournalTests(unittest.TestCase):
                               ("direct=503", "direct=502"), ("relation 132", "relation 33"), ("reports=3", "reports=1")):
             with self.assertRaises(ValueError):
                 resident_calendar(2, iter(line.replace(before, after) for line in record))
+
+    def test_robo_night_topics_require_all_months_dates_and_replies(self):
+        from record_native_run import resident_calendar
+
+        start = ["Actor 1 first card interview row 601 answer 2 relation 66 address 3 keyboard none asks 4 returns 1",
+                 "calendar_resident actor=1 lessons=3 lesson_answers=20 entries=113 paths=404 direct=404 "
+                 "refused=0 answers=803 alternate=441"]
+        sky = [f"Robo sky month {month} season {(month % 12)//3} directions 8 descriptions 9 returned 144 second 72"
+               for month in range(1, 13)]
+        dates = [f"Robo midnight date {day} openings 4 endings 4 returned 32 second 16"
+                 for day in ("2024-2-29", "2024-3-1", "2026-12-31", "2027-1-1")]
+        awake = [f"Robo awake month {month} monday {day} days 7 reasons 3 returned 42 second 21"
+                 for month, day in ((1, 5), (3, 2), (6, 1), (9, 7))]
+        nights = [*sky, "Robo midnight weather months 12 returned 24 second 12", *dates, *awake,
+                  "Robo midnight phrases 9 endings 3 advice 9 returned 36"]
+        end = ["direct_commands actor=1 reports=3 total=2 seen=1 mask=01", "callback_outcomes actor=1 rows=113 cells=1"]
+        observed = resident_calendar(1, iter(start+nights+end))
+        self.assertEqual(observed["resident_direct"], 404)
+        self.assertEqual({k: n for k, n in observed.items() if k.startswith("night_")},
+                         dict(night_compass=1728, night_weather=24, night_dates=128, night_awake=168,
+                              night_remarks=27, night_advice=9))
+        for i, line in enumerate(nights):
+            for change in ([], [line, line], [line[:-1]+"0"]):
+                with self.subTest(line=line, change=change), self.assertRaises(ValueError):
+                    resident_calendar(1, iter(start+nights[:i]+change+nights[i+1:]+end))
+
     def test_script_inventory_keeps_coverage_separate_from_dispatch(self):
         from native_code_inventory import ACTORS, collect_code, read_script_index
         from room_game_inventory import _literal_service

@@ -3235,3 +3235,7 @@ In one Monday-to-Sunday week per season, both replies lead to three possible rea
 ## The last two night topics
 
 Each of the nine adverbs appears in two more conversations. The first pairs each one with three ways to end the remark about being alone. The second keeps the same adverb in the advice before bed. All 36 callbacks finish without showing an unexpected answer menu.
+
+## The six night topics
+
+Robo's six night topics have 2,084 additional component returns. The test report checks each month, each boundary date and the Mondays of the four sampled weeks. It records counts for the sky, weather, dates, wakefulness, midnight remarks and advice. These cases are separate from the 404 resident calendar paths and do not increase the number of unique topics.

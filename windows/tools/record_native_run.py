@@ -2734,6 +2734,31 @@ def first_roster(lines, actor):
     return count, seen_retries, seen_answers
 
 
+def robo_night_calendar(lines):
+    """Check all six topics of the night row after the resident lessons."""
+    from datetime import date
+
+    seasons = (0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0)
+    for month, season in enumerate(seasons, 1):
+        require(next(lines, "") == (f"Robo sky month {month} season {season} directions 8 descriptions 9 "
+                                    "returned 144 second 72"),
+                f"Missing Robo sky reply for month {month}")
+    require(next(lines, "") == "Robo midnight weather months 12 returned 24 second 12",
+            "Wrong midnight season responses")
+    for day in ("2024-2-29", "2024-3-1", "2026-12-31", "2027-1-1"):
+        require(next(lines, "") == f"Robo midnight date {day} openings 4 endings 4 returned 32 second 16",
+                f"Wrong midnight calendar responses for {day}")
+    for month in (1, 3, 6, 9):
+        monday = 1 + (-date(2026, month, 1).weekday()) % 7
+        require(next(lines, "") == (f"Robo awake month {month} monday {monday} days 7 reasons 3 "
+                                    "returned 42 second 21"),
+                f"Wrong weekday or time responses for month {month}")
+    require(next(lines, "") == "Robo midnight phrases 9 endings 3 advice 9 returned 36",
+            "Missing midnight remarks")
+    return dict(night_compass=12*8*9*2, night_weather=12*2, night_dates=4*4*4*2,
+                night_awake=4*7*3*2, night_remarks=9*3, night_advice=9)
+
+
 def resident_calendar(actor, lines):
     """Match the real interview, three lessons and all later callback replies."""
     answer, relation, address, keyboard, asks = (
@@ -2748,12 +2773,13 @@ def resident_calendar(actor, lines):
     require(next(lines, "") == (f"calendar_resident actor={actor} lessons=3 lesson_answers=20 entries={count} "
                                 f"paths={paths} direct={paths} refused=0 answers={submitted} alternate={alternate}"),
             "Unexpected calendar outcome after teaching")
+    night = robo_night_calendar(lines) if actor == 1 else {}
     mask, cells = next(lines, ""), next(lines, "")
     require(mask.startswith(f"direct_commands actor={actor} reports=3 ") and
             cells.startswith(f"callback_outcomes actor={actor} rows={count} cells="),
             "Missing direct calendar command trace")
     return dict(resident_lessons=3, resident_answers=submitted, resident_direct=paths,
-                resident_alternate=alternate, resident_callbacks=count)
+                resident_alternate=alternate, resident_callbacks=count, **night)
 
 
 def dialogue_measurements(name, output):
