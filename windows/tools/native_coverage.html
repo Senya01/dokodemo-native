@@ -666,6 +666,8 @@ dialog #close {display:block}
         <option value="long">100 or more paths</option>
         <option value="lookups">Word lookups</option>
         <option value="repeat">Repeated procedures</option>
+        <option value="once">One-time selections</option>
+        <option value="pool">Repeatable choices</option>
       </select>
     </label>
     <div class="legend" aria-label="Paths per entry">
@@ -678,7 +680,11 @@ dialog #close {display:block}
   </div>
   <div id="calendar-grid"></div>
   <div id="calendar-info">
-    <div role="status"><strong id="calendar-title"></strong><p id="calendar-description"></p></div>
+    <div role="status">
+      <strong id="calendar-title"></strong>
+      <p id="calendar-description"></p>
+      <p id="calendar-history"></p>
+    </div>
     <div id="calendar-inputs" hidden>
       <div class="header-line"><h3>What opens this conversation?</h3><span class="count" id="input-total"></span></div>
       <p id="input-instructions">The test compared all 16 combinations. Toggle a lesson or an interview, or use the arrow keys on the squares. Green opened the conversation. Amber means the script declined.</p>
@@ -1658,13 +1664,17 @@ dialog #close {display:block}
           if(!occurrences.has(entry)) occurrences.set(entry,[]);
           occurrences.get(entry).push(i+1);
         });
-        const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry),
+        const history=v.calendar_selections?.[actor]?.rows.flatMap((picks,i)=>
+          picks.map((n,j)=>({n,row:i+1,slot:j+1,width:picks.length})));
+        const cells=rows.map((row,i)=>({...row,position:i+1,same:occurrences.get(row.entry),pick:history?.[i],
           early:v.initial_calendar[actor][i],later:v.calendar_decisions[actor][i]}))
           .filter(row=>{
             switch(picker.value) {
               case "all": return true;
               case "blocked": return row.early.declined;
               case "quiet": return !row.declined && !row.labels;
+              case "once": return row.pick?.width===1;
+              case "pool": return row.pick?.width>1;
               case "repeat": return row.same.length>1;
               case "long": return row.paths>=100;
               default: return row[picker.value]>0;
@@ -1721,6 +1731,15 @@ dialog #close {display:block}
             outcomes.join(", ")+".",count(arrived,"scene change")+".",
             row.same.length>1?"This procedure appears in entries "+row.same.join(", ")+".":""
           ].join(" ").trim();
+          const pick=row.pick;
+          const historyLine=$("#calendar-history");
+          historyLine.hidden=!pick;
+          if(pick) {
+            const detail=pick.width===1?"One-time selection. Removed after the first pick.":
+              "Choice "+pick.slot+" of "+pick.width+". Available again after selection.";
+            historyLine.textContent="Source row "+pick.row+" · "+detail+" "+
+              count(pick.n,"pick")+" in each birthday test (Jan 1 and Feb 29). History restored in memory.";
+          }
           compareInputs(actor,row,first);
           $("#calendar-test").href="#"+testId("game-"+actor.toLowerCase()+"-catalog");
         };
@@ -2870,7 +2889,7 @@ dialog #close {display:block}
     const record = fresh && run.tests[item.name];
     detail.append(el("code",item.name));
     if (record) {
-      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
+      const evidence = Object.entries(record.observations).filter(([key])=>!/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|calendar_pick_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
         detail.append(el("h3","Observed in this test"),definitionList(evidence.map(
