@@ -3745,3 +3745,7 @@ The calendar section separates a request for a word from a reply that uses the p
 ## The same topic with different guests
 
 The map now shows additional runs next to the 301 partner answers. The tile detail identifies the guest input, answer path, topic and measured message or dictionary row. The run data determines all 129 cells across the five companions. Missing fields or an outdated run hide the grid. The underlying topic count stays at 182.
+
+## The calendar and guest replies in the README
+
+The source map adds 13 calendar word paths and 129 card variants on separate rows. The generator uses the recorded fields and checks the corresponding completed conversations before drawing the tiles. The two rows reuse existing topics, so neither changes the count of native systems or the overall acceptance target.

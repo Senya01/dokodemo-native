@@ -117,7 +117,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -857,6 +857,22 @@ def map_svg(data: dict) -> str:
             caption = "Each strip compares two name lessons and an activity, first without a card interview and then with one."
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
+        from native_verification import toro_calendar_words
+        words = toro_calendar_words(card_tests, current=False)
+        if words:
+            palette = {"P": ("#efbe60", "Word requested"), "B": ("#84bdc8", "Mixed"),
+                       "L": ("#39b873", "All learned")}
+            word_grid = {"Winter clothes": "", "Favorite song": ""}
+            for name, prefix, last in (("Winter clothes", "layers", "body"), ("Favorite song", "song", "second")):
+                for k, row in sorted(words.items()):
+                    if k.startswith(prefix + "_") and k.endswith("_" + last):
+                        word_grid[name] += "P" if not row else "L" if row >= 163 else "B"
+            count = sum(map(len, word_grid.values()))
+            top = section(bottom+18, f"Words in calendar conversations    {count} paths", palette.values())
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, word_grid, palette, 16, "calendar-words")
+            caption = "Toro uses the player’s words for clothing, body parts, a song and actions. Each tile covers one answer."
+            svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+            bottom += 19
         selections = calendar_selections(card_tests, current=False)
         if selections:
             palette = {"S": ("#39b873", "One-time selection"), "P": ("#78d2e7", "Repeatable group")}
@@ -884,6 +900,18 @@ def map_svg(data: dict) -> str:
                        "Each topic has one, two or four paths in the order of its answers.")
             svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
             bottom += 19
+            from native_verification import guest_profile_cases, guest_profile_replies
+            variants = guest_profile_replies(card_tests, current=False)
+            if variants:
+                replay = {actor: "" for actor in interviews}
+                for key, name, _, _, _, _, size, _ in guest_profile_cases():
+                    replay[name] += symbols[size][0] * variants[key].bit_count()
+                paths = sum(map(len, replay.values()))
+                top = section(bottom+18, f"Guest profiles and choices    {paths} paths", palette.values())
+                bottom = dense_panels(svg, margin, top, width-2*margin, gap, replay, palette, 10, "guest-profile")
+                caption = "Additional runs of 20 partner topics vary the guest profile, the selected remark or the compatibility score."
+                svg.append(text(margin, bottom+10, caption, 12, "#aec6db"))
+                bottom += 19
         roles = card_reports(card_tests, current=False)
         if roles:
             fields = card_tests["game-room-talk-state"]["observations"]
