@@ -1,3 +1,5 @@
+#include "gameplay/nickname_owner.h"
+
 // The menu uses the absolute row after sorting. A protected contact has
 // no Delete command. If the owner protects it while SELECT is closing,
 // the later protection check must also prevent the question.
@@ -171,6 +173,64 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
         step(0x20);
         Require(book.tab()==0,"Fresh Right did not wrap");
     }
+    // Keep distinct meeting times, with two kana visitors after the Latin
+    // names in player order. The last name is neither the last slot nor newest.
+    auto mixed=words;
+    NicknameEditor keys;
+    for(unsigned slot:{50u,57u}) {
+        keys.Open(slot==50?4u:3u,0);
+        const int time=mixed.FieldInt(600+slot,5);
+        Require(mixed.EraseFriendCard(slot) && mixed.IntroduceVisitor(keys.text(),time)==600+slot,
+                "Could not register the sorted visitors");
+    }
+    const auto visible=[&](unsigned row) {
+        Require(book.ready() && !book.detail() && book.selected_row()==int(row),"Wrong selected visitor");
+        image();
+        // NOTE node 92 starts at (69,95). Look for the selected name's
+        // opaque strokes anywhere inside the six unobstructed rows.
+        std::vector<std::uint8_t> mask(surface);
+        DrawUiText(mixed.FieldText(row,1),0,0,font,mask,0,{255,255,255},1.f,{0,0,480,272},0.f);
+        std::vector<unsigned> ink;
+        for(unsigned y=0;y<16;++y) for(unsigned x=0;x<80;++x)
+            if(mask[4*(y*512+x)]==255) ink.push_back(4*(y*512+x));
+        Require(!ink.empty(),"Visitor name has no opaque strokes");
+        for(unsigned y=95;y<=205;++y) {
+            const auto* at=vram.data()+4*(y*512+69);
+            if(std::all_of(ink.begin(),ink.end(),[&](unsigned p) {
+                return at[p]==253 && at[p+1]==253 && at[p+2]==253;
+            })) return;
+        }
+        throw std::runtime_error("Selected visitor is off the paper or behind the footer");
+    };
+    book.Open(0,&mixed);
+    step(0);
+    visible(602);
+    step(0x10);
+    Require(book.selection()==98 && book.count()==99,"Up did not reach the last name");
+    visible(650);
+    step(0x2000);
+    for(unsigned n=0;n<10;++n) step(0);
+    Require(book.actions_ready() && book.action_count()==3,"Missing visitor actions");
+    step(0x40);
+    step(0x2000);
+    for(unsigned n=0;n<30 && book.active_delete_choice()<0;++n) step(0);
+    Require(book.active_delete_choice()==0,"No active visitor deletion prompt");
+    step(0x2000);
+    for(unsigned n=0;n<15 && !book.deletion_pending();++n) step(0);
+    Require(book.deletion_pending() && book.selected_row()==650 && mixed.EraseFriendCard(unsigned(book.selected_row()-600)),
+            "Delete lost the sorted visitor");
+    book.FinishDeletion();
+    Require(book.count()==98 && book.selection()==97 && !mixed.HasField(650,0),"Wrong cursor after deletion");
+    visible(657);
+    step(0x40);
+    visible(602);
+    step(0x80);
+    Require(book.tab()==3 && book.selected_row()==699,"Date sort lost the newest contact");
+    step(0x20);
+    step(0x10);
+    Require(!book.tab() && book.selection()==97,"Re-sorting restored a deleted name");
+    visible(657);
+
     book.Open(0);
     step(0);
     step(0x60);

@@ -254,11 +254,15 @@ bool RoomFriendNotebook::Draw(const AcceptedProfile& profile,std::string_view sa
             const int top=std::clamp(int(anchor.y)+136,0,272);
             const int bottom=std::min(272,top+160);
             std::vector<std::uint8_t> rows(vram.begin()+offset,vram.begin()+offset+4*(512*271+480));
-            const Cb2aPlacement cursor{anchor.x,anchor.y+float(selected_*22)-scroll_};
+            // Preserve the paper timer, but keep the actionable contact
+            // in the six complete rows above the footer, including on wrap.
+            const float selected_top=float(selected_*22);
+            const float scroll=std::clamp(scroll_,selected_top-5.f*22.f,selected_top);
+            const Cb2aPlacement cursor{anchor.x,anchor.y+selected_top-scroll};
             if (!scene_.Draw(2,pose,rows,0,cursor)) return false;
-            const unsigned first=unsigned(scroll_/22.f);
+            const unsigned first=unsigned(scroll/22.f);
             for (unsigned i=first;i<count();++i) {
-                const float y_offset=float(i*22)-scroll_;
+                const float y_offset=float(i*22)-scroll;
                 if (y_offset>154.f) break;
                 // 2C664 fetches fields 1, 21, 22 and 5 from the same sorted card.
                 const unsigned row=contacts_[i];

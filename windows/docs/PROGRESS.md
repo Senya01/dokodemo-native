@@ -4683,3 +4683,7 @@ On a fresh draw, the popup clip did not supply the nested sprite references for 
 ## Directional input at a removal prompt
 
 The notebook hands the horizontal repeat samples from the closing action list to the new Yes or No prompt. The input check covers three timing and button combinations per resident, leaving the contact intact on No. It then verifies the existing deletion route.
+
+## Visible selection at either end of the contact list
+
+The six visible rows follow the selected index during long jumps. The paper timer keeps running underneath. The test exercises 99 names with distinct meeting times, including visitors in kana, and inspects the highlight through wrapping, deletion and changes of sort order.
