@@ -116,6 +116,76 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& b
     return result;
 }
 
+// The menu for a new visitor has three presets. Reopening one should
+// recover its own confirmation, even when it replaced another preset.
+void CheckRoboGuestPresets(const gameplay::RoomTalkState& original,const recovered::PackageView& font,
+                           ObservedProgram& questions) {
+    struct Preset { unsigned label,subject,confirm,flags,allocate,gate,ask; };
+    constexpr Preset presets[]{
+        {0x9d79,0x9d79,0x9e90,0x2020040a,0x1130c,0x10f9e,0x10fad},
+        {0x9d87,0x9d87,0x9eb2,0x2020080a,0x1132c,0x10fc3,0x10fd2},
+        {0x9eeb,0x9e65,0x9ec5,0x2022000a,0x1134d,0x10fe9,0x10ff8}
+    };
+    const auto& pool=talk_sweep::ReadSpeech(original).pool;
+    enum class Action { prepare,back,keep,replace };
+    for(unsigned first=0;first<3;++first) {
+        auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+        unsigned current=first,minute=620,stamp=0;
+        for(auto action:{Action::prepare,Action::back,Action::keep,Action::replace,Action::keep}) {
+            const bool back=action==Action::back,replace=action==Action::replace;
+            const bool compose=action==Action::prepare || replace,recall=action==Action::keep || replace;
+            const auto& prior=presets[current];
+            if(replace) current=(current+1)%3;
+            const auto& next=presets[current];
+            talk->SetCalendarMinute(++minute);
+            const auto trace=talk_sweep::Track(*talk,true);
+            CustomQuestionVisit visit(*talk,font);
+            visit.Choose(3,1,pool.at(0x9f8e));
+            visit.Choose(2,back?1u:0u,pool.at(back?0x953e:0x9f29));
+            if(recall) {
+                visit.WaitForAsk();
+                const auto& options=talk->answer_options();
+                Check(options.size()==2 && options[0]==pool.at(prior.confirm) && options[1]==pool.at(0x9ea1),
+                      "Robo reopened a different preset");
+                visit.Choose(2,unsigned(replace),pool.at(replace?0x9ea1:prior.confirm));
+            }
+            if(compose) visit.Choose(5,current+1,pool.at(next.label));
+            visit.Choose(3,2,pool.at(0x9ccf));
+            visit.Finish();
+
+            const auto hits=[&](unsigned site,unsigned arm=0) {
+                return std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                    return step.site==site && step.arm==arm;
+                });
+            };
+            // With an empty address book, the second recipient choice is
+            // converted to switch arm three before any question lookup.
+            Check(hits(0x114b7,back?3:1)==1 && hits(0x1149b)==back && hits(0x11418)==!back &&
+                  hits(0x112ee,current+2)==compose && hits(next.allocate)==compose &&
+                  hits(0x10f8f)==recall && hits(prior.ask)==recall && hits(0x110ed)==replace,
+                  "Wrong Robo recipient, preset allocation or repeat path");
+            if(recall) Check(std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                return step.site==prior.gate && step.outcome==gameplay::RoomScriptVisits::Outcome::fallthrough;
+            }),"Robo skipped the pending preset");
+            Check(visit.messages.count(0xd5b1)==recall && visit.messages.count(0xd541)==replace &&
+                  visit.messages.count(0xd520)==!back && visit.messages.count(0xd509)==compose &&
+                  (!compose || visit.messages.at(0xd509).find(pool.at(next.subject))!=std::string::npos),
+                  "Missing Robo question acknowledgement or stale subject");
+
+            const auto& words=talk->vocabulary();
+            if(!back) stamp=minute;
+            for(unsigned row=0;row<words.question_slots;++row) for(unsigned field=0;field<7;++field) {
+                const auto expected=row?0u:field==0?next.flags:field==2?(0x30000000u|stamp):0u;
+                Check(words.QuestionField(row,field)==expected && words.QuestionText(row,field).empty(),
+                      "Robo changed the wrong question, timestamp or text");
+            }
+            Check(!gameplay::CountIntroductionFriends(words),"Preparing a question registered a guest");
+            RecordProgram(questions,*trace);
+        }
+    }
+    std::cout<<"Robo guest presets 3 kept 6 replaced 3 recipient cancels 3 returns 15\n";
+}
+
 #include "room_card_interview_test.inc"
 #include "room_card_repeat_visit_test.inc"
 #include "room_friend_award_test.inc"
@@ -237,6 +307,7 @@ void CheckCompanionExchange(const std::filesystem::path& dir,const recovered::Pa
     auto& words=talk.vocabulary();
     Check(gameplay::CountIntroductionFriends(words)==0,"Expected an empty address book");
     ObservedProgram questions,meetings;
+    if(actor==1) CheckRoboGuestPresets(talk,font,questions);
     const auto custom=talk_sweep::Track(talk,true);
     PreparedCustomQuestion(talk,font,actor);
     RecordProgram(questions,*custom);

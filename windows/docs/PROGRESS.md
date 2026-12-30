@@ -4939,3 +4939,7 @@ Selecting Cancel used to remove the entire panel on the first frame. The opening
 ## An evening question for Kaeru
 
 A controlled lesson and four visits cover both answers to the question about a residence and both evening replies. The script selects the single matching word and uses its spelling. The probe reaches 168 of 171 commands in procedure 1320. Three commands in the early return remain covered separately.
+
+## Preparing a question with Robo
+
+Robo now has a check for each of the three preset questions. Fifteen returns include keeping the prepared question, replacing it, or backing out while choosing the recipient. The checks use the same local conversation owner and verify the resulting question record.
