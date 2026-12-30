@@ -4759,3 +4759,7 @@ The confirmation prompt now receives both horizontal repeat ages from the closin
 ## Cancellation in the item list
 
 The test holds Right through the transition and confirms on the first repeat. The choice moves to No and a fresh press declines. The original slot and its exchange flag must survive.
+
+## Conversion at the last available position
+
+The keyboard test appends a converted candidate to six and seven committed kana. It checks the accepted spelling, retained reading and learned candidate after the length warning. A separate refusal at full capacity and cancellation leave the prior text intact.

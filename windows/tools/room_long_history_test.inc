@@ -49,6 +49,16 @@ void Select(const std::filesystem::path& directory) {
         Tap(editor,0x4000);
         check(!editor.choosing_candidate() && editor.composition()==reading &&
               editor.SaveHistory().empty(),"Cancel must keep the reading and cold banks");
+        constexpr unsigned up=0x10,right=0x20,left=0x80,triangle=0x1000,circle=0x2000,cross=0x4000,square=0x8000;
+        constexpr unsigned select=1u<<4,warning=1u<<9;
+        if(n==8) {
+            Tap(editor,circle);
+            editor.Step(circle);
+            check(editor.picking() && editor.se_mask()==warning && editor.composition()==reading &&
+                  editor.candidate_texts()==candidates && editor.SaveHistory().empty(),
+                  "Ninth kana changed the pending conversion");
+            Tap(editor,cross);
+        }
         Tap(editor,0x1000);
         const auto selected=std::find(candidates.begin(),candidates.end(),katakana);
         check(selected!=candidates.end(),"Missing long katakana conversion");
@@ -71,6 +81,36 @@ void Select(const std::filesystem::path& directory) {
               "Missing long word after resume");
         Enter(resumed,n,reading);
         check(resumed.candidate_texts().front()==katakana,"Lost the latest conversion");
+        if(n<8) {
+            Tap(resumed,circle);
+            const auto prior=resumed.SaveHistory();
+            for(unsigned k:{right,right,right,up,circle,circle,circle,right,circle,triangle}) Tap(resumed,k);
+            check(resumed.choosing_candidate() && resumed.candidate_texts()==std::vector<Text>{"AB"},
+                  "Missing AB after the committed kana");
+            Tap(resumed,cross);
+            check(!resumed.choosing_candidate() && resumed.composition()=="AB" && resumed.written()==katakana &&
+                  resumed.reading()==reading && resumed.SaveHistory()==prior,"Cross changed a pending join");
+            Tap(resumed,triangle);
+            resumed.Step(circle);
+            // 20A20 learns the full selection before 20910 clips the joined spelling.
+            const auto learned=resumed.SaveHistory();
+            const auto spelling=katakana+(n==6?"AB":"A");
+            check(resumed.se_mask()==(select|(n==7?warning:0u)) && resumed.written()==spelling &&
+                  resumed.reading()==reading+"AB" && resumed.composition().empty() &&
+                  !resumed.choosing_candidate() && !resumed.candidate_count() && learned!=prior,
+                  "Wrong fit, reading or history for a joined conversion");
+            resumed.Step(0);
+            resumed.Step(circle);
+            check(resumed.se_mask()==warning && !resumed.picking() && resumed.written()==spelling &&
+                  resumed.reading()==reading+"AB" && resumed.SaveHistory()==learned,
+                  "A full spelling accepted another key or lost text");
+            for(unsigned k:{0u,square,left,left,circle}) Tap(resumed,k);
+            check(resumed.phase()==RoomWordEntry::Phase::closed_empty && resumed.SaveHistory()==learned,
+                  "Lesson cancel reverted the earlier candidate selection");
+            resumed.Open(0);
+            for(unsigned k:{0u,right,right,right,up,circle,circle,triangle}) Tap(resumed,k);
+            check(resumed.candidate_texts()==std::vector<Text>{"AB","A"},"Learned a clipped spelling");
+        }
         std::cout<<"Input units "<<n<<" bytes "<<reading.size()+katakana.size()
                  <<" cancel 1 commit 1 restore 1\n";
     }
