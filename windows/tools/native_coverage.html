@@ -454,6 +454,23 @@ dialog #close {display:block}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
 #jobs {container-type:inline-size}
+#selection-view {border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#selection-title {font-size:15px;margin:0}
+#selection-checks {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(265px,1fr);gap:20px;margin-top:8px}
+.selection-group {display:grid;grid-template-columns:75px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:6px;color:var(--muted);font-size:13px}
+.selection-group [role=group] {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.selection-group button {padding:0 2px;height:40px;border:0;border-radius:1px;background:var(--green);color:#061b13;font:inherit;font-weight:600;cursor:pointer}
+.selection-group button:hover {filter:brightness(1.12)}
+.selection-group button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 3px var(--bg)}
+.selection-detail {border-left:2px solid var(--green);padding:0 0 0 14px;font-size:14px;min-width:0}
+.selection-detail p {margin:3px 0 6px;color:var(--muted)}
+@container (max-width:875px) {
+  #selection-checks {grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@container (max-width:555px) {
+  .selection-group {grid-template-columns:minmax(0,1fr);gap:4px}
+  .selection-group [role=group] {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 #hall-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #hall-view h3 {margin:0;font-size:15px}
 .hall-route {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:10px 24px;margin-top:8px}
@@ -1244,6 +1261,22 @@ dialog #close {display:block}
       <p id="menus-path" class="stamp"></p>
     </div>
     <div class="question-actions"><a id="menus-test">Test details</a><a id="menus-code" target="_blank" rel="noreferrer">Test source</a><a id="menus-table" target="_blank" rel="noreferrer">BOOT tables</a></div>
+  </div>
+  <div id="selection-view" hidden>
+    <div class="header-line"><h3 id="selection-title">Menu focus and input</h3><span class="muted" id="selection-count"></span></div>
+    <div id="selection-checks">
+      <div>
+        <div class="selection-group"><span>Controls</span><div id="selection-paths" role="group" aria-label="Menu checks"></div></div>
+        <div class="selection-group"><span>Notebook</span><div id="selection-memos" role="group" aria-label="Notebook by character"></div></div>
+      </div>
+      <div class="selection-detail">
+        <div role="status" aria-atomic="true">
+          <strong id="selection-name"></strong>
+          <p id="selection-description"></p>
+        </div>
+        <div class="question-actions"><a id="selection-test">Test details</a><a id="selection-code" target="_blank" rel="noreferrer">Windows source</a></div>
+      </div>
+    </div>
   </div>
 </section>
 <section id="motion" aria-labelledby="motion-heading" hidden>
@@ -2810,6 +2843,60 @@ dialog #close {display:block}
     first(0);
   }
   roomMenus();
+  function selectionChecks() {
+    const paths=v.selection_focus;
+    if(!fresh || !paths?.length) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const cases={
+      lesson:["Lesson","Category selection","room_answer_renderer",([r])=>
+        "The highlight stays visible across "+r.probes+" checks, including both wraps in the "+r.rows+"-choice list."],
+      keyboard:["Keys","Kana and Latin keys","room_word_renderer",([r])=>
+        "Both input and labels retain the active group on "+r.boards+" boards after editing and switching back."],
+      gift:["Gifts","Offer a stored gift","room_inventory",([r])=>
+        "The list wraps across "+r.rows+" entries. The offer selects slot "+r.selected+" and leaves it in storage until transfer."],
+      archive:["Archive","Copy a diary","room_memories",([r])=>
+        "The highlight moves straight to slot "+r.slot+". The test makes "+r.copies+" copies before returning to slot 1."],
+      draft:["Profile","New profile draft","gui_title_state",()=>
+        "After cancelling from the phone field, the next draft selects the nickname. Down reaches the player name."],
+      options:["Apply","Held Right in Options","room_options",rows=>
+        "The Apply prompt retains key timing after "+rows.map(r=>r.held).join(" or ")+" held updates. No keeps the preview. Cancel restores the original settings."],
+      memo:["","Word notebook","room_notebook",([r])=>
+        r.probes.toLocaleString("en-US")+" focus checks on a "+r.rows+"-entry list. The actions open on word "+r.row+" after both wraps."]
+    };
+    const cells=[];
+    for(const {kind,rows,name} of paths) {
+      const [short,title,file,describe]=cases[kind];
+      const actor=kind==="memo"?actors[rows[0].actor]:null;
+      const button=el("button",actor||short);
+      button.type="button";
+      const full=actor?actor+" · "+title:title;
+      button.title=full;
+      button.setAttribute("aria-label",actor?full:short+" · "+full);
+      const show=()=>{
+        for(const node of cells) node.setAttribute("aria-pressed",String(node===button));
+        $("#selection-name").textContent=full;
+        $("#selection-description").textContent=describe(rows);
+        $("#selection-test").href="#"+testId(name);
+        $("#selection-code").href=source+"src/gameplay/"+file+".cpp";
+      };
+      button.addEventListener("click",show);
+      button.addEventListener("keydown",event=>{
+        const i=cells.indexOf(button), last=cells.length-1;
+        const to={ArrowLeft:i-1, ArrowUp:i-1, ArrowRight:i+1, ArrowDown:i+1, Home:0, End:last}[event.key];
+        if(typeof to!=="number") return;
+        event.preventDefault();
+        const next=cells[Math.max(0,Math.min(last,to))];
+        next.focus();
+        next.click();
+      });
+      $(actor?"#selection-memos":"#selection-paths").append(button);
+      cells.push(button);
+    }
+    cells[0].click();
+    $("#selection-count").textContent=cells.length+" / 11 tests passed";
+    $("#selection-view").hidden=false;
+  }
+  selectionChecks();
   function actorMap() {
     if(!fresh || !run || !v.actor_commands?.length) return;
     const plan=run.tests["game-motion-source"].observations;
