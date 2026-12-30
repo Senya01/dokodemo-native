@@ -93,7 +93,7 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
     auto& room=game.room;
     Require(dokodemo::audio::Win32Player::UsesNullOutput(),"Outing sound verification needs null PCM");
     dokodemo::gameplay::TitleEffects effects(install/"assets/audio");
-    unsigned cues=0,homes=0,topics=0;
+    unsigned cues=0,homes=0,topics=0,return_requested=0;
     std::vector<int> commands,host,records;
     DeliveryFraming framing;
     std::vector<unsigned> panels;
@@ -140,11 +140,21 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
                         !field("boundary"),"Wrong location or source gift handler");
                 ++topics;
             }
-            if(name=="consumed" && !field("scene")) ++homes;
+            if(name=="requested" && !field("scene")) return_requested=game.frames;
+            if(name=="consumed" && !field("scene")) {
+                Require(return_requested && return_requested<game.frames,"Missing pending gift return");
+                ++homes;
+            }
             if(name=="scheduled-actor-selection") records.push_back(field("record"));
             if(name=="scheduled-actor-command")
                 (field("record") ? commands : host).push_back(field("command"));
         }
+        // Keep Kuro through the resident's lines and the home request.
+        // Only adoption of scene zero ends the two-actor visit.
+        const auto actors=room.activity_snapshot();
+        const bool visiting=!records.empty() && !homes;
+        Require(actors.secondary_loaded==visiting && actors.secondary_visible==visiting,
+                visiting?"Kuro disappeared during delivery":"Unexpected guest outside delivery");
         if(records.size()==1) framing.Check(game);
         if(state.word_entry_interactive) {
             game.Step(0x8000);game.Step();game.Step(0x8000);
@@ -290,7 +300,9 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
         },"Missing return after cancellation",6400);
         Require(run->room.conversation_snapshot().serial==prior+1,"Duplicate return after cancellation");
     }
-    const auto activity=*run->room.activity_snapshot().started_command;
+    const auto home=run->room.activity_snapshot();
+    Require(!home.secondary_loaded && !home.secondary_visible,"Guest survived gift or manual homecoming");
+    const auto activity=*home.started_command;
     run->Save();
     const auto after=DecodeTestSlot(ReadRetailSlot(game/"savedata"/"UCJS10002000"));
     const auto saved_owners=RoomSaveOwners::FromActorGraph(after->actor);

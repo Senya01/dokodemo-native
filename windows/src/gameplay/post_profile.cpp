@@ -293,6 +293,12 @@ struct PostProfile::Data {
     void AdvanceTravelCover(std::vector<std::uint8_t>& vram, std::size_t offset);
     void AdvanceFarewell();
     void LoadScheduledCompanion();
+    void ReleaseScheduledCompanion() {
+        // GAME37 can select the resident while Kuro is still on stage.
+        // Release the model when the visit ends, never on a speaker switch.
+        secondary_visible=false;
+        secondary_actor.reset();
+    }
     void StartRoomEvent();
     bool StageDiary(const std::vector<RoomTalkState::ScheduledDiary>& requests, recovered::RngNativeOwner& rng,
                     const char* event);
@@ -1513,8 +1519,7 @@ void PostProfile::Data::HandleTravel(unsigned period, recovered::RngNativeOwner&
     scene = *request;
     camera.SetFollow(false); // 126DB, 13122, 12CFA, 13762, 1326D, on both scene transfers.
     if(!scene && (talk.card_award_returning() || flow.topic_pc==outing_gift_entries.at(profile->actor))) {
-        secondary_visible=false;
-        secondary_actor.reset();
+        ReleaseScheduledCompanion();
         camera={};
     }
     if (!scene && named) BindHomeModels();
@@ -2069,6 +2074,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         if (!rng) return false;
         const auto period=RoomPeriod(season,clock[3],clock[2]);
         if (const auto counted=talk.TakeScheduledReturn()) {
+            ReleaseScheduledCompanion();
             if (const auto boundary=topics.FinishExternalContact(minute,*counted,rng))
                 throw std::runtime_error("Unsupported scheduled cleanup procedure "+std::to_string(boundary));
             named_cleanup_minute=minute;
@@ -2137,6 +2143,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         const auto period = RoomPeriod(season, clock[3], clock[2]);
         HandleTravel(period, *rng);
         if (const auto scheduled_return=talk.TakeScheduledReturn()) {
+            ReleaseScheduledCompanion();
             const auto boundary=topics.FinishExternalContact(minute,*scheduled_return,rng);
             if (boundary)
                 throw std::runtime_error("Unsupported scheduled cleanup procedure "+std::to_string(boundary));
@@ -2911,6 +2918,8 @@ RoomActivitySnapshot PostProfile::activity_snapshot() const {
     status.camera_x=data_->camera.ViewX();
     status.tracking_x=data_->camera.x;
     status.wide_view=data_->camera.mode==RoomCameraState::Mode::wide;
+    status.secondary_loaded=data_->secondary_actor.has_value();
+    status.secondary_visible=data_->secondary_visible;
     return status;
 }
 

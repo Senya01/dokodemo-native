@@ -50,6 +50,7 @@ int CheckMidnightContact(const std::filesystem::path& game, const std::filesyste
     unsigned topic=0, buttons=0, cleanups=0, choices=0, returns=0, shown=0, hidden=0;
     bool visible=false, offered=false;
     std::vector<int> companion;
+    unsigned switches=0;
     for (unsigned tick=0;tick<20000 && (!cleanups || (penultimate && !returns));++tick) {
         const auto held=std::exchange(buttons,0u);
         run->Step(held);
@@ -81,6 +82,10 @@ int CheckMidnightContact(const std::filesystem::path& game, const std::filesyste
             } else if (name=="scheduled-navigation") {
                 if (event.values.at(0).second) ++shown;
                 else ++hidden;
+            } else if (name=="scheduled-actor-selection") {
+                Require(penultimate && event.values.at(0).second==int((switches+1)%2),
+                        "Wrong speaker during the scheduled visit");
+                ++switches;
             } else if (name=="scheduled-actor-command") {
                 const int command=event.values.at(0).second;
                 if (event.values.at(1).second) companion.push_back(command);
@@ -90,6 +95,12 @@ int CheckMidnightContact(const std::filesystem::path& game, const std::filesyste
                 ++choices;
             }
         }
+        // Scheduled visits preload a hidden actor, unlike the lazy
+        // delivery load. Both speakers stay on stage through the last line.
+        const auto actors=run->room.activity_snapshot();
+        const bool visiting=run->scheduled>returns;
+        Require(actors.secondary_loaded==visiting && actors.secondary_visible==(visiting && switches!=0),
+                "Scheduled visitor did not follow the enclosing event");
         if (!held) {
             if (state.word_entry_interactive) buttons=0x8000;
             else if (state.option_count || (offered && !choices && shown>hidden && tick%4==0)) buttons=0x2000;
@@ -97,7 +108,7 @@ int CheckMidnightContact(const std::filesystem::path& game, const std::filesyste
     }
     Require(cleanups==1 && run->clears==1 && returns==unsigned(penultimate) &&
             run->scheduled==returns && shown==returns && hidden==returns &&
-            (penultimate ? offered && choices && companion==std::vector<int>{280,39,281,282} :
+            (penultimate ? switches==8 && offered && choices && companion==std::vector<int>{280,39,281,282} :
                            !choices && companion.empty()),"Incomplete midnight contact or penultimate scene");
 
     // The application must release its action gate before the 60-tick
@@ -110,6 +121,8 @@ int CheckMidnightContact(const std::filesystem::path& game, const std::filesyste
     Require(run->room.room_controller_free(),"The completed action retained its input gate");
     Require(run->room.activity_snapshot().serial==activity,"Room activity skipped the cleanup delay");
     const auto next=run->Contact();
+    const auto resumed=run->room.activity_snapshot();
+    Require(!resumed.secondary_loaded && !resumed.secondary_visible,"Ordinary contact restored the visitor");
     Require(run->room.conversation_snapshot().serial==serial+1 && run->clears==1 &&
             run->scheduled==returns,"The following contact repeated day registration or the event");
     run->Save();

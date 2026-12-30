@@ -4795,3 +4795,7 @@ A conversation can cross a minute boundary before the partner declines the previ
 ## A missed deadline during delivery
 
 A gift can be pending when the player is due home. The delivery path must finish and start a home activity. When the player cancels, an explicit return or the end of the System menu must not allow a second trip home.
+
+## A guest leaving after a visit
+
+The second actor can remain visible while the resident is speaking. The room holds the model across those switches and releases it on the scheduled return. The test observes the guest during a gift and checks both the visibility flag and the model lifetime after the visit. The midnight contact scenario follows the same ownership during the scheduled encounter.

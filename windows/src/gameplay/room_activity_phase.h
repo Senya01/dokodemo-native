@@ -18,6 +18,7 @@ struct RoomActivitySnapshot {
     // The active room supplies these alongside the activity on the same update.
     float subject_x = 0, camera_x = 0, tracking_x = 0;
     bool wide_view = false;
+    bool secondary_loaded = false, secondary_visible = false;
 };
 
 struct RoomActivityFrame {
