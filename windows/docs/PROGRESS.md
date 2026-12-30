@@ -4895,3 +4895,7 @@ The local Kaeru card interview now exercises a mixed kana and Latin draft, the c
 ## A reading that ends in the closing kana
 
 A newly taught reading ending in ん leaves this three-word group one short. Removing that last character exposes a small ゃ before the long vowel mark. Adding ん back preserves the earlier eligibility bit on this script path. The test distinguishes the count used to enter the menu from eligibility to play a particular word.
+
+## Usagi introduces a guest
+
+The local introduction sets the existing visitor flag that skips a later draw. The regression keeps that flag and covers both gender answers at rank 71 and both sides of the 24 to 25 decision at rank 99. These are local contacts using the loaded vocabulary.

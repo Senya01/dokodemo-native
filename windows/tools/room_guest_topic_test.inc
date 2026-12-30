@@ -1869,6 +1869,67 @@ void CheckVisitorReport(const gameplay::RoomTalkState& original,const recovered:
     }
 }
 
+// These contacts start after the real local introduction. Only the second
+// group of CT78C2 can select this guest. CT7466 accepts the opposite answer.
+// Usagi's 10D8C sets bit 0x20, satisfying CT746C and bypassing the roll at 9192.
+void UsagiGuestNames(const gameplay::RoomTalkState& guest,const gameplay::ColdRoomActor& body,
+                     const recovered::PackageView& font,unsigned gender,const gameplay::RoomScriptVisits& trace) {
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    for(unsigned rank:{71u,99u}) {
+        const bool first=rank==71;
+        const bool named=first ? !gender : bool(gender);
+        // Only rank 99 supplies a secondary filter. Compare primary-only
+        // selection with the preferred lookup on either side of 9360.
+        for(unsigned preference=first?25u:24u;preference<=25;++preference) {
+            auto room=std::make_unique<gameplay::RoomTalkState>(guest);
+            auto& words=room->vocabulary();
+            words.BeginConversation();
+            Check(words.FieldText(601,1)=="A" && !words.HasField(601,19) &&
+                  !words.MatchesPredicate(601,0x78c2,0) && words.MatchesPredicate(601,0x746c) &&
+                  words.MatchesPredicate(601,0x78c2,1)==!gender &&
+                  words.MatchesPredicate(601,0x7466)==bool(gender),"Wrong local Usagi guest filters");
+            const auto name=words.DisplayName(601);
+            const int uses=words.FieldInt(601,4);
+            TopicProbe probe;
+            probe.draws[0x935c]={100,preference};
+            probe.draws[0x9195]={3,0}; // A completed local introduction must skip this draw.
+            if(!named) { probe.expected_reservation=163; probe.entries={""}; }
+            auto next=std::make_unique<ReturnedVisit>();
+            Paths paths{Draws::zero,false,false};
+            Counts totals;
+            const auto mark=trace.program.size();
+            RunPath(std::move(*room),body,font,2,490,rank,first?0x4738d:0x4392d,paths,{},totals,
+                    nullptr,next.get(),&probe);
+            const auto& after=next->talk.vocabulary();
+            Check(totals.direct==1 && probe.draws.at(0x935c).used==1 &&
+                  !probe.draws.at(0x9195).used &&
+                  after.FieldInt(601,4)==uses+int(named) && after.DisplayName(601)==name &&
+                  probe.observed_reservations==unsigned(!named) && !after.HasField(163,0),
+                  "Usagi lost a guest lookup or kept a canceled word");
+            unsigned gates=0;
+            for(auto i=mark;i<trace.program.size();++i) {
+                const auto& step=trace.program[i];
+                if(step.site==0x9360)
+                    Check(step.outcome==(preference<25?Outcome::fallthrough:Outcome::jump),
+                          "Usagi ignored the secondary lookup threshold");
+                if(step.site!=(first?0x473f9u:0x4399eu)) continue;
+                Check(step.opcode==0x11 && step.outcome==(named?Outcome::jump:Outcome::fallthrough),
+                      "Unexpected Usagi word-status result");
+                ++gates;
+            }
+            const unsigned site=first?0x474df:0x439c6;
+            Check(gates==1 && probe.messages.count(site)==unsigned(named),"Wrong Usagi guest reply");
+            if(named) {
+                const auto& op=probe.operands.at(site).at(0);
+                Check(op.control_pc==site+2 && op.local==1 && op.row==601 && op.field==1 &&
+                      probe.messages.at(site).substr(op.offset,op.length)=="A" &&
+                      probe.messages.at(site).compare(op.offset,name.size(),name)==0,
+                      "Usagi did not expand the selected local guest's name");
+            }
+        }
+    }
+}
+
 void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::PackageView& font,unsigned actor,
                       const std::filesystem::path& media,const gameplay::ColdRoomActor& body,
                       const gameplay::RoomScriptVisits& trace) {
@@ -1910,6 +1971,8 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
         for(unsigned retry=0;retry<=(topic==4?1u:0u);++retry) {
             try {
                 auto guest=CheckGuestPlay(original,font,{gender,greeting,topic,answer,trait,retry},totals);
+                if(actor==2 && !topic && !greeting && !answer && !retry)
+                    UsagiGuestNames(guest,body,font,gender,trace);
                 if(topic==3 && !gender && !greeting) CheckRememberedReply(guest,font,actor,answer,trace);
                 if(!topic && !gender && !greeting && !answer && !retry) {
                     CheckGuestNotes(guest,body,font,actor,trace);
