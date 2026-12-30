@@ -754,9 +754,9 @@ bool ColdRoomActor::SpeechAnchor(std::array<float,3>& position) const {
     return true;
 }
 bool ColdRoomActor::Draw(const std::array<float, 16> &vp, std::vector<uint8_t> &vram, size_t offset,
-                         const RoomLighting *lights) const {
+                         const RoomLighting *lights, RoomDrawBand* band) const {
     const RoomJointLayer layer{secondary_nodes_,secondary_clip_,secondary_time_};
     return mesh_.Draw({{clip_, time_}}, World(), vp, vram, offset, lights,
-                      blend_elapsed_ < blend_ticks_ ? &blend_ : nullptr, &layer);
+                      blend_elapsed_ < blend_ticks_ ? &blend_ : nullptr, &layer, nullptr, band);
 }
 } // namespace dokodemo::gameplay

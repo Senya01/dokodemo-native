@@ -4319,3 +4319,9 @@ Each scene comparison links to the action playing in that particular frame. The 
 ## All nine scene comparisons from the keyboard
 
 Use Previous example or Next example to visit all nine actor and scene comparisons. The controls change the camera and tile together, wrap at either end and retain keyboard focus.
+
+## A greeting that leaves the speaker visible
+
+The yellow attention panel covered Toro at the stall and waterfall even when tracking stopped short of the camera limit. The Windows layout checks the projected triangles at the height of the text and tail. It holds the chosen side during the gesture and can lift the panel above a raised ear. Only the solo five-column greeting uses this rule. The script, camera, speaker animation and text stay unchanged.
+
+In 11,854 paired end poses the previous layout covered part of the speaker 222 times. The revised layout cleared all of them. In 14 additional comparisons with the background and lighting drawn, 12 panels moved and two stayed unchanged. The 7,924 previously hidden speaker pixels were clear. Four full outings from separate inputs kept the same 156 glyph pixels in the greeting. These are native render checks against the earlier Windows layout.

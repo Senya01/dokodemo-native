@@ -7,6 +7,14 @@ struct RoomSpeechPlacement {
     float center_x=0,center_y=0,tail_x=0;
     unsigned style=0;
 };
+struct RoomDrawBand;
+struct RoomGreetingLayout {
+    // Drop the previous side between independent attention messages.
+    bool active=false, left=false;
+    float previous=0;
+    static RoomDrawBand Band(const RoomSpeechPlacement&);
+    void Place(const RoomDrawBand&,RoomSpeechPlacement&);
+};
 struct RoomTextLine {
     std::string cp932;
     float y=0;

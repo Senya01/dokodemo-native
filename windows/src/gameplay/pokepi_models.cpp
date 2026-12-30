@@ -722,7 +722,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
               const GameMatrix& camera,const std::map<std::string,PokepiTexture>& textures,
               const TitleLighting* lights, std::vector<uint8_t>& vram,size_t offset,
               const std::vector<PokepiTexture>* glyphs = nullptr, uint32_t diffuse_rgb = 0,
-              uint32_t emission = 0) {
+              uint32_t emission = 0, RoomDrawBand* band = nullptr) {
     std::vector<float> opacity(pose.size());
     auto world = WorldMatrices(actor, pose, root, &opacity);
     auto* shadows = lights ? lights->shadows : nullptr;
@@ -810,6 +810,25 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
                     r.u=(1+n[0])*.5f;
                     r.v=(1+n[2])*.5f;
                     if (lights) lights->Reflection(r,pos,n,material);
+                }
+            }
+        }
+        if (band) {
+            for (const auto& face : actor.faces[i]) {
+                float x0=480, x1=0, y0=272, y1=0;
+                for (auto corner : face) {
+                    const auto& clip=vertices.at(corner).clip;
+                    if (clip[3]<=0.f) continue;
+                    const float x=240.f*(1.f+clip[0]/clip[3]);
+                    const float y=136.f*(1.f-clip[1]/clip[3]);
+                    x0=std::min(x0,x); x1=std::max(x1,x);
+                    y0=std::min(y0,y); y1=std::max(y1,y);
+                }
+                if (x0<band->left_limit) band->left_top=std::min(band->left_top,y0);
+                if (x1>band->right_limit) band->right_top=std::min(band->right_top,y0);
+                if (y1>=band->top && y0<=band->bottom) {
+                    band->left=std::min(band->left,x0);
+                    band->right=std::max(band->right,x1);
                 }
             }
         }
@@ -1262,7 +1281,7 @@ RoomLighting RoomMesh::Lighting(const std::vector<std::pair<unsigned, uint32_t>>
 }
 bool RoomMesh::Draw(const std::vector<std::pair<unsigned,uint32_t>>& active, const GameMatrix& root,
                     const GameMatrix& camera,std::vector<uint8_t>& vram,size_t offset,const RoomLighting* lights, const RoomPoseBlend* blend, const RoomJointLayer* layer,
-                    const RoomMaterialVariant* variant) const try {
+                    const RoomMaterialVariant* variant, RoomDrawBand* band) const try {
     if(!data_) return false;
     const auto& mesh=data_->mesh;
     auto pose=mesh.bind;
@@ -1284,9 +1303,9 @@ bool RoomMesh::Draw(const std::vector<std::pair<unsigned,uint32_t>>& active, con
     }
     if (lights) {
         const TitleLighting rig(*lights);
-        return DrawMesh(mesh,pose,root,camera,data_->textures,&rig,vram,offset);
+        return DrawMesh(mesh,pose,root,camera,data_->textures,&rig,vram,offset,nullptr,0,0,band);
     }
-    return DrawMesh(mesh,pose,root,camera,data_->textures,nullptr,vram,offset);
+    return DrawMesh(mesh,pose,root,camera,data_->textures,nullptr,vram,offset,nullptr,0,0,band);
 } catch(const std::exception&) {return false;}
 
 // One entry owned by the current room. The two colour pages alternate, but

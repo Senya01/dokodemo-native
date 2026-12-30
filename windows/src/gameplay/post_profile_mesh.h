@@ -73,6 +73,12 @@ struct RoomMotionEffectSpawn {
     std::array<float,3> position;
 };
 
+// A caller may ask for the horizontal extent of the pose in one
+// horizontal band. Use the submitted triangles, after skin animation.
+struct RoomDrawBand {
+    float top, bottom, left_limit, right_limit;
+    float left=480, right=0, left_top=272, right_top=272;
+};
 struct WalkerBounds;
 class RoomMesh {
   public:
@@ -93,7 +99,7 @@ class RoomMesh {
               const std::array<float, 16> &root, const std::array<float, 16> &view_projection,
               std::vector<uint8_t> &vram, size_t offset, const RoomLighting *lights = nullptr,
               const RoomPoseBlend *blend = nullptr, const RoomJointLayer *layer = nullptr,
-              const RoomMaterialVariant* variant = nullptr) const;
+              const RoomMaterialVariant* variant = nullptr, RoomDrawBand* band = nullptr) const;
     bool MeasureWalker(WalkerBounds& bounds, const std::array<float,16>& root, unsigned clip, uint32_t time,
                        const RoomPoseBlend* blend, const RoomJointLayer* layer) const;
     struct BackgroundCache;

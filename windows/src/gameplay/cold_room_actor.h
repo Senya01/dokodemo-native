@@ -33,7 +33,7 @@ class ColdRoomActor {
     bool talk_ready() const { return greeting_; }
     bool SpeechAnchor(std::array<float,3>& position) const;
     bool Draw(const std::array<float, 16> &view_projection, std::vector<uint8_t> &vram, size_t offset,
-              const RoomLighting *lights = nullptr) const;
+              const RoomLighting *lights = nullptr, RoomDrawBand* band = nullptr) const;
     bool door_close_requested() const { return scene_pair_ == 3; }
     int scene_pair_requested() const { return scene_pair_; }
     std::optional<unsigned> game28_write() const { return game28_write_; }

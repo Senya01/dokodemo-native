@@ -1,4 +1,5 @@
 #include "room_talk_renderer.h"
+#include "post_profile_mesh.h"
 #include <algorithm>
 #include <cmath>
 
@@ -59,6 +60,46 @@ bool RoomTalkRenderer::Project(const std::array<float,16>& m,float fov,const std
         }
     }
     return true;
+}
+namespace {
+constexpr float greeting_half=40.f, greeting_border=28.f, greeting_gap=3.f;
+constexpr float greeting_right=448.f-greeting_half, greeting_tail=58.f;
+}
+RoomDrawBand RoomGreetingLayout::Band(const RoomSpeechPlacement& p) {
+    // The full-size CB2A panel is two lines high. Include the separate
+    // tail and the two-pixel border in the vertical exclusion band.
+    const float y=std::clamp(p.center_y,18.f,254.f);
+    return {y-20.f,y+greeting_tail,2*greeting_half+greeting_border+greeting_gap,
+            greeting_right-greeting_half-greeting_gap};
+}
+void RoomGreetingLayout::Place(const RoomDrawBand& band,RoomSpeechPlacement& p) {
+    // Windows, five-column attention panel. Try to keep the current
+    // side over the whole gesture. Let a raised ear lift the panel
+    // instead of moving it across the speaker's face.
+    if (p.style!=0 && p.style!=3) return;
+    const auto from=std::clamp(p.center_x-(p.style==3?left_panel_offset:0.f),greeting_half,greeting_right);
+    const auto right_min=band.right+greeting_gap+greeting_half;
+    const auto left_max=band.left-greeting_gap-greeting_border-greeting_half;
+    const bool fits_left=band.left>=band.left_limit;
+    const bool fits_right=band.right<=band.right_limit;
+    if(!active) left=p.style==3 || (fits_left && (p.center_x>greeting_right || !fits_right));
+    const auto ceiling=(left?band.left_top:band.right_top)-greeting_tail;
+    const bool blocked=left?!fits_left:!fits_right;
+    if(blocked) {
+        if(active && ceiling>=18.f) p.center_y=std::min(p.center_y,ceiling);
+        else if(fits_left || fits_right) left=fits_left;
+    }
+    float cx=from;
+    if(left && p.style==0)
+        cx=band.left<=band.right?left_max:p.tail_x-greeting_half-greeting_border-45.f;
+    if(!left && p.style==3) cx=right_min;
+    if(active) cx=std::clamp(cx,previous-6.f,previous+6.f);
+    if(band.left<=band.right) cx=left?std::min(cx,left_max):std::max(cx,right_min);
+    cx=std::clamp(cx,greeting_half,greeting_right);
+    previous=cx;
+    active=true;
+    p.style=left?3:0;
+    p.center_x=cx+(left?left_panel_offset:0.f);
 }
 bool RoomTalkRenderer::DrawMessage(const RoomSpeechPlacement& p,float appearance,
                                    const std::vector<RoomTextLine>& lines,std::vector<std::uint8_t>& vram,

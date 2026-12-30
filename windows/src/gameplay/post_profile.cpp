@@ -377,6 +377,7 @@ struct PostProfile::Data {
     RoomActivityPhase activity;
     bool activity_flag = false; // 249D0 initializes the word read by GAME28.
     RoomTalkRenderer talk_gui;
+    RoomGreetingLayout greeting_layout;
     RoomInventory inventory;
     RoomInventoryRenderer inventory_gui;
     std::optional<RoomGiftRouletteRenderer> roulette_gui;
@@ -2292,10 +2293,35 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         DepartureEvent("view", {{"scene",int(scene)},{"drawn",1},{"wipe",0}});
         report_view = false;
     }
+    const bool solo_greeting=profile && talk.visible() && talk.room_attention() &&
+                              !secondary_visible && !suspended_actor && talk.cols()==5 && talk.rows()==2;
+    RoomSpeechPlacement placement;
+    auto project_speech=[&] {
+        if (!font)
+            throw std::runtime_error("Missing room conversation font");
+        if(talk.secondary_speaker() && (!secondary_visible || !secondary_actor))
+            throw std::runtime_error("Missing secondary room speaker");
+        const auto& speaker=talk.secondary_speaker() ? *secondary_actor : actor;
+        const auto xy = speaker.draw_position();
+        placement.style=talk.message_style();
+        std::array<float, 3> body;
+        if (!speaker.SpeechAnchor(body))
+            throw std::runtime_error("Missing room conversation actor anchor");
+        const bool edge_greeting=scene && camera.framing>0.f && solo_greeting;
+        if (!RoomTalkRenderer::Project(view, fov, body, {xy[0], xy[1], 0}, placement, talk.rows(), edge_greeting))
+            throw std::runtime_error("Room conversation anchor projection failed");
+    };
+    RoomDrawBand speech_band{};
+    if (solo_greeting) {
+        project_speech();
+        speech_band=RoomGreetingLayout::Band(placement);
+    } else {
+        greeting_layout={};
+    }
     const auto draw_actors = [&] {
         // Keep the room in view until ASC266 releases the waiting script.
         const auto& visible=suspended_actor && !card_display && !present ? *suspended_actor : actor;
-        if (!actor_departed && !visible.Draw(view,vram,offset,&lighting))
+        if (!actor_departed && !visible.Draw(view,vram,offset,&lighting,solo_greeting?&speech_band:nullptr))
             throw std::runtime_error("Room actor draw failed");
         if (secondary_visible && !secondary_actor->Draw(view,vram,offset,&lighting))
             throw std::runtime_error("Secondary room actor draw failed");
@@ -2335,21 +2361,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     } else
         prompt_frame = 0;
     if (profile && talk.visible()) {
-        if (!font)
-            throw std::runtime_error("Missing room conversation font");
-        if(talk.secondary_speaker() && (!secondary_visible || !secondary_actor))
-            throw std::runtime_error("Missing secondary room speaker");
-        const auto& speaker=talk.secondary_speaker() ? *secondary_actor : actor;
-        const auto xy = speaker.draw_position();
-        RoomSpeechPlacement placement;
-        placement.style=talk.message_style();
-        std::array<float, 3> body;
-        if (!speaker.SpeechAnchor(body))
-            throw std::runtime_error("Missing room conversation actor anchor");
-        const bool edge_greeting=scene && camera.framing>0.f && talk.room_attention() &&
-                                  !secondary_visible && !suspended_actor && talk.cols()==5 && talk.rows()==2;
-        if (!RoomTalkRenderer::Project(view, fov, body, {xy[0], xy[1], 0}, placement, talk.rows(), edge_greeting))
-            throw std::runtime_error("Room conversation anchor projection failed");
+        if (solo_greeting) greeting_layout.Place(speech_band,placement);
+        else project_speech();
         std::vector<RoomTextLine> text;
         for (const auto &line : talk.lines())
             text.push_back({line, float(text.size() * 18) - talk.scroll(), 0});
