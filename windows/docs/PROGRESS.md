@@ -4243,3 +4243,7 @@ Six paired frames from scene 4 and scene 10 covered wide view, follow and the re
 ## The nearest pose in each scene
 
 For each of the five companions and twenty scenes, the activity test keeps the first pose at minimum depth across all the sampled walks. It renders that same pose in wide view and follow view, with and without the vertical correction. Translating the projection in two halves checks 136 extra rows above and below the screen. The previous projection dropped 4,468 pixels across 18 wide samples and 11,890 across 30 follow samples. No pixels of those 200 actor layers fall outside vertically after framing. Scenery, shadows and intentional occlusion are excluded from this measurement.
+
+## Following a continuous walk
+
+The activity suite also follows the first occurrence of every command per scene and companion. It keeps both cameras running from the start of that action through its ready pause. The sequence check covers 5,927 runs and 2,023,868 updates in each view. It renders both actor layers at entry and every 47th scene update within the selected runs. All 97,578 sampled layers kept their pixels inside the top and bottom edges. This count includes both views. The horizontal position and the original lens state are checked at every step. Timing and other eligible moods still have their separate coverage.

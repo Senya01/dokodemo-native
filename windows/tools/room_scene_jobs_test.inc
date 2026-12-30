@@ -276,8 +276,68 @@ struct NearestWalk {
     }
 };
 
+// Keep a separate continuous run for the first occurrence of each
+// command in this scene. The nearest pose check above has no history.
+struct WalkSequence {
+    std::set<unsigned> commands;
+    RoomCameraState wide,follow;
+    bool active=false;
+    unsigned updates=0,frames=0,wide_pan=0,wide_zoom=0,follow_pan=0,follow_zoom=0,rapid=0;
+    float previous_z=0,previous_tangent=0,peak=0;
+
+    void Sample(const ColdRoomActor& actor,bool first,bool away,unsigned command,unsigned tick,
+                const RoomCameraState& normal,const RoomCameraState& close) {
+        if(first) {
+            active=commands.insert(command).second;
+            wide=normal;
+            follow=close;
+        }
+        if(!active)return;
+        const auto where=actor.position();
+        if(!first) {
+            wide.Move(where,false,false,false,away);
+            follow.Move(where,false,false,false,away);
+        }
+        Check(actor.FrameCamera(wide) && actor.FrameCamera(follow),"Missing moving pose");
+        Check(wide.x==normal.x && follow.x==close.x && wide.fov==30.f && follow.fov==18.f,
+              "Vertical framing changed the source track");
+        ++updates;
+        wide_pan+=wide.ViewZ()!=wide.z;
+        wide_zoom+=wide.ViewFov()!=wide.fov;
+        follow_pan+=follow.ViewZ()!=follow.z;
+        follow_zoom+=follow.ViewFov()!=follow.fov;
+        // Project the vertical change and the lens change at the actor
+        // origin. Do not compare the endpoints of two unrelated walks.
+        const auto tangent=std::tan(follow.ViewFov()*3.14159265359f/360.f);
+        if(!first) {
+            const float movement=136.f*(std::abs(follow.ViewZ()-previous_z)/(4400.f+where[1])+
+                                          std::abs(tangent-previous_tangent))/tangent;
+            Check(std::isfinite(movement),"Invalid follow camera motion");
+            rapid+=movement>4.f;
+            peak=std::max(peak,movement);
+        }
+        previous_z=follow.ViewZ();
+        previous_tangent=tangent;
+        if(first || tick%47==0) {
+            for(const auto& camera:{wide,follow}) {
+                const auto rows=MeasureRows(actor,camera,true);
+                Check(!rows.outside,"Moving pose crossed the viewport");
+                ++frames;
+            }
+        }
+    }
+
+    void Report(unsigned scene) const {
+        Check(!commands.empty() && frames>=commands.size()*2 && frames<=2*updates,"Missing motion samples");
+        std::cout<<"Walk sequence "<<scene<<' '<<commands.size()<<' '<<updates<<' '<<frames<<' '
+                 <<wide_pan<<' '<<wide_zoom<<' '<<follow_pan<<' '<<follow_zoom<<' '
+                 <<rapid<<' '<<int(std::ceil(peak*10.f))<<'\n';
+    }
+};
+
 struct ActivityCameras {
     NearestWalk nearest;
+    WalkSequence sequence;
     RoomCameraState wide,follow;
     bool away=false;
     unsigned plays=0,updates=0,west=0,east=0,far_west=0,far_east=0;
@@ -410,6 +470,7 @@ struct ActivityCameras {
             inspected=true;
         }
         nearest.Observe(actor,wide,follow,updates,command);
+        sequence.Sample(actor,first,away,command,updates,wide,follow);
         // Projection of the actor origin, independent of pose and pixels.
         // A visible adjustment can precede the origin leaving the viewport.
         framed_wide+=wide.ViewX()!=normal;
@@ -425,6 +486,7 @@ struct ActivityCameras {
     }
     void Report(unsigned scene) const {
         nearest.Report(scene);
+        sequence.Report(scene);
         Check(plays && updates>plays && far_west<=west && far_east<=east,"Empty activity camera run");
         Check(framed_wide<=updates && outside_frame<=framed && framed<=updates,"Unexpected follow framing totals");
         std::cout<<"Activity framing "<<scene<<' '<<framed_wide<<' '<<framed<<' '<<outside_frame<<'\n';
