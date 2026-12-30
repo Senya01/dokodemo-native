@@ -1,4 +1,5 @@
 #include "boot_to_display.h"
+#include "controller_input.h"
 #include "script_vm.h"
 #include "retail_slot_files.h"
 #include "core_hash.h"
@@ -449,6 +450,14 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
     editor_sounds_ = 0;
     const bool space = title_.space_notice_requested();
     const bool notice = space || title_.clock_notice_requested();
+    const auto open_choice = [&] {
+        // Advance counted this sample. Preserve long holds on the prompt's
+        // two-frame cadence without taking another tick on the opening frame.
+        DirectionRepeats directions;
+        directions.Open(buttons, title_.direction_samples());
+        const auto& held = directions.samples();
+        confirmation_.Open(buttons, true, {held[2], held[3]});
+    };
     if ((notice || title_.overwrite_requested()) && editor_ != Editor::slot_prompt) {
         if (space ? saved_room_.has_value() : !saved_room_) return false;
         auto& prompt = space ? space_prompt_ : notice ? clock_prompt_ : replacement_prompt_;
@@ -469,7 +478,8 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
             }
             prompt = std::move(lines);
         }
-        confirmation_.Open(buttons,!notice);
+        if (notice) confirmation_.Open(buttons, false);
+        else open_choice();
         editor_ = Editor::slot_prompt;
         editor_sounds_ = confirmation_.se_mask();
     } else if (title_.nickname_requested()) {
@@ -496,7 +506,7 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
         editor_ = Editor::date;
         editor_sounds_ = date_editor_.se_mask();
     } else if (title_.confirmation_requested()) {
-        confirmation_.Open(buttons);
+        open_choice();
         editor_ = Editor::confirmation;
         editor_sounds_ = confirmation_.se_mask();
     } else if (editor_ == Editor::date) {

@@ -152,18 +152,53 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         const auto& title=draft->Title();
         const auto wait=[&](unsigned frames) { while (frames--) step(*draft); };
         const auto tap=[&](unsigned key) { step(*draft,key); step(*draft); };
-        const auto panel=[&](unsigned n) {
+        const auto panel=[&](unsigned n,unsigned settle=18) {
             for(unsigned i=0;i<720 && (!title.interactive() || title.panel()!=n);++i) step(*draft);
             Require(title.interactive() && title.panel()==n,"Nickname draft did not reach the expected panel");
-            wait(18);
+            wait(settle);
         };
-        const auto choose_new=[&] {
+        const auto held_choice=[&](unsigned opening_age,bool decline) {
+            Require(title.direction_samples()[2]==opening_age,"Unexpected Right hold at title handoff");
+            // One prepare tick and ten opening updates precede the first choice.
+            for(unsigned i=0;i<11;++i) {
+                step(*draft,right);
+                Require(draft->RequestedEffects()==(i ? 0u : 1u<<10),"Wrong prompt opening cue");
+            }
+            if(!opening_age) {
+                // Starting on prepare instead of request puts the first repeat one frame later.
+                step(*draft,right);
+                Require(!draft->RequestedEffects(),"Right moved one frame early in profile confirmation");
+            }
+            step(*draft,right|circle);
+            constexpr unsigned move=1u<<6, accept=(1u<<4)|(1u<<11);
+            Require(draft->RequestedEffects()==(decline ? move : accept),
+                    "Title confirmation lost Right repeat priority over Circle");
+            if(decline) {
+                step(*draft); // Release the simultaneous Circle before accepting No.
+                tap(circle); wait(16);
+            }
+        };
+        const auto choose_new=[&](bool check_holds=false) {
             panel(0);
             if(title.menu_variant()==2) tap(down);
             Require(title.menu_variant()==3,"Missing replacement choice");
-            tap(circle); wait(20);
-            Require(title.overwrite_requested(),"Expected a replacement confirmation");
-            tap(circle); panel(2);
+            if(check_holds) {
+                for(unsigned prior : {12u,13u}) {
+                    for(unsigned i=0;i<prior;++i) step(*draft,right);
+                    step(*draft,right|circle);
+                    Require(title.overwrite_requested(),"Expected the replacement prompt");
+                    held_choice(prior+1,prior==12); // Age 24 moves to No. At 25 Circle accepts Yes.
+                    if(prior==12)
+                        Require(title.interactive() && title.menu_variant()==3 &&
+                                !title.overwrite_requested() && !title.replacing_slot(),
+                                "Held Right did not decline replacement");
+                }
+            } else {
+                tap(circle); wait(20);
+                Require(title.overwrite_requested(),"Expected a replacement confirmation");
+                tap(circle);
+            }
+            panel(2);
             Require(title.selected_actor()==0 && title.actor_x(0)==0,"Carousel did not start on the saved character");
         };
         const auto edit_cancel=[&](unsigned actor,unsigned expected) {
@@ -176,7 +211,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
             Require(erased==expected,"31B28 nickname ownership differs after switching characters");
             tap(0x8000); tap(0x80); tap(0x80); tap(circle); panel(2);
         };
-        choose_new();
+        choose_new(true);
         edit_cancel(0,4); // Same actor, current saved name.
         tap(right); edit_cancel(1,3);
         tap(0x80); edit_cancel(0,2); // Back to Toro's default in this draft.
@@ -184,20 +219,21 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         edit_cancel(0,4); // A new draft starts from the saved slot.
         // A complete form keeps its row during review. Leaving via Select
         // Menu discards that draft, including the last selected field.
-        const auto open_review=[&] {
+        const auto open_review=[&](bool on_request) {
             tap(circle); panel(3);
-            tap(0x8000); tap(circle); panel(4);
-            Require(title.profile_present_mask()==127 && title.active_profile_row()==0,
-                    "New replacement inherited the discarded form cursor");
-            tap(right); tap(circle); wait(16); // No, review the profile.
+            tap(0x8000); tap(circle); panel(4,0);
+            step(*draft,on_request ? right : 0u);
+            Require(title.confirmation_requested() && title.profile_present_mask()==127 &&
+                    title.active_profile_row()==0,"Missing confirmation or inherited draft cursor");
+            held_choice(on_request ? 1u : 0u,true);
         };
-        open_review();
+        open_review(true);
         tap(0x10);
         Require(title.active_profile_row()==6,"Up did not select the phone row");
         tap(cross); panel(3);
         tap(0x8000); tap(0x80); tap(0x80); tap(circle); panel(2);
         tap(cross); choose_new();
-        open_review();
+        open_review(false);
         tap(down);
         Require(title.active_profile_row()==1,"Down did not select the saved player name");
         std::cout<<"Visible focus draft mask "<<title.profile_present_mask()<<" down "<<title.active_profile_row()<<std::endl;

@@ -4623,3 +4623,7 @@ When a player reopens a group, resetting its cursor no longer overrides the soun
 ## Discarding a word editor draft
 
 Backing out of the list keeps the reading for editing. Cancelling the whole editor or reaching the timeout clears the draft and candidate list when the closing animation finishes. The test reopens the hundred-entry list and checks that the learned selection is still first.
+
+## Held directions at a confirmation
+
+The replacement and profile confirmation prompts inherit the direction ages from the title. Holding Right from the request and starting on the preparation frame cause different repeat times. The checks include Circle on the repeat and the adjacent update.
