@@ -4643,3 +4643,7 @@ The placement test fills one spot with four copies of the same gift. It checks t
 ## Default dispatch checks in the code map
 
 The inspector distinguishes the measured fallback slots from source branches without current results. The linked test verifies the next byte, frame and child dispatch for each of the three slots. Other tests can share the setup without adding visits to the count.
+
+## Reading the source of a decision
+
+The focused cell now names the rank, instruction and kind of evidence. A measured pair belongs to combined traces. The separate check and source note buttons skip it, while the lesson button visits all three word checks. The selection remains visible when navigating a narrow page.

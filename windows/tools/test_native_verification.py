@@ -7675,6 +7675,37 @@ class DialogueTests(unittest.TestCase):
         self.assertIn(">7/14<", "".join(svg))
         self.assertEqual(sum(int(v) for v in re.findall(r'data-count="(\d+)"', "".join(svg))), 14)
 
+    def test_decision_review_separates_lesson_paths_from_source_notes(self):
+        from native_verification import TOPIC_CONDITIONS, rating_fields
+        from render_native_coverage import decision_reviews
+
+        def review(actor, owners, decisions, marks, passed=True):
+            # Returns refer to procedure indices. Marks follow rank order instead.
+            rows = ["000"] * (max(owners)+1)
+            for rank, owner in owners.items():
+                rows[rank] = f"{owner:03x}"
+            sites = [entry for entry in TOPIC_CONDITIONS[actor] if entry[0] in owners]
+            ratings = rating_fields(f"game-{actor.lower()}-lesson-categories") if passed else {}
+            notes = decision_reviews(dict(review=sites, marks=marks),
+                                     dict(returns=rows, decisions=decisions), ratings)
+            return {r["pc"]: (r["owner"], r["n"], r["evidence"], r["control"], r["lesson"])
+                    for r in notes}
+
+        toro = ("Toro", {914: 2, 938: 1}, ["", "2", "3"])
+        self.assertEqual(review(*toro, "3W"), {
+            0x254f2: (2, 0, "paired", None, True),
+            0x22f87: (1, 0, "separate", "W", True)})
+        self.assertEqual(review(*toro, "3W", passed=False), {
+            0x22f87: (1, 0, "separate", "W", False)})
+        self.assertEqual(review(*toro, "32"), {0x254f2: (2, 0, "paired", None, True)})
+        robo = ("Robo", {186: 1}, ["", "22"])
+        source = (1, 1, "source", None, False)
+        self.assertEqual(review(*robo, "W2"), {
+            0x41a63: (1, 0, "separate", "W", True), 0x41b56: source})
+        self.assertEqual(review(*robo, "22", passed=False), {0x41b56: source})
+        self.assertEqual(review("Inu", {374: 1}, ["", "2"], "H"), {
+            0x22584: (1, 0, "separate", "H", False)})
+
     def test_inu_backup_notes_follow_only_unseen_calls(self):
         from render_native_coverage import inu_backup_hints
         status = dict(stale=False, verified_targets=True, programs={"Inu": {"digits": 9}},

@@ -259,6 +259,33 @@ def link_controllers(root, code, status, owners):
     }
 
 
+def decision_reviews(ledger, script, ratings):
+    """Distinguish a measured lesson from isolated checks and source comments."""
+    positions = {}
+    offset = 0
+    for rank, row in enumerate(script["returns"]):
+        owner = int(row[:3], 16)
+        positions[rank] = owner, offset
+        offset += len(script["decisions"][owner])
+    notes = []
+    for rank, n, pc, reason in ledger["review"]:
+        owner, start = positions[rank]
+        mark = ledger["marks"][start+n]
+        control = mark if mark in ("H", "W") else None
+        if control:
+            evidence = "separate"
+        elif reason == "W" and mark == "3" and ratings.get("choice_rank") == rank:
+            evidence = "paired"
+        elif reason in ("H", "W"):
+            continue  # No verified note for this check.
+        else:
+            evidence = "source"
+        lesson = evidence == "paired" or (control == "W" and bool(ratings.get("choice_fallback")))
+        notes.append(dict(owner=owner, n=n, pc=pc, rank=rank, reason=reason,
+                          control=control, evidence=evidence, lesson=lesson))
+    return notes
+
+
 def inu_backup_hints(status, run):
     """Match only unseen calls in the two procedures pinned by the source index."""
     if not run or status["stale"] or not status["verified_targets"]:
@@ -417,6 +444,9 @@ def build(boot=None, record=RUN, local=None):
                              if status["programs"] else {})
     status["topic_conditions"] = (topic_condition_groups(run["tests"], run["script_coverage"])
                                   if status["programs"] else {})
+    for actor, ledger in status["topic_conditions"].items():
+        ratings = status["word_ratings"].get(f"game-{actor.lower()}-lesson-categories", {})
+        ledger["details"] = decision_reviews(ledger, run["script_coverage"][actor], ratings)
     status["inu_backup_hints"] = inu_backup_hints(status, run)
     status["motion_sounds"] = cue_summary(run["tests"]) if status["actor_commands"] else []
     status["calendar_decisions"] = calendar_decisions(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}

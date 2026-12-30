@@ -1009,6 +1009,12 @@ dialog #close {display:block}
 #decisions [data-control=W] {--shade:#84bdc8}
 #decision-detail {min-height:2.7em;color:var(--ink);line-height:1.35}
 #decision-detail:empty {display:none}
+#decision-current {margin-top:10px}
+@media (max-width:685px) and (min-height:660px) {
+  #decision-current {position:sticky;bottom:0;padding:8px 0;background:var(--bg);z-index:2;
+    border-top:1px solid var(--line);font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+  #decision-grid span[data-index] {scroll-margin-block-end:9rem}
+}
 :is(#decisions,#switches,#calls) [data-edge=open] {--shade:#8090a1}
 :is(#decisions,#switches,#calls) [data-edge=outside] {--shade:#344152}
 .program-group {min-width:0;background:var(--panel);padding:8px}
@@ -2093,8 +2099,8 @@ dialog #close {display:block}
   </div>
   <div class="scope-buttons" id="decision-scope" role="group" aria-label="Select procedures for conditional jumps"></div>
   <div id="decision-grid"></div>
+  <div id="decision-current"></div>
   <div class="question-actions">
-    <span id="decision-current"></span>
     <button class="link" id="decision-one">Find one path</button>
     <button class="link" id="decision-review" hidden>Find reviewed topic</button>
     <button class="link" id="decision-control" hidden>Find separate check</button>
@@ -6248,36 +6254,23 @@ dialog #close {display:block}
       join:"Both paths set the first local to true before the reply.",
       trait:"Both completed replies return text from the trait question. The script treats text as true."
     };
+    const labels={source:"Source note",separate:"Separate check",paired:"Combined traces"};
     for(const {actor,list} of sections) {
-      const ledger=v.topic_conditions[actor];
-      const byRank=new Map();
-      for(const [rank,n,pc,reason] of ledger.review) {
-        if(!byRank.has(rank)) byRank.set(rank,[]);
-        byRank.get(rank).push({n,pc,reason});
-      }
-      let start=0;
-      for(const [rank,code] of run.script_coverage[actor].returns.entries()) {
-        const row=list[parseInt(code.slice(0,3),16)];
-        for(const {n,pc,reason} of byRank.get(rank)||[]) {
-          const status=ledger.marks[start+n];
-          const controlled=status==="H" || status==="W";
-          const ratings=v.word_ratings?.["game-"+actor.toLowerCase()+"-lesson-categories"];
-          const changed=reason==="W" && status==="3" && ratings?.choice_rank===rank;
-          if((reason==="H" || reason==="W") && !controlled && !changed) continue;
-          let explanation=reasons[reason];
-          const other=reason==="W" && controlled && ratings?.choice_fallback;
-          if(changed) {
-            explanation="After "+(ratings.choice_starting-1)+" lessons Toro used the last matching word twice. "+
-              "After lesson "+ratings.choice_starting+" there was no match. The script took both paths.";
-          } else if(other) {
-            explanation+=" Changing "+ratings.choice_opinions+" ratings still leaves "+other+" matches.";
-          }
-          row.inputNotes??=new Map();
-          const site="0x"+pc.toString(16).toUpperCase();
-          row.inputNotes.set(n,{control:controlled?status:null,lesson:!!(changed || other),
-            text:"Rank "+rank+" · "+site+" · "+explanation});
+      const ratings=v.word_ratings?.["game-"+actor.toLowerCase()+"-lesson-categories"];
+      for(const note of v.topic_conditions[actor].details) {
+        const {owner,n,pc,rank,reason,evidence,lesson}=note;
+        let explanation=reasons[reason];
+        if(evidence==="paired") {
+          explanation="After "+(ratings.choice_starting-1)+" lessons Toro used the last matching word twice. "+
+            "After lesson "+ratings.choice_starting+" there was no match. The script took both paths.";
+        } else if(lesson) {
+          explanation+=" Changing "+ratings.choice_opinions+" ratings still leaves "+ratings.choice_fallback+" matches.";
         }
-        start+=row.decisions.length;
+        const site="0x"+pc.toString(16).toUpperCase();
+        const heading="Rank "+rank+" · "+site+" · "+labels[evidence];
+        const row=list[owner];
+        row.inputNotes??=new Map();
+        row.inputNotes.set(n,{...note,heading,text:explanation});
       }
     }
     return true;
@@ -6444,6 +6437,7 @@ dialog #close {display:block}
       function choose(i,mark=true) {
         const c=cells[i];
         const text=actor+" · Procedure "+number(c.row.ordinal)+" · "+c.label
+                  +(c.note?" · "+c.note.heading:"")
                   +(!c.row.loaded?" · Outside the conversation runner":"");
         field.setAttribute("aria-valuenow",i+1);
         field.setAttribute("aria-valuetext",text);
@@ -6496,7 +6490,8 @@ dialog #close {display:block}
         +number(visits.filter(c=>!c.row.loaded).length)+" outside.";
     } else {
       finder("control",c=>!!c.note?.control);
-      finder("source",c=>c.note && !c.note.control);
+      const sourceNote=c=>c.note?.evidence==="source";
+      finder("source",sourceNote);
       finder("lesson",c=>c.note?.lesson);
       part("history").hidden=!visits.some(c=>c.note?.control==="H");
       part("stock").hidden=!visits.some(c=>c.note?.control==="W");
@@ -6512,7 +6507,7 @@ dialog #close {display:block}
         +number(totals.outside)+" outside.";
       if(annotated) {
         const extra=visits.filter(c=>c.note?.control).length;
-        const notes=visits.filter(c=>c.note && !c.note.control).length;
+        const notes=visits.filter(sourceNote).length;
         part("notes").textContent+=" Separate checks cover "+extra+" conditions. "+
           notes+" source notes explain the inputs. Neither increases the combined trace count.";
       }
