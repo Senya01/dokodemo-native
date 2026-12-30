@@ -4357,3 +4357,7 @@ Select Toro at the shrine or waterfall and switch the camera mode to inspect an 
 ## Go straight to the tested conversations
 
 Two links jump to Toro at the shrine and waterfall. Enter and Space select the correct scene and move focus to the test link in its details. Changing the lens keeps the selected place. The same navigation also works for the earlier camera tests. Both pairs were checked from 320 to 1,920 pixels.
+
+## Find a destination by name
+
+The scene selector, activity squares, camera records and outing summaries share the same 20 English labels. The number in parentheses is the scene ID. The 478 nonempty destination entries across the five scripts cover 19 places outside the home. Scene 6 represents both the public bath and the pool. Scene 7 is the street stall. Scene 13 is the shrine where the festival stalls appear.

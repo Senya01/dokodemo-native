@@ -2460,6 +2460,15 @@ dialog #close {display:block}
     return (actor,number)=>reveal(groups[actors.indexOf(actor)].cells[number-1]);
   }
   const showCommand=actorMap();
+  // The five outing rosters use a single destination number for both
+  // public baths and pools. A scene alone cannot distinguish the two.
+  const sceneNames=[
+    "Home", "Shop", "Cafeteria", "Café", "Office",
+    "Office kitchen", "Public bath or pool", "Street stall", "Train", "School",
+    "School gate", "River", "Rooftop", "Shrine", "Factory",
+    "Field", "City", "Shopping street", "Waterfall", "Construction site"
+  ];
+  const locationName=n=>sceneNames[n]+" ("+n+")";
   function activityMap() {
     if(!fresh || !showCommand || !v.activities || !Object.keys(v.activities).length) return;
     const byActor=$("#jobs-actor"), byScene=$("#jobs-scene"), byKind=$("#jobs-kind");
@@ -2467,7 +2476,7 @@ dialog #close {display:block}
     const board=$("#jobs-grid"), reset=$("#jobs-clear"), info=$("#jobs-info");
     const actorNames=["Toro","Robo","Usagi","Inu","Kaeru"];
     const fmt=n=>n.toLocaleString("en-US");
-    const locationName=n=>n===0?"Home (0)":n===12?"Rooftop (12)":"Scene "+n;
+
     const legend={idle:"From idle",sit:"After sitting",walk:"After a walk",split:"Separate checks"};
     const approaches={T:"turn in place",W:"straight walk",D:"detour"};
     const timing={one:"One mood",same:"Same times",ready:"Ready only",approach:"Approach only",both:"Both change"};
@@ -2685,7 +2694,7 @@ dialog #close {display:block}
         const jump=el("a","View trip tests");
         jump.href="#"+testId("game-out-and-back");
         visit.append(
-          el("strong","Toro at "+locationName(scene)+" · "+(view.value==="follow"?"Follow":"Wide")),
+          el("strong","Toro · "+locationName(scene)+" · "+(view.value==="follow"?"Follow":"Wide")),
           el("p","Separate visit · ASC "+trip.command+" · Background "+trip.model+" · Activity "+trip.serial),
           el("div","Stopped "+fmt(trip.stop)+" → First full greeting "+fmt(trip.spoken)),
           el("p",trip.visible+" full frames · "+trip.ink+" text pixels · Right edge x "+trip.right),
@@ -3079,7 +3088,7 @@ dialog #close {display:block}
       if(ready) {
         walks.append(el("span","Inspect endpoint frames"));
         for(const {scene,row} of choices.filter(c=>c.actor===actorNames[0] && c.row.framing.wide)) {
-          const link=el("button","Scene "+scene+" · ASC "+row.framing.wide.command,"link");
+          const link=el("button",locationName(scene)+" · ASC "+row.framing.wide.command,"link");
           link.type="button";
           link.onclick=()=>{
             const entry=choices.find(c=>c.actor===picked.actor && c.scene===scene);
@@ -4862,7 +4871,7 @@ dialog #close {display:block}
         button.type="button";
         button.tabIndex=n===0?0:-1;
         button.dataset.return=again?"both":"manual";
-        const place=scene===12?"Rooftop (12)":"Scene "+scene;
+        const place=locationName(scene);
         const title=actor+" · "+place;
         button.title=title+(again?" · Manual and timed returns":" · Manual return");
         button.setAttribute("aria-label",button.title);
