@@ -103,6 +103,7 @@ if(BUILD_TESTING)
         add_test(NAME game-network-channel COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py"
             channel "$<TARGET_FILE:room-meeting-channel-tests>")
+        set_tests_properties(game-network-channel PROPERTIES PROCESSORS 2)
     endif()
 
     set(DOKODEMO_GAME_TEST_MEDIA_DIR "" CACHE PATH "Optional game package containing locally prepared media")
@@ -297,6 +298,11 @@ if(BUILD_TESTING)
             add_test(NAME game-seam-links COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_meetings.py" linked "$<TARGET_FILE:post-profile-tests>"
                 --package "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --source "${DOKODEMO_GAME_MEETING_TEST_SLOT}")
+            # Count the native children of each launcher against CTest's job limit.
+            # The repeat test also runs five independent invalid-card cases together.
+            set_tests_properties(game-peer-mail game-peer-card-removal game-seam-links PROPERTIES PROCESSORS 2)
+            set_tests_properties(game-peer-card game-peer-gift game-peer-shiritori PROPERTIES PROCESSORS 3)
+            set_tests_properties(game-peer-card-repeat PROPERTIES PROCESSORS 5)
         endif()
         set(DOKODEMO_GAME_DEPARTED_TEST_SLOT "" CACHE PATH "Local completed Toro slot for the new adoption test")
         if(DOKODEMO_GAME_DEPARTED_TEST_SLOT)
@@ -322,6 +328,7 @@ if(BUILD_TESTING)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outings.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}"
                 "${DOKODEMO_GAME_OUTING_TEST_SLOT}")
+            set_tests_properties(game-out-and-back PROPERTIES PROCESSORS 3)
         endif()
         if(EXISTS "${DOKODEMO_GAME_TEST_MEDIA_DIR}/assets/game/post-profile/robo-outings.bin")
             add_test(NAME game-named-outings COMMAND "${Python3_EXECUTABLE}" -B
@@ -330,10 +337,12 @@ if(BUILD_TESTING)
             add_test(NAME game-named-outing-roofs COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_room_outings.py"
                 "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --named --roofs)
+            set_tests_properties(game-named-outings game-named-outing-roofs PROPERTIES PROCESSORS 3)
         endif()
         add_test(NAME game-starting-outings COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_actor_outing_masks.py"
             "$<TARGET_FILE:post-profile-tests>" "${DOKODEMO_GAME_TEST_MEDIA_DIR}")
+        set_tests_properties(game-starting-outings PROPERTIES PROCESSORS 2)
         add_test(NAME game-robo-introduction COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --robo-introduction 1)
         add_test(NAME game-room-menus COMMAND post-profile-tests "${DOKODEMO_GAME_TEST_MEDIA_DIR}" --robo-home)
         foreach(actor IN ITEMS usagi inu kaeru)

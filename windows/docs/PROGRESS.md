@@ -4467,3 +4467,7 @@ The inputs here are controlled profiles and editor returns. The separate complet
 ## Evidence for each replacement step
 
 The Windows record links controlled companion choices to game-title-transition and a completed-stay profile to game-readoption. Each of the five target masks belongs to one starting companion. The second test records four visits to the keyboard, the seven present fields and the new companion after the real save. The reader requires the matching executables and scripts, checks 47 integer observations and keeps old runs without these measurements separate.
+
+## Parallel tests account for child processes
+
+A test launcher may run several native processes at once. CTest now reserves two slots for paired launches and the two starting-outing workers, three for the wider exchange and outing groups, and five for the repeat-card checks that include five separate refusals. The four additional-outing groups already reserve two. This scheduling change keeps all 340 registered tests and their existing inputs. The job limit applies to this CTest run and does not include unrelated programs.
