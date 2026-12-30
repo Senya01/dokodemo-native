@@ -5159,3 +5159,7 @@ The host normally draws around 30 times per second while scene lighting uses 60 
 ## Robo’s fireworks question
 
 Robo uses the hour for the two pairs of fireworks conditions. At 20:59 the first check skips the second one. At 21:00 the later comparison sees the same hour. The script-index test checks both operands and the branch destinations. The map keeps the two unobserved directions open.
+
+## Ordinary and restored Inu refusals
+
+The conversation map now links to the separate test that starts with a restored flag. Sixteen controlled cases reach Inu’s backup. They do not increase the count of ordinary outcomes. The card still lists the missing source calls and explains which flags the selector can set.

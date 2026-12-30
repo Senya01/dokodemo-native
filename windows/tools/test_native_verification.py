@@ -3310,6 +3310,7 @@ class JournalTests(unittest.TestCase):
     def test_isolated_lookups_keep_their_own_transcript(self):
         from native_verification import lookup_controls
         from record_native_run import lookup_measurements
+        from render_native_coverage import inu_backup_controls
         rows, fields = self.controlled_exits()
         name = "game-topic-conditions"
         entry = dict(state="passed", observations=fields, programs=["room-talk-state-tests.exe"],
@@ -3317,6 +3318,10 @@ class JournalTests(unittest.TestCase):
         log = "\n".join(rows)
         self.assertEqual(lookup_measurements(log), fields)
         self.assertEqual(lookup_controls({name: entry}), fields)
+        self.assertEqual(inu_backup_controls({name: entry}), 16)
+        with self.assertRaises(ValueError):
+            inu_backup_controls({name: dict(entry, observations={k: v for k, v in fields.items()
+                                                                if not k.startswith("lookup_third_14_")})})
         self.assertEqual(len(fields), 54)
         for i, row in enumerate(rows):
             for new in ("", row+"\n"+row, rows[i-1], row[:-1]+"0"):
@@ -3328,6 +3333,7 @@ class JournalTests(unittest.TestCase):
                     lookup_controls({name: dict(entry, observations={**fields, key: replacement})})
         missing = dict(entry, observations={})
         self.assertFalse(lookup_controls({name: missing}, current=False))
+        self.assertEqual(inu_backup_controls({name: missing}), 0)
         for bad in ({"other": entry}, {name: missing}, {name: dict(entry, programs=[])},
                     {name: dict(entry, scripts=[])}, {name: dict(entry, state="failed")}):
             with self.assertRaises(ValueError):

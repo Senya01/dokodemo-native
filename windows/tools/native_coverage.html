@@ -1988,7 +1988,8 @@ dialog #close {display:block}
     <div id="endings-rows" class="case-groups"></div>
     <div class="case-info">
       <div role="status"><strong id="endings-title"></strong><p id="endings-detail"></p><p id="endings-note"></p></div>
-      <div class="question-actions"><a id="endings-test">Test details</a><a id="endings-code" target="_blank" rel="noreferrer">Test source</a></div>
+      <div class="question-actions"><a id="endings-test">Test details</a><a id="endings-code" target="_blank" rel="noreferrer">Test source</a>
+        <a id="endings-controls" target="_blank" rel="noreferrer" hidden>Restored flag source</a></div>
     </div>
   </div>
 </section>
@@ -5518,6 +5519,7 @@ dialog #close {display:block}
         part("title").textContent=node.title;
         if(path.test) part("test").href="#"+testId(path.test);
         part("code").href=source+"tools/"+(path.file||file);
+        if(id==="endings") part("controls").hidden=!path.restored;
         part("detail").textContent=path.detail;
         part("note").textContent=path.note;
       };
@@ -6351,7 +6353,7 @@ dialog #close {display:block}
     }
     return true;
   }
-  const inuBackupReason="Source only · Inu needs three distinct refusals. The day and partner checks can supply two. Eight others need flags the loaded Windows script never sets.";
+  const inuBackupReason="In the ordinary selector, Inu needs three distinct refusals. The day and partner checks can supply two. Eight others need flags the loaded Windows script never sets.";
   function siteMap(sections,kind) {
     const multi=kind==="switch", call=kind==="call";
     const panel=multi?"#switches":call?"#calls":"#decisions";
@@ -6979,12 +6981,16 @@ dialog #close {display:block}
         totals[i]+=n;
         if(n) covered++;
         const detail=fmt(n)+(n===1?" contact":" contacts")+" · "+fmt(commands)+" distinct commands";
-        const gaps=label==="Inu" && i===3 && v.inu_backup_hints?.length;
+        const missingInu=label==="Inu" && i===3 && n===0;
+        const restored=missingInu && v.inu_backup_controls;
+        const gaps=missingInu && v.inu_backup_hints?.length;
         const note=!n && gaps?inuBackupReason+" "+gaps+(gaps===1?" unseen call.":" unseen calls."):
           !n?"No return through the backup in these contacts. The three word controls are separate.":
           i===0?"The selected topic ran to completion.":i===1?"The second subject finished the conversation.":
           why+(i===2?" The third topic finished the conversation.":" The third subject also declined.");
-        paths.push({mark:"123B"[i],kind:!n?"gap":i===0?"main":i===3?"prompt":"other",title,detail,note,test});
+        const extra=restored?" In separate tests with a restored flag, Inu reached the backup "+fmt(restored)+" times. These runs are excluded from selector totals.":"";
+        paths.push({mark:"123B"[i],kind:!n?"gap":i===0?"main":i===3?"prompt":"other",
+                    title,detail,note:note+extra,test,restored});
       }
       for(const [i,slot] of [1,163,600].entries()) {
         if(b["probe_reply_"+actor+"_"+slot]!==reply) return;
@@ -6998,6 +7004,7 @@ dialog #close {display:block}
     }
     if(totals.some((n,i)=>n!==[a.direct,a.second_choices,a.third_choices,a.backup_returns][i]) ||
        totals.reduce((sum,n)=>sum+n,0)!==a.returned_contacts) return;
+    $("#endings-controls").href=source+"tools/room_talk_revisit_test.inc";
     casePanel("endings",groups,covered+" / 20 outcomes · 15 word checks",test,"room_talk_roster_tests.cpp");
   }
   endingTiles();
