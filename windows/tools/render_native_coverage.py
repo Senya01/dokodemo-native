@@ -387,6 +387,7 @@ def build(boot=None, record=RUN, local=None):
         status["hall_camera"] = hall_camera(run["tests"])
         status["selection_focus"] = selection_focus(run["tests"])
     status["menu_dispatch"] = menu_dispatch(run["tests"]) if run and not status["stale"] and status["verified_targets"] else []
+    status["has_room_menus"] = bool(status["menu_dispatch"] or status.get("selection_focus"))
     checked_pad = run and not status["stale"] and status["verified_targets"] and controller_input(run["tests"])
     status["controller"] = {
         "buttons": [label for label, _, _ in CONTROLLER_BUTTONS],
@@ -423,6 +424,10 @@ def build(boot=None, record=RUN, local=None):
         "stale": bool(status["stale"]), "revision": status["source_revision"],
         "record": run["record_sha256"] if run else None,
     }
+    # JavaScript treats {} as present. These grids need an actor before selecting a first cell.
+    for key in ("programs", "topic_conditions", "calendar_decisions", "initial_calendar"):
+        if not status[key]:
+            status[key] = None
     template = (ROOT / "tools/native_coverage.html").read_text(encoding="utf-8")
     if template.count(PLACEHOLDER) != 1:
         raise ValueError("Expected one coverage-data placeholder")

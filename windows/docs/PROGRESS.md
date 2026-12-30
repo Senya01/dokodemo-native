@@ -4607,3 +4607,7 @@ The starting word test records the decision and the return reached by each lesso
 ## How a lesson changes a conversation
 
 Find lesson result in the ordinary topic conditions cycles through three measured word checks. The detail explains why changing a rating opens a second return for Toro. Two other lookups still have matching entries and retain their separate checks. Only the original execution masks determine the tile colors.
+
+## Room menu controls after an incomplete run
+
+The page can open without a recorded script run. If a menu check fails, the controls still link to that test and the other available menu results. Sections without measurements remain hidden.

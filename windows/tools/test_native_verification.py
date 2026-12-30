@@ -8313,6 +8313,16 @@ class MapTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_plan(ROOT, plan, self.features)
 
+    def test_missing_run_has_no_selectable_grids_in_the_html(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            page, _, _ = build(record=Path(folder) / "missing.json")
+        payload = page.split('class="coverage-data">', 1)[1].split("</script>", 1)[0]
+        view = json.loads(payload)["verification"]
+        self.assertFalse(view["has_room_menus"])
+        for key in ("programs", "topic_conditions", "calendar_decisions", "initial_calendar"):
+            self.assertIsNone(view[key], key)
+
     def test_svg_counts_and_companion_matrix(self):
         _, _, data = build()
         layout = data["verification"]["layout"]
@@ -8500,6 +8510,41 @@ class PublishedRunTests(unittest.TestCase):
                 self.assertIn("Local inputs differ from the recorded run.", self.view(changed)["stale"])
         local["binaries"]["dokodemo-game.exe"] = "0"*64
         self.assertIn("Local binaries differ from the recorded run.", self.view(local)["stale"])
+
+    def test_failed_target_and_menu_matrix_leave_independent_results_accessible(self):
+        from native_verification import FOCUS_ROUTES
+        if self.view()["stale"]:
+            self.skipTest("Report already needs a fresh run")
+
+        def read_report(path):
+            return record if path == SUMMARY else load_json(path)
+
+        for name in ("native-map-targets", "game-room-menu-matrix"):
+            with self.subTest(test=name):
+                record = deepcopy(self.run)
+                record["tests"][name].update(state="failed", observations={})
+                del record["record_sha256"]
+                record["record_sha256"] = digest(record)
+                with patch("render_native_coverage.load_json", side_effect=read_report):
+                    page, _, data = build()
+                view = data["verification"]
+                self.assertFalse(view["stale"])
+                self.assertEqual(view["tests"][name], "failed")
+                self.assertFalse(view["menu_dispatch"])
+                if name == "native-map-targets":
+                    self.assertFalse(view["has_room_menus"])
+                    self.assertNotIn("passed", view["states"].values())
+                    for key in ("programs", "topic_conditions", "calendar_decisions", "initial_calendar"):
+                        self.assertIsNone(view[key], key)
+                else:
+                    passed = {key for key in FOCUS_ROUTES if view["tests"][key] == "passed"}
+                    self.assertEqual(view["has_room_menus"], bool(passed))
+                    self.assertCountEqual([row["name"] for row in view["selection_focus"]], passed)
+                    # Hide the matrix instructions and controls without hiding the focus panel.
+                    block = re.search(r'<section id="menus".*?</section>', page, re.S)[0]
+                    menu = ET.fromstring(block.replace(" hidden>", ' hidden="hidden">'))
+                    self.assertIsNotNone(menu.find("./div[@id='selection-view']"))
+                    self.assertIsNotNone(menu.find("./div[@id='menus-dispatch'][@hidden]//*[@id='menus-grid']"))
 
     def test_failure_follows_test_links(self):
         if self.view()["stale"]:

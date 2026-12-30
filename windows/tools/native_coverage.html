@@ -1247,6 +1247,7 @@ dialog #close {display:block}
 </section>
 <section id="menus" aria-labelledby="menus-heading" hidden>
   <div class="header-line"><h2 id="menus-heading">Room menu commands</h2><span id="menus-total" class="muted"></span></div>
+  <div id="menus-dispatch" hidden>
   <p class="description" id="menus-help">Each row changes the location, previous profiles and storage. Each column follows one command. Pick a square or use the arrow keys to see which controller received it. The check ends at the handoff.</p>
   <div class="legend" aria-label="Delivery of a menu command">
     <span><i class="swatch" data-delivery="now"></i>On close</span>
@@ -1262,7 +1263,8 @@ dialog #close {display:block}
     </div>
     <div class="question-actions"><a id="menus-test">Test details</a><a id="menus-code" target="_blank" rel="noreferrer">Test source</a><a id="menus-table" target="_blank" rel="noreferrer">BOOT tables</a></div>
   </div>
-  <div id="selection-view" hidden>
+  </div>
+  <div id="selection-view" role="group" aria-labelledby="selection-title" hidden>
     <div class="header-line"><h3 id="selection-title">Menu focus and input</h3><span class="muted" id="selection-count"></span></div>
     <div id="selection-checks">
       <div>
@@ -2769,10 +2771,20 @@ dialog #close {display:block}
   replacementCases();
   function roomMenus() {
     const slots=v.menu_dispatch;
-    if(!fresh || !slots?.length) return;
+    if(!fresh || !v.has_room_menus) return;
     const link=$("#menus-link"), board=$("#menus-grid");
     $("#menus").hidden=link.hidden=false;
-    $("#menus-test").href="#"+testId("game-room-menu-matrix");
+    const test=$("#menus-test");
+    test.href="#"+testId("game-room-menu-matrix");
+    if(!slots?.length) {
+      $("#menus-heading").textContent="Room menus";
+      if(v.tests["game-room-menu-matrix"]==="failed") {
+        test.textContent="Menu command test failed";
+        $("#menus-total").append(test);
+      }
+      return;
+    }
+    $("#menus-dispatch").hidden=false;
     $("#menus-code").href=source+"tools/room_menu_matrix_test.inc";
     $("#menus-table").href=source+"tools/package_room_menu.py";
     const available=slots.filter(x=>!x.skip);
@@ -2894,6 +2906,10 @@ dialog #close {display:block}
       cells.push(button);
     }
     cells[0].click();
+    for(const id of ["#selection-paths","#selection-memos"]) {
+      const group=$(id);
+      group.parentElement.hidden=!group.childElementCount;
+    }
     $("#selection-count").textContent=cells.length+" / 11 tests passed";
     $("#selection-view").hidden=false;
   }
@@ -7276,7 +7292,7 @@ dialog #close {display:block}
     $("#recall").hidden=$("#recall-link").hidden || only.checked || !!query;
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
-    $("#procedures").hidden=!v.programs || !fresh || only.checked || !!query;
+    $("#procedures").hidden=$("#program-link").hidden || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
