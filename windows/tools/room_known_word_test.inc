@@ -1406,11 +1406,73 @@ void KaeruFood(const std::filesystem::path& dir,const gameplay::RoomTalkState& o
     }
 }
 
+// Row 81 asks the player to enter a place. Keep the existing evening
+// fixture and replay the actual place lesson up to the preference menu.
+void KaeruEveningPlace(const ReturnedVisit& before,const gameplay::RoomActivityEvent& events,
+                       unsigned key,const recovered::PackageView& font,
+                       const TeachingPaths& ratings,ObservedProgram& seen) {
+    constexpr unsigned topic=0x5ebeb;
+    auto lesson=std::make_unique<ReturnedVisit>(before);
+    auto path=ratings.at({64,32});
+    path.push_back(3);
+    capacity_test::Lesson(lesson->talk,lesson->body,font,1,164,false,path.front()+1,&path,"\x82\xc8");
+    const auto& learned=lesson->talk.vocabulary();
+    auto restored=std::make_unique<gameplay::RoomTalkState>(before.talk);
+    auto& words=restored->vocabulary();
+    words.RestoreSaveTables(learned.DictionarySaveTable(),learned.QuestionSaveTable());
+    const std::string place(words.FieldText(164,1));
+    Check(!place.empty() && words.FindWritten(place)==164 && words.CountMatches(0x8d8c)==1 &&
+          words.MatchesPredicate(164,0x8d8c),"Missing Kaeru's disliked place after reloading the lesson");
+
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,5,"Kaeru evening place");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<128 && choice.topic_pc!=topic;++n) {
+        auto available=events;
+        choice=available.SelectCatalogTopic(key,false,draws);
+    }
+    Check(choice.topic_pc==topic && choice.selected_row==81 && choice.eligible_rows.size()==8,
+          "Missing Kaeru evening place in the live catalog");
+    for(unsigned reply:{0u,1u,2u}) {
+        auto replay=std::make_unique<gameplay::RoomTalkState>(*restored);
+        const auto trace=talk_sweep::Track(*replay,true);
+        TopicProbe visit;
+        visit.expected_reservation=165;
+        visit.entries={reply?place:std::string{}};
+        Paths plan{Draws::zero,false,true};
+        Answers answers{0};
+        if(reply) answers.push_back(reply-1);
+        Counts result;
+        RunPath(std::move(*replay),lesson->body,font,4,0,0,topic,plan,answers,result,&choice,nullptr,&visit);
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        const auto reached=[&](unsigned pc,Outcome outcome) {
+            return std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                return step.site==pc && step.outcome==outcome;
+            })==1;
+        };
+        Check(result.direct==1 && result.accepted==answers.size() && visit.observed_reservations==1 &&
+              reached(0x5edcf,Outcome::target_frame) &&
+              reached(0x5edda,reply?Outcome::jump:Outcome::fallthrough) &&
+              reached(reply?0x5f048:0x5ede0,Outcome::other) &&
+              visit.messages.count(0x5ef56)==unsigned(reply!=0),
+              "Wrong Kaeru editor result or return");
+        if(reply) {
+            const auto& use=visit.operands.at(0x5edfd);
+            Check(use.size()==1 && use.front().row==164 && use.front().local==6 &&
+                  use.front().field==1 && use.front().control_pc==0x5ee08 &&
+                  visit.messages.at(0x5edfd).substr(use.front().offset,use.front().length)==place &&
+                  reached(0x5eed2,Outcome::other) && visit.options.back().size()==2 &&
+                  result.alternate==unsigned(reply==2),"Kaeru lost the loaded place or follow-up");
+        }
+        RecordProgram(seen,*trace);
+    }
+}
+
 // The evening question needs a learned joke. After either menu answer
 // the script can repeat it or choose one of three other lines.
 void KaeruJoke(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
                const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
-               ObservedProgram& seen) {
+               const TeachingPaths& ratings,ObservedProgram& seen) {
     auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
     auto& talk=state->talk;
     auto& words=talk.vocabulary();
@@ -1475,6 +1537,7 @@ void KaeruJoke(const std::filesystem::path& dir,const gameplay::RoomTalkState& o
               }),"Wrong Kaeru joke switch, ending or return");
         RecordProgram(seen,*trace);
     }
+    KaeruEveningPlace(*state,events,100+hour/3,font,ratings,seen);
 }
 
 // Kaeru 1D703 looks for a card received from a peer. A name from a

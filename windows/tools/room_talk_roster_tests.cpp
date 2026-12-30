@@ -2259,8 +2259,9 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             RecordProgram(seen,*trace);
         }
         TeachingPaths types,ratings;
-        CheckLessonChoices(base,base_actor,font,species,species==2?&types:nullptr,
-                           species==2?&ratings:nullptr,nullptr,&seen);
+        const bool need_ratings=species==2 || species==4;
+        CheckLessonChoices(base,base_actor,font,species,need_ratings?&types:nullptr,
+                           need_ratings?&ratings:nullptr,nullptr,&seen);
         if(species==2) known_word::UsagiDislikes(dir,base,base_actor,font,ratings,seen);
         if(species==2) known_word::UsagiFoodQuestion(dir,base,base_actor,font,seen);
         CheckRepeatedTrait(base,base_actor,font,species,*rooms.back());
@@ -2296,7 +2297,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(species==4) known_word::KaeruHome(base,base_actor,font,seen);
         if(species==4) known_word::KaeruStory(dir,base,base_actor,font,seen);
         if(species==4) known_word::KaeruFood(dir,base,base_actor,font,seen);
-        if(species==4) known_word::KaeruJoke(dir,base,base_actor,font,seen);
+        if(species==4) known_word::KaeruJoke(dir,base,base_actor,font,ratings,seen);
         if(species==4) {
             auto july=std::make_unique<ReturnedVisit>();
             const auto prior=profile.adopted_at;

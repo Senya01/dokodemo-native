@@ -5355,3 +5355,7 @@ Two lessons make a positive lookup possible in procedure 1211. The test selects 
 ## A shortened job title
 
 Inu learns an occupation before the day selector chooses row 62. The test checks its two-character abbreviation in the dialogue, both reactions and the return to the farewell. It reaches all 74 commands in procedure 1188.
+
+## A place Kaeru dislikes
+
+Three controlled evening conversations cover cancellation and both replies. The test verifies the displayed place and dictionary row after reloading the vocabulary. The copy stays in memory.
