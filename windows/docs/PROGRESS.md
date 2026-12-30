@@ -5251,3 +5251,7 @@ The second choice at each prompt skips the editor. Toro uses an existing word at
 ## The longest playable reading
 
 The memo editor accepts sixteen kana. The local word game accepts fifteen. The test follows the reading changes through the editor, compares the displayed lines to independent glyph masks and checks that the last speech clears. This uses a fixed panel location.
+
+## Timeout during gift selection
+
+The test lets the 5,400-update prompt expire with a place highlighted and follows the cancellation text, contact timer and retained gift. Expiry and explicit cancellation use the same return. The check ends locally before any contact with another player.

@@ -55,26 +55,36 @@ const char* ActivityName(unsigned argument) {
 }
 
 ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& bag,
-        const recovered::PackageView& font,unsigned argument,std::optional<unsigned> cursor) {
+        const recovered::PackageView& font,unsigned argument,std::optional<unsigned> cursor,
+        bool expire=false) {
     Check(talk.BeginFriendsExchange(argument,bag),"Fresh local exchange did not start");
     Check(!talk.BeginFriendsExchange(argument,bag),"Local exchange was reentered");
     ExchangeResult result;
-    unsigned last=0,confirmed=0;
+    unsigned last=0,confirmed=0,active=0;
     for(unsigned tick=0;tick<14000 && !talk.finished() && !talk.ordinary_frontier();++tick) {
         if(auto range=talk.random_requested()) {
             Check(*range>0,"Empty farewell draw");
             talk.SupplyRandom(0);
         }
         unsigned input=0;
-        if(talk.answer_interactive()) {
+        const bool interactive=talk.answer_interactive();
+        if(interactive) {
             Check(cursor && talk.answer_options()==places,"Wrong meeting ASK or early refusal");
             if(!last) {
-                if(talk.answer_cursor()==*cursor) { input=0x2000; ++confirmed; }
-                else input=0x40;
+                if(talk.answer_cursor()!=*cursor) input=0x40;
+                else if(!expire) { input=0x2000; ++confirmed; }
             }
         }
         last=input;
         talk.Step(input,true,true,&font);
+        if(expire && interactive) {
+            ++active;
+            Check(active<=5400 && talk.answer_ticks()==active &&
+                  talk.answer_closing()==(active==5400) && talk.last_answer()==-1,
+                  "Meeting venue timed out early or accepted the highlighted row");
+            if(active==5400)
+                Check(talk.answer_cursor()==*cursor,"Meeting venue moved during the timeout");
+        }
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(talk.visible()) {
             const auto pc=talk.message_pc();
@@ -94,14 +104,17 @@ ExchangeResult Exchange(gameplay::RoomTalkState& talk,gameplay::RoomInventory& b
             }
         }
     }
-    Check(confirmed==unsigned(cursor.has_value()),"Wrong number of confirmed meeting choices");
+    Check(confirmed==unsigned(cursor.has_value() && !expire),"Wrong number of confirmed meeting choices");
     if(cursor) {
         const char* mode=ActivityName(argument);
         result.ExpectOrder({0x89fd7,0x89ff9});
         Check(result.visible_mode && result.clean_location_prompt,"Missing visible offer and its 04 transition to the question");
         Check(result.messages.at(0x89fd7).find(mode)!=std::string::npos,"Wrong activity in Toro's offer");
-        Check(talk.last_answer()==int(*cursor+1),"Meeting place lost its source menu index");
-        if(*cursor!=4) {
+        if(expire)
+            Check(active==5400 && talk.last_answer()==-1 && !talk.meeting_request() && talk.counted_contact(),
+                  "Venue expiry did not return through the meeting farewell");
+        else Check(talk.last_answer()==int(*cursor+1),"Meeting place lost its source menu index");
+        if(!expire && *cursor!=4) {
             Check(talk.ordinary_frontier()==0x8d0b5 && !talk.ordinary_source_return() &&
                   !talk.finished() && !result.messages.count(0x8a0de),"Meeting-place choice fabricated a local return");
             return result;
@@ -226,6 +239,8 @@ void CheckFriendsExchange(const std::filesystem::path& media,const recovered::Pa
     const int slot=bag.AwardGift(0,3,profile.nickname.text(),2026,11,19);
     Check(slot==0 && bag.slot_item(slot) && bag.slot_item(slot)->id==98,"No owned backpack for present exchange");
     Exchange(talk,bag,font,9,4);
+    // 8D091..8D0A1 also cancels on a negative index. Leave a real venue highlighted.
+    Exchange(talk,bag,font,9,2,true);
     Check(bag.slot_item(slot) && bag.slot_item(slot)->id==98 && bag.slot_item(slot)->category==1,
           "Cancelling present exchange changed the owned item");
 
