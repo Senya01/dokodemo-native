@@ -4943,3 +4943,7 @@ A controlled lesson and four visits cover both answers to the question about a r
 ## Preparing a question with Robo
 
 Robo now has a check for each of the three preset questions. Fifteen returns include keeping the prepared question, replacing it, or backing out while choosing the recipient. The checks use the same local conversation owner and verify the resulting question record.
+
+## Withdrawing a visiting card
+
+After meeting two contacts with the same name, the player previews and withdraws a card twice. Both privacy choices leave the notebook, inventory, pending story and question records intact after the farewell. The test visits all five companions locally.

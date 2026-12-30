@@ -4,16 +4,14 @@
 // participants own independent cards and the test supplies events 32/33.
 void CheckRepeatHandoff(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor body,
                         const recovered::PackageView& font,recovered::RngNativeOwner& rng,
-                        unsigned actor,unsigned seat,const gameplay::KscSaveValue& offer,unsigned row) {
+                        unsigned actor,unsigned seat,const gameplay::KscSaveValue& offer,unsigned row,
+                        bool stop_at_consent=false) {
     using namespace gameplay;
     using Phase=RoomTalkState::CardPhase;
     constexpr unsigned exchanges[]{0x8a16b,0x6808b,0x63fb3,0x681d1,0x67fab};
     const unsigned actions[]{266,66,267+seat,273,269+seat,271,41};
     const unsigned start=exchanges[actor];
     const int x=seat ? -600 : 600;
-    RoomCardSeats seats(talk.vocabulary().OfferFriendCard(false,0x1000u+actor));
-    seats.Pair(offer,!seat);
-    Check(seats.local()==seat && seats.other()==1-seat,"Incorrect participant order");
     const auto room=body;
     bool opened=false,approved=false,closing=false;
     unsigned next=0,lines=0;
@@ -41,8 +39,12 @@ void CheckRepeatHandoff(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor bo
             opened=true;
         }
         if(talk.card_phase()==Phase::consent) {
-            Check(opened && !approved && next==2 && talk.vocabulary().ReceiveFriendCard(offer)==row,
-                  "Card registration before the phone decision");
+            Check(opened && !approved && next==2,"Card registration before the phone decision");
+            if(stop_at_consent) return;
+            RoomCardSeats seats(talk.vocabulary().OfferFriendCard(false,0x1000u+actor));
+            seats.Pair(offer,!seat);
+            Check(seats.local()==seat && seats.other()==1-seat,"Incorrect participant order");
+            Check(talk.vocabulary().ReceiveFriendCard(offer)==row,"Wrong repeat card recipient");
             talk.ApproveCard(row,seats,false);
             approved=true;
         }
@@ -50,6 +52,13 @@ void CheckRepeatHandoff(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor bo
             const unsigned pc=talk.message_pc();
             if(pc==start+2 && !lines) {
                 Check(next==5 && talk.message_style()==(seat?0:3),"Mismatched greeting side");
+                // The card is committed before either greeting. A late cancellation
+                // must leave this line, the second greeting and the interview intact.
+                bool refused=false;
+                try { talk.FinishPeerMeeting(false); }
+                catch(const std::logic_error&) { refused=true; }
+                Check(refused && talk.card_phase()==Phase::approved && talk.approved_card()==row &&
+                      talk.meeting_request() && talk.message_pc()==pc,"Cancellation escaped the first greeting");
                 ++lines;
             }
             if(pc==start+0x1f && lines==1) {
@@ -340,6 +349,67 @@ void CheckCardRepeatVisit(const std::filesystem::path& dir,const recovered::Pack
     Check(numbered==6 && short_form==2 && choices[0]==4 && choices[1]==4 && returns==8,
           "Incomplete repeat card branches");
     RecordProgram(meetings,*script);
+
+    // The last interview left a story for later and two same-name contacts.
+    // Retry on this very room after a withdrawal, without restoring any tables.
+    const auto kept=[&] {
+        auto story=talk.ContactHistoryTables();
+        KscSaveValue state{0x90000007u,{},{words.FriendCard(600),words.FriendCard(601),
+            words.FriendCard(row),words.QuestionSaveTable(),bag.SaveTable(),
+            talk.rumors().SaveTable(),story[0]}};
+        // The ordinary farewell can refresh the search and conversation marks.
+        for(unsigned i=0;i<3;++i) {
+            auto& fields=state.children[i].children;
+            fields[11].word&=~2u;
+            fields[17]={};
+            // FriendCard returns the array body. A nested array needs its reference.
+            state.children[i]={0xb0000000u,{},{state.children[i]}};
+        }
+        return EncodeKscSaveGraph(state);
+    };
+    const auto baseline=kept();
+    for(bool share:{false,true}) {
+        using Phase=RoomTalkState::CardPhase;
+        Check(talk.BeginFriendsExchange(7,bag),"Cannot reopen cards in the same room");
+        bool pressed=false,selected=false,withdrew=false;
+        for(unsigned tick=0;tick<12000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty withdrawal draw");
+                talk.SupplyRandom(rng.NextC3234()%*bound);
+            }
+            if(auto ticket=talk.meeting_request()) {
+                Check(selected && !withdrew && ticket->mode==MeetingMode::cards && !ticket->venue,
+                      "Unexpected ticket after withdrawal");
+                CheckRepeatHandoff(talk,body,font,rng,actor,0,offer,row,true);
+                Check(talk.card_phase()==Phase::consent && !talk.approved_card() && kept()==baseline,
+                      "Preview changed the local notebook");
+                talk.FinishPeerMeeting(false,std::nullopt,share);
+                Check(talk.card_phase()==Phase::inactive && !talk.meeting_request() &&
+                      !talk.approved_card() && !talk.BeginFriendsExchange(7,bag),
+                      "Cancellation did not leave the farewell in control");
+                withdrew=true;
+            }
+            unsigned keys=0;
+            if(talk.answer_interactive()) {
+                Check(!selected && talk.answer_options()==places,"Unexpected interview on withdrawal");
+                if(!pressed) keys=talk.answer_cursor()?0x40:0x2000;
+            }
+            talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
+            pressed=keys!=0;
+            if(keys==0x2000) selected=true;
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            Check(!talk.ordinary_frontier() && !talk.TakeCardInterviewReturn(),
+                  "Withdrawal ran an interview or reached an unsupported command");
+            if(auto command=talk.actor_command()) Check(body.Request(*command),"Missing withdrawal motion");
+            body.SetMood(talk.mood());
+        }
+        Check(withdrew && talk.finished() && talk.ordinary_source_return() && talk.counted_contact() &&
+              talk.friends_reset_contact_timer() && !talk.TakeVisitorContact() && !talk.meeting_request() &&
+              !talk.approved_card() && talk.card_phase()==Phase::inactive &&
+              CountIntroductionFriends(words)==2 && kept()==baseline,
+              "Withdrawing a card changed local data or left the meeting open");
+    }
     std::cout<<"Actor "<<actor<<" card handoffs across visits "<<returns<<" seats "
              <<choices[0]<<","<<choices[1]<<" messages "<<returns*2<<std::endl;
     std::cout<<"Actor "<<actor<<" repeat card row "<<row<<" visits 2,10,11,20 numbered "<<numbered
