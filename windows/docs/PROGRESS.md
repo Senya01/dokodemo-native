@@ -4251,3 +4251,7 @@ The activity suite also follows the first occurrence of every command per scene 
 ## Validating the vertical measurements
 
 Each view records the command, update, ground depth, occupied rows and pixels. The two samples must use the same pose. The motion counters must agree with the number of distinct commands in the scene. The importer keeps a separate ordered digest for each actor. Changing any one of the 3,100 new numbers in the five local reports invalidated the corresponding trace. Earlier reports remain readable without these measurements.
+
+## Two visits to the front of a scene
+
+Two additional controlled visits in game-out-and-back reach Toro near the viewer. In scene 4 the actor stops at X 700 during command 547. In scene 10 the actor is still moving left during command 732. Each visit uses the in-game R control twice with the previous companion recorded in the test profile. The test checks the actual view heights and follows the return to a home activity with the input save unchanged. The two visits leave the original fifteen trips and the store and roof tests independent.

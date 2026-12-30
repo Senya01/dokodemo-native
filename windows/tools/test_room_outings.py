@@ -134,8 +134,8 @@ def main():
         snapshot = Path(directory) / slot.name
         shutil.copytree(slot, snapshot)
 
-        def run(scene, mode="--destination-slot"):
-            install = Path(directory) / str(scene)
+        def run(scene, mode="--destination-slot", prefix=""):
+            install = Path(directory) / (prefix + str(scene))
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
             source = install / "input" / slot.name
             shutil.copytree(snapshot, source)
@@ -148,6 +148,10 @@ def main():
         with ThreadPoolExecutor(max_workers=args.jobs) as workers:
             checks = {workers.submit(run, scene): scene for scene in scenes}
             edges = ("west", "east")
+            walks = ("walk-4", "walk-10")
+            for key in walks:
+                checks[workers.submit(run, int(key[5:]), "--walk-camera-slot", "walk-")] = key
+            walk_passes = 0
             edge_passes = 0
             store_passed = False
             greeting_passed = False
@@ -164,13 +168,17 @@ def main():
                     greeting_passed = True
                 elif checks[check] == "store":
                     store_passed = True
+                elif checks[check] in walks:
+                    walk_passes += 1
                 elif checks[check] in edges:
                     edge_passes += 1
                 else:
                     passed += 1
     print(f"{edge_passes}/{len(edges)} roof conversations returned home")
     print(f"{passed}/{len(scenes)} destinations returned home")
-    return int(passed != len(scenes) or edge_passes != len(edges) or not store_passed or not greeting_passed)
+    print(f"{walk_passes}/{len(walks)} near walks returned home")
+    return int(passed != len(scenes) or edge_passes != len(edges) or
+               not store_passed or not greeting_passed or walk_passes != len(walks))
 
 
 if __name__ == "__main__":

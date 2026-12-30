@@ -427,7 +427,7 @@ struct StoreCameraTrial {
 
 int CheckDestinationSlot(const std::filesystem::path& install,const std::filesystem::path& input,
                          unsigned scene,DestinationFixture fixture=DestinationFixture::initial,
-                         StoreCameraTrial* shop=nullptr) {
+                         StoreCameraTrial* shop=nullptr,bool walker=false) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     auto saved=DecodeRetailUtilityRequest(original,RetailSaveProfile{});
@@ -499,7 +499,10 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                      "Store comparison needs Toro with no previous companion");
     // Make a second component input with the previous Robo recorded through
     // the profile API. Both trials start from independent copies of the slot.
-    if(shop && shop->sender) {
+    if(walker)
+        Require(!named && !shop && !extra && (scene==4 || scene==10),
+                "Unexpected close walk destination");
+    if(walker || (shop && shop->sender)) {
         const auto reader=saved.profile.ReadProfile();
         auto sender=reader;
         sender.actor=1;
@@ -531,6 +534,8 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     unsigned model=0,away=0,away_serial=0;
     int arrival_minute=-1,deadline=-1;
     std::vector<int> motions,arrival_motions;
+    unsigned near_command=0,near_serial=0,near_frame=0;
+    std::vector<int> view_heights;
     DepartureCover cover;
     std::string unavailable;
     bool saw_refusal=false,resumed_after_refusal=false;
@@ -539,6 +544,15 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         cover.Observe(run);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
+            if(walker && name=="room-camera") {
+                const bool close=view_heights.empty();
+                const int eye=field(event,"view_z");
+                Require(view_heights.size()<2 && field(event,"scene")==int(scene) &&
+                        field(event,"follow")==int(close) && field(event,"z")== (close?600:980) &&
+                        field(event,"fov")== (close?18:30) && field(event,"view_fov")>=field(event,"fov") &&
+                        eye>0 && eye<field(event,"z"),"Close walk lost its vertical framing");
+                view_heights.push_back(eye);
+            }
             if(shop && name=="room-camera") {
                 const int follow=field(event,"follow");
                 Require(field(event,"scene")==17 && (follow==0 || follow==1) &&
@@ -692,6 +706,32 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                 sample(2);
             }
         }
+        if(walker) {
+            // The office stops at the front. Scene 10 is still crossing
+            // the screen when the player switches to follow and back.
+            for(unsigned tick=1;tick<=3600;++tick) {
+                step();
+                const auto now=run.room.activity_snapshot();
+                Require(!returned && now.inputs.scene==scene,"Lost active destination");
+                if(!now.wide_view) continue;
+                if(scene==4 ? (away==547 && now.subject_x==700.f) :
+                              (away==732 && now.subject_x<=-2200.f)) {
+                    near_command=away;
+                    near_serial=now.serial;
+                    near_frame=run.frames;
+                    break;
+                }
+            }
+            Require(near_frame!=0,"No near walk on destination");
+            for(unsigned i=0;i<2;++i) {
+                step(0x0200); step();
+                const auto now=run.room.activity_snapshot();
+                Require(!returned && now.inputs.scene==scene && now.serial==near_serial &&
+                        now.wide_view==bool(i) && view_heights.size()==i+1,
+                        "Walk interrupted during camera change");
+                if(!i) for(unsigned hold=0;hold<8;++hold) step();
+            }
+        }
         if (!named && scene==12 && trip==0) {
             // Let the real activities walk to both ends of the roof. A home
             // clamp after the first sample strands the camera at +/-940.
@@ -743,6 +783,14 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         Require(returned && ReadRetailSlot(input)==original && !std::filesystem::exists(install/"savedata"),
                 "No home scene adoption or the outing modified save data");
         const auto active=run.room.activity_snapshot();
+        if(walker) {
+            Require(active.serial>near_serial && run.frames>near_frame+12 &&
+                    view_heights.size()==2,"No activity after close walk");
+            std::cout<<"Near walk "<<scene<<' '<<model<<' '<<near_command<<' '<<near_serial<<' '
+                     <<near_frame<<' '<<view_heights[0]<<' '<<view_heights[1]<<' '
+                     <<*active.started_command<<' '<<active.serial<<' '<<run.frames<<std::endl;
+            return 0;
+        }
         if(shop) {
             shop->home_command=*active.started_command;
             shop->home_frame=run.frames;
