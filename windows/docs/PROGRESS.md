@@ -4615,3 +4615,7 @@ The page can open without a recorded script run. If a menu check fails, the cont
 ## Inu backup calls
 
 The map identifies unvisited calls in two Inu procedures when their layouts, visit records and history checks agree. The backup needs three refusals. The fresh local history reaches two. The notes do not grant coverage for an unseen call.
+
+## Reopening a kana group
+
+When a player reopens a group, resetting its cursor no longer overrides the sound for selecting it. The headless test checks the requested effect after committing a kana, cancelling the next selection, reopening the group and erasing the first kana.

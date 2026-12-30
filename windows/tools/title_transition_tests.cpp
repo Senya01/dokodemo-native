@@ -415,6 +415,21 @@ void check_editor_input(const Path& root) {
         keys.Step(0x2000);
         check(!keys.choosing_kana() && keys.text()==initial+"\x83\x69",
               "Held down failed to shield a second direction in the kana picker");
+        // Reopen after a second-row commit, then after a second-column cancel.
+        for(unsigned pass=0;pass<2;++pass) {
+            keys.Step(0);
+            keys.Step(0x2000);
+            check(keys.choosing_kana() && keys.se_mask()==(1u<<4),"Picker reset replaced the select cue");
+            for(unsigned n=0;n<3;++n) keys.Step(0);
+            keys.Step(0x20);
+            check(keys.se_mask()==(1u<<6),"Missing picker movement cue");
+            keys.Step(0);
+            keys.Step(0x4000);
+            check(!keys.choosing_kana() && keys.se_mask()==(1u<<5),"Wrong picker cancel cue");
+        }
+        keys.Step(0);
+        keys.Step(0x4000);
+        check(keys.text()==initial && keys.se_mask()==(1u<<7),"Cross did not erase the committed kana");
     }
     std::cout<<"Profile keyboard opening 10 phone 2 kana 2\n";
 }

@@ -310,8 +310,9 @@ void NicknameEditor::Step(std::uint32_t buttons) {
     constexpr auto& dirs=SoftkeyDirections::masks;
     if (pressed_clip_) return; // 20F14 waits until active pressed controls finish.
     const auto old_x=column_, old_y=row_, old_kx=kana_x_, old_ky=kana_y_;
-    if (pressed&0x2000) Select();
-    else if (group_) {
+    // Opening a picker resets its coordinates without a directional move.
+    if (pressed&0x2000) { Select(); return; }
+    if (group_) {
         const auto& group=groups_[*group_];
         const unsigned h=static_cast<unsigned>(group.rows.size()), w=group.columns;
         if (pressed&0x4000) { group_.reset(); se_mask_=1u<<5; }
