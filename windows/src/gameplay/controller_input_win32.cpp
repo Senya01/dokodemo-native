@@ -74,6 +74,29 @@ std::uint32_t WindowsKeyboard::Read() {
     return sample;
 }
 
+void WindowsButtonLatch::Reset(WindowsKeyboard& keyboard) {
+    keyboard.Reset();
+    pad_.Reset();
+    before_reset_ = last_;
+    pending_ = 0;
+}
+
+std::uint32_t WindowsButtonLatch::Read(WindowsKeyboard& keyboard,
+                                       std::optional<std::uint32_t> pad_buttons) {
+    auto sample = keyboard.Read() | pad_.Read(pad_buttons) | pending_;
+    pending_ = 0;
+    // Focus can leave and return between two updates. If a fresh keyboard
+    // tap would look like a hold, publish the release first and keep the
+    // entire new chord for the next update. The pad still needs neutral.
+    if (sample & before_reset_) {
+        pending_ = sample;
+        sample = 0;
+    }
+    before_reset_ = 0;
+    last_ = sample;
+    return sample;
+}
+
 ControllerSample MapXInputGamepad(std::uint16_t host_buttons,std::int16_t left_x,std::int16_t left_y) {
     // Match physical button positions. This is a Windows device mapping.
     static constexpr struct { WORD host; std::uint32_t psp; } mapping[] = {

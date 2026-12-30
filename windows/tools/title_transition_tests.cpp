@@ -4,6 +4,11 @@
 #include "gameplay/title_effects.h"
 #include "platform/audio_ffmpeg_win32.h"
 #include "startup_runtime_win32.h"
+#include "gameplay/controller_input_win32.h"
+#include "gameplay/room_menu.h"
+
+#include <windows.h>
+#include <Xinput.h>
 
 #include <algorithm>
 #include <array>
@@ -118,7 +123,63 @@ void check_delayed_clock_reply() {
           "An unsolicited clock reply replaced the cached refusal");
 }
 
+void check_focus_taps() {
+    WindowsKeyboard keys;
+    WindowsButtonLatch input;
+    const auto sample=[&](unsigned pad) { return input.Read(keys,pad); };
+    const auto tap=[&] { keys.Press(VK_RETURN,0); keys.Release(VK_RETURN,0); };
+    const auto circle=MapXInputGamepad(XINPUT_GAMEPAD_B,0,0).buttons;
+    auto title=title_controls(false);
+    title.Advance(sample(circle));
+    for (unsigned i=0;i<100;++i) title.Advance(sample(circle));
+    check(title.panel()==2 && title.interactive() && !title.selection_in_progress(),
+          "Held title confirmation entered the character selection twice");
+    tap();
+    title.Advance(sample(circle));
+    keys.Press(VK_RETURN,0);
+    title.Advance(sample(0));      // Release pad B while Return stays down.
+    title.Advance(sample(circle));
+    keys.Release(VK_RETURN,0);
+    title.Advance(sample(circle)); // Release Return while B stays down.
+    check(!title.selection_in_progress(),"Overlapping buttons retriggered the carousel");
+
+    // Lose and regain focus before the next game update. Pad B is still
+    // physically held, but the new Return tap must select the actor once.
+    input.Reset(keys);
+    tap();
+    title.Advance(sample(circle));
+    check(!title.selection_in_progress(),"Missing release after focus changed");
+    title.Advance(sample(circle));
+    check(title.selection_in_progress() && title.se_mask()==(1u<<3),
+          "Fresh Return was lost after a held pad confirmation");
+    check(!sample(circle) && !sample(0),"Held pad escaped before neutral");
+
+    RoomMenu menu;
+    menu.Open(0);
+    for (unsigned i=0;i<9;++i) menu.Step(sample(0));
+    menu.Step(sample(circle)); // Last opening update sees B but cannot act.
+    input.Reset(keys);
+    tap();
+    menu.Step(sample(circle));
+    check(menu.effects().empty(),"Post-focus tap skipped the release frame");
+    menu.Step(sample(circle));
+    check(menu.effects()==std::vector<unsigned>{4,14},"Fresh menu confirmation was lost");
+    for (unsigned i=0;i<9;++i) check(!menu.Step(sample(circle)),"Menu closed early");
+    check(menu.Step(sample(circle))==0 && !menu.active(),"Wrong menu selection after focus");
+
+    check(!sample(0) && sample(circle)==circle,"Neutral did not rearm the pad");
+    input.Reset(keys);
+    tap();
+    check(!sample(circle),"Expected a release before the new tap");
+    input.Reset(keys);
+    check(!sample(circle),"A delayed tap survived another focus loss");
+    keys.Press(VK_ESCAPE,0);
+    keys.Release(VK_ESCAPE,0);
+    check(sample(circle)==0x4000 && !sample(circle),"A different quick tap was delayed or repeated");
+}
+
 void check_menu_input() {
+    check_focus_taps();
     check_delayed_clock_reply();
     constexpr unsigned up=0x10, down=0x40, circle=0x2000;
     const auto fresh=title_controls(false), loaded=title_controls(true);

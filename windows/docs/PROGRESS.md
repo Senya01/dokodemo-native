@@ -5203,3 +5203,7 @@ The farm regression advances Suzuki and the outing camera to update 156 of ASC 8
 ## Reversing directions in Options
 
 A quick tap followed by holding its opposite produced both directions at once. The later held direction now wins after a completed tap. Genuine simultaneous arrows still use the game’s tie rules. The regression uses mapped samples without a physical controller.
+
+## The first press after switching back
+
+After losing and regaining focus between two updates, Enter could look like a continuation of the previous gamepad confirmation. Windows now supplies the missing release and keeps the new press for the following update. Another focus loss clears it. The tests exercise the combined input and real menu handlers with controlled samples. A physical focus cycle remains separate.

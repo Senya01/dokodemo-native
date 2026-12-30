@@ -133,15 +133,14 @@ struct WindowState {
     using FrameTicks = std::chrono::duration<std::int64_t, std::ratio<1001,30000>>;
     Clock::time_point started;
     bool suspended = false;
-    gameplay::ControllerButtonLatch pad_latch;
+    gameplay::WindowsButtonLatch button_latch;
 
     bool HandlePower(WPARAM event, Clock::time_point now) {
         switch (event) {
         case PBT_APMSUSPEND:
             if (suspended) return true;
             suspended=true;
-            keyboard.Reset();
-            pad_latch.Reset();
+            button_latch.Reset(keyboard);
             break;
         case PBT_APMRESUMEAUTOMATIC:
         case PBT_APMRESUMESUSPEND:
@@ -167,7 +166,7 @@ struct WindowState {
     }
 
     std::uint32_t FrameButtons(std::optional<std::uint32_t> pad_buttons) {
-        return keyboard.Read() | pad_latch.Read(pad_buttons);
+        return button_latch.Read(keyboard,pad_buttons);
     }
     int result = Success;
     DWORD output_type = GetFileType(GetStdHandle(STD_OUTPUT_HANDLE));
@@ -434,8 +433,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         if (state->keyboard.Release(wparam, lparam) && message == WM_KEYUP) return 0;
     }
     if (state && message == WM_KILLFOCUS) {
-        state->keyboard.Reset();
-        state->pad_latch.Reset();
+        state->button_latch.Reset(state->keyboard);
     }
     if (state && state->boot && message == WM_CHAR) {
         if (wparam == VK_BACK) state->boot->BackspaceNickname();

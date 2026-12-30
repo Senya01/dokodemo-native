@@ -25,6 +25,17 @@ private:
     std::uint32_t held_ = 0, taps_ = 0, reversals_ = 0;
 };
 
+// Combine both sources before deciding whether focus loss needs a release
+// sample. Ordinary overlap remains a single continuous game button.
+class WindowsButtonLatch {
+public:
+    void Reset(WindowsKeyboard& keyboard);
+    std::uint32_t Read(WindowsKeyboard& keyboard, std::optional<std::uint32_t> pad_buttons);
+private:
+    ControllerButtonLatch pad_;
+    std::uint32_t last_ = 0, before_reset_ = 0, pending_ = 0;
+};
+
 // Samples one explicitly selected XInput user (0..3). Scheduling remains
 // with the caller. A disconnected device supplies no observation.
 class XInputController final : public ControllerSource {
