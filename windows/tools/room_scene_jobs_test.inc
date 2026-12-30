@@ -470,8 +470,92 @@ struct GreetingMotion {
                  <<hidden<<' '<<adjusted<<' '<<flips<<' '<<lifted<<'\n';
     }
 };
+// Hold each distinct action at the first ready sample. Compare the
+// unshifted close view with the Windows placement using real actor
+// silhouettes and the empty four-line panel, including its tail.
+struct ConversationView {
+    unsigned samples=0, overlap=0, hidden=0, clipped=0, edges=0, panned=0, lifted=0;
+    struct Mask { unsigned hidden=0, edge=0; };
+    static Mask Inspect(const ColdRoomActor& actor,const RoomCameraState& shot,
+                        const RoomTalkRenderer& gui,bool place) {
+        const auto matrix=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
+        const auto root=actor.draw_position();
+        std::array<float,3> body{};
+        RoomSpeechPlacement speech;
+        Check(actor.SpeechAnchor(body) && RoomTalkRenderer::Project(matrix,shot.ViewFov(),body,
+              {root[0],root[1],0.f},speech,4),"Missing dialogue anchor");
+        if (place) speech.center_x=WalkerBounds::panel_center;
+        static thread_local std::vector<std::uint8_t> player(2*1024*1024),overlay(2*1024*1024);
+        std::fill(player.begin(),player.end(),0);
+        std::fill(overlay.begin(),overlay.end(),0);
+        Check(actor.Draw(matrix,player,0) && gui.DrawMessage(speech,1.f,{},overlay,0,{},9,4),
+              "Missing dialogue layers");
+        Mask result;
+        unsigned subject=0,panel=0;
+        for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+            const unsigned k=4*(y*512+x);
+            const bool c=player[k]||player[k+1]||player[k+2]||player[k+3];
+            const bool p=overlay[k]||overlay[k+1]||overlay[k+2]||overlay[k+3];
+            subject+=c;
+            panel+=p;
+            result.hidden+=c && p;
+            if(!x || !y || x==479 || y==271) result.edge+=c;
+        }
+        Check(subject && panel,"Empty dialogue layer");
+        return result;
+    }
+
+    void Sample(const ColdRoomActor& actor,RoomCameraState shot,bool away,const RoomTalkRenderer& gui) {
+        const auto point=actor.position();
+        auto raw=shot;
+        float prior_x=0.f, prior_z=0.f;
+        const auto update=[&](bool begin,bool retreat) {
+            raw.Move(point,begin,retreat,false,away);
+            shot.Move(point,begin,retreat,false,away);
+            Check(actor.FrameCamera(shot,true),"Missing dialogue pose");
+            // Compare the added motion on the subject plane. The raw
+            // GAME44 pan itself can move faster at distant endpoints.
+            const float scale=136.f/((4400.f+point[1])*std::tan(shot.ViewFov()*WalkerBounds::radians));
+            Check(scale*std::abs(shot.speaker_x-prior_x)<=7.f && scale*std::abs(shot.speaker_z-prior_z)<=5.f,
+                  "Abrupt dialogue framing correction");
+            prior_x=shot.speaker_x;
+            prior_z=shot.speaker_z;
+            Check(shot.x==raw.x && shot.z==raw.z && shot.fov==raw.fov &&
+                  shot.mode==raw.mode && shot.ratio==raw.ratio,"Altered dialogue tracking");
+        };
+        for(unsigned i=0;i<32;++i) update(i==0,false);
+        Check(shot.mode==RoomCameraState::Mode::close,"Dialogue view did not settle");
+        const auto before=Inspect(actor,raw,gui,false);
+        const auto after=Inspect(actor,shot,gui,true);
+        Check(!after.hidden && !after.edge,"Speaker clipped or covered by dialogue");
+        ++samples;
+        overlap+=before.hidden!=0;
+        hidden+=before.hidden;
+        clipped+=before.edge!=0;
+        edges+=before.edge;
+        panned+=shot.ViewX()!=raw.ViewX();
+        lifted+=shot.ViewZ()!=raw.ViewZ();
+        auto inactive=shot, pair=shot;
+        Check(actor.FrameCamera(inactive) && inactive.ViewX()==raw.ViewX() && inactive.ViewZ()==raw.ViewZ(),
+              "Inactive dialogue changed the close camera");
+        pair.Move(point,false,false,true,away);
+        Check(actor.FrameCamera(pair,true) && pair.paired && !pair.speaker_x && !pair.speaker_z &&
+              pair.ViewX()==shot.ViewX() && pair.ViewZ()==shot.ViewZ(),"Discontinuous pair handoff");
+        for(unsigned i=0;i<28;++i) update(false,i==0);
+        Check(shot.mode==RoomCameraState::Mode::wide && !shot.speaker_x && !shot.speaker_z &&
+              !shot.reserve && !shot.shot_lift,"Dialogue framing leaked into wide view");
+    }
+
+    void Report(unsigned scene,unsigned commands) const {
+        Check(samples==commands && samples,"Missing held dialogue pose");
+        std::cout<<"Walk dialogue "<<scene<<' '<<samples<<' '<<overlap<<' '<<hidden<<' '<<clipped<<' '
+                 <<edges<<' '<<panned<<' '<<lifted<<'\n';
+    }
+};
+
 struct WalkSequence {
     GreetingMotion talk[2];
+    ConversationView dialogue;
     std::set<unsigned> commands;
     RoomCameraState wide,follow;
     bool active=false;
@@ -528,6 +612,7 @@ struct WalkSequence {
         follow_sides.replay.Report(model,scene,"follow");
         talk[0].Report(scene,"wide",unsigned(commands.size()));
         talk[1].Report(scene,"follow",unsigned(commands.size()));
+        dialogue.Report(scene,unsigned(commands.size()));
         Check(!commands.empty() && frames>=commands.size()*2 && frames<=2*updates,"Missing motion samples");
         wide_sides.Report(scene,"wide");
         follow_sides.Report(scene,"follow");
@@ -705,6 +790,7 @@ Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr,Activi
             }
             auto& seq=cameras->sequence;
             seq.talk[0].Sample(v.actor,seq.wide,tick==ready,cameras->away,gui);
+            if(tick==ready) seq.dialogue.Sample(v.actor,seq.wide,cameras->away,gui);
             seq.talk[1].Sample(v.actor,seq.follow,tick==ready,cameras->away,gui);
         }
         if(ready && tick==ready+pause) {

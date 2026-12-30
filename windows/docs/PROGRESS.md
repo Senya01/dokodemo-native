@@ -4367,3 +4367,9 @@ The scene selector, activity squares, camera records and outing summaries share 
 On Windows the full dialogue panel could hide an ear, a hand or part of the speaker's face. In the solo nine-column view the panel stays on the right. The camera checks the current pose and the same motion clip as it approaches. It reserves more room when the pose needs it and releases the offset with the zoom. Paired shots, small greetings and script targets keep their own rules.
 
 Seven headless journeys from the same test inputs produced matching message addresses, dimensions, styles and shot modes for 16,364 fully open frames. The original Windows overlay covered actor pixels in 7,765 of those frames. The revised view had no measured intersections or actor pixels on the screen edge. Seven aligned panel interiors matched, including four with visible glyphs. A trial that shifted every shot left failed the cabinet check before Toro's farewell. The conditional placement passed the unchanged check. These figures describe the sampled Windows paths.
+
+## Check a full panel at each ready pose
+
+The five scene jobs hold one ready pose per distinct action. Each case takes 32 steps into dialogue and 28 steps back to wide, keeping the script-owned camera coordinates, field of view, interpolation and mode intact. The test checks the added camera movement on the actor plane, switches to a paired shot in a separate copy and checks for residual offsets after the return.
+
+Across 5,927 poses the earlier Windows projection had 1,093 overlaps covering 210,256 actor pixels. Four poses put a total of 72 actor pixels on the edge. The current projection cleared both checks. The test draws the actor and an empty four-line panel with its tail as separate layers. Eight additional full room comparisons included background objects and lighting. These held poses are separate from the live introductions.
