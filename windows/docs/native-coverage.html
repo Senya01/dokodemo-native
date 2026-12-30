@@ -1013,7 +1013,6 @@ dialog #close {display:block}
 @media (max-width:685px) and (min-height:660px) {
   #decision-current {position:sticky;bottom:0;padding:8px 0;background:var(--bg);z-index:2;
     border-top:1px solid var(--line);font-size:14px;line-height:1.35;overflow-wrap:anywhere}
-  #decision-grid span[data-index] {scroll-margin-block-end:9rem}
 }
 :is(#decisions,#switches,#calls) [data-edge=open] {--shade:#8090a1}
 :is(#decisions,#switches,#calls) [data-edge=outside] {--shade:#344152}
@@ -1063,12 +1062,10 @@ dialog #close {display:block}
 #call-current {flex-basis:100%}
 @media (min-height:660px) {
   #calls .question-actions {position:sticky;bottom:0;padding:10px 0;background:var(--bg);z-index:2;border-top:1px solid var(--line)}
-  #call-grid span[data-index] {scroll-margin-block-end:115px}
 }
 @media (max-width:685px) {
   #call-grid {grid-template-columns:minmax(0,1fr)}
   #call-grid .program-group {grid-column:span 1}
-  #call-grid span[data-index] {scroll-margin-block-end:210px}
 }
 </style>
 </head>
@@ -2296,13 +2293,48 @@ dialog #close {display:block}
   const checkId = key => "native-verification-" + key;
   // Two test families share one instruction order. Keep the 48-bit chunks
   // intact until after division. JavaScript bitwise operations truncate to 32 bits.
-  function linkGrid(field,cells,choose) {
+  const companionKeys=" Shift+Left and Shift+Right switch companions. Tab moves to the controls.";
+  function activateCompanion(grid,field) {
+    // Tabbing past other companions would select each one and replace the finder's result.
+    if(field.tabIndex===0) return;
+    const previous=grid.querySelector('[role=slider][tabindex="0"]');
+    if(previous) previous.tabIndex=-1;
+    field.tabIndex=0;
+  }
+  function revealCell(node,grid) {
+    if(grid) {
+      // The next readout can wrap onto several lines, especially for Inu's call notes.
+      const bar=grid.nextElementSibling;
+      const inset=bar && getComputedStyle(bar).position==="sticky"?bar.offsetHeight:0;
+      node.style.scrollMarginBlockEnd=(inset+6)+"px";
+    }
+    node.scrollIntoView({block:"nearest"});
+  }
+  function linkGrid(field,cells,choose,grid=null) {
     const current=()=>Number(field.getAttribute("aria-valuenow"))-1;
-    field.onfocus=()=>choose(current());
+    if(grid) {
+      field.tabIndex=-1;
+      field.setAttribute("aria-keyshortcuts","Shift+ArrowLeft Shift+ArrowRight");
+    }
+    field.onfocus=()=>{
+      const i=current();
+      choose(i);
+      if(grid && field.matches(":focus-visible")) revealCell(cells[i].node,grid);
+    };
     field.onclick=e=>{
       if(e.target.dataset.index!==undefined) choose(Number(e.target.dataset.index));
     };
     field.onkeydown=e=>{
+      if(grid && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey &&
+         (e.key==="ArrowLeft" || e.key==="ArrowRight")) {
+        e.preventDefault();
+        const fields=Array.from(grid.querySelectorAll("[role=slider]"));
+        const step=e.key==="ArrowLeft"?-1:1;
+        const peer=fields[(fields.indexOf(field)+step+fields.length)%fields.length];
+        peer.focus({preventScroll:true});
+        revealCell(peer.children[Number(peer.getAttribute("aria-valuenow"))-1],grid);
+        return;
+      }
       const across=getComputedStyle(field).gridTemplateColumns.split(" ").length;
       const i=current();
       const positions={Home:0,End:cells.length-1,ArrowLeft:i-1,ArrowRight:i+1,
@@ -2311,7 +2343,7 @@ dialog #close {display:block}
       e.preventDefault();
       const next=Math.max(0,Math.min(cells.length-1,positions[e.key]));
       choose(next);
-      cells[next].node.scrollIntoView({block:"nearest"});
+      revealCell(cells[next].node,grid);
     };
   }
   function controllerMap() {
@@ -6335,6 +6367,7 @@ dialog #close {display:block}
       }));
       part("help").textContent=words?
         "Each square is a conditional jump in an ordinary conversation. A known word continues the story. When a word is missing, the character asks for it. Select a square to find its original procedure.":help;
+      part("help").textContent+=companionKeys;
       const annotated=review && scope==="topics";
       siteGrid(selection,kind,part,entries,first,words,annotated);
       if(review) {
@@ -6385,7 +6418,7 @@ dialog #close {display:block}
     let selected=-1, switches=0, reached=0, defaults=0;
     const reveal=(field,i)=>{
       field.focus({preventScroll:true});
-      field.children[i].scrollIntoView({block:"nearest"});
+      revealCell(field.children[i],grid);
     };
     for(const {actor,list} of sections) {
       const group=el("div",undefined,"program-group");
@@ -6463,7 +6496,6 @@ dialog #close {display:block}
         number(single)+" with one path"),field);
       grid.append(group);
       if(!cells.length) continue;
-      field.tabIndex=0;
       field.setAttribute("role","slider");
       field.setAttribute("aria-label",actor+(multi?" switch case":call?" script call":words?" word check":" conditional jump"));
       field.setAttribute("aria-valuemin",1);
@@ -6477,6 +6509,7 @@ dialog #close {display:block}
         field.setAttribute("aria-valuenow",i+1);
         field.setAttribute("aria-valuetext",text);
         if(!mark) return;
+        activateCompanion(grid,field);
         if(selected!==-1) visits[selected].node.classList.remove("chosen");
         selected=c.index;
         c.node.classList.add("chosen");
@@ -6488,7 +6521,7 @@ dialog #close {display:block}
         }
       }
       choose(0,false);
-      linkGrid(field,cells,choose);
+      linkGrid(field,cells,choose,grid);
     }
     function finder(suffix,match) {
       const button=part(suffix);
@@ -6554,6 +6587,7 @@ dialog #close {display:block}
     const fmt=n=>n.toLocaleString("en-US");
     const keys={A:"Accepted",D:"Declined",H:"Declined with imported history",W:"Declined after word reuse","-":"Unseen"};
     const grid=$("#exit-grid"), all=[];
+    $("#exit-help").textContent+=companionKeys;
     let active=null;
     for(const {actor,list} of sections) {
       const flags=v.topic_exits[actor], cells=[];
@@ -6566,6 +6600,7 @@ dialog #close {display:block}
         field.setAttribute("aria-valuenow",i+1);
         field.setAttribute("aria-valuetext",text);
         if(!mark) return;
+        activateCompanion(grid,field);
         active?.node.classList.remove("chosen");
         cur.node.classList.add("chosen");
         active=cur;
@@ -6575,7 +6610,7 @@ dialog #close {display:block}
       const reveal=i=>{
         show(i);
         field.focus({preventScroll:true});
-        cells[i].node.scrollIntoView({block:"nearest"});
+        revealCell(cells[i].node,grid);
       };
       for(const [rank,code] of run.script_coverage[actor].returns.entries()) {
         const row=list[parseInt(code.slice(0,3),16)], width=code.length/3-1, first=cells.length;
@@ -6596,13 +6631,12 @@ dialog #close {display:block}
       const title=el("h3",actor);
       title.append(el("span",fmt(hit)+"/"+fmt(cells.length),"count"));
       panel.append(title,el("p",fmt(run.script_coverage[actor].returns.length)+" topics"),field);
-      field.tabIndex=0;
       field.setAttribute("role","slider");
       field.setAttribute("aria-label",actor+" ordinary topic returns");
       field.setAttribute("aria-valuemin",1);
       field.setAttribute("aria-valuemax",cells.length);
       field.setAttribute("aria-describedby","exit-help");
-      linkGrid(field,cells,show);
+      linkGrid(field,cells,show,grid);
       grid.append(panel);
       show(0,!active);
     }
@@ -6696,6 +6730,7 @@ dialog #close {display:block}
       grid.classList.toggle("gaps",byTopic && category==="partial");
       help.textContent=byTopic?
         "Each square is one ordinary conversation. Green means every local condition ran both ways across the tests. Amber marks missing outcomes. Gray marks topics without a local condition. Shared helpers and switches have separate results.":defaultHelp;
+      help.textContent+=companionKeys;
       for(const button of filters.children)
         button.setAttribute("aria-pressed",button.dataset.pairing===category);
       const selecting=scope==="selection", afterRetry=scope==="roster";
@@ -6734,7 +6769,6 @@ dialog #close {display:block}
           count((local.match(/3/g)||[]).length,local.length)+" paired":"No conditions";
         group.append(title,el("p",caption),field);
         grid.append(group);
-        field.tabIndex=0;
         field.setAttribute("role","slider");
         field.setAttribute("aria-label",actor+" procedure");
         field.setAttribute("aria-valuemin",1);
@@ -6754,6 +6788,7 @@ dialog #close {display:block}
           field.setAttribute("aria-valuenow",i+1);
           field.setAttribute("aria-valuetext",text+" · "+source);
           if(!mark) return;
+          activateCompanion(grid,field);
           if(selected!==-1) jumps[selected].node.classList.remove("chosen");
           selected=c.index;
           c.node.classList.add("chosen");
@@ -6800,7 +6835,7 @@ dialog #close {display:block}
           field.append(node);
         });
         choose(0,false);
-        linkGrid(field,cells,choose);
+        linkGrid(field,cells,choose,grid);
       }
       $("#procedure-total").textContent=count(points,commands)+" commands reached";
       $("#procedure-notes").textContent=count(loaded,shown)+" procedures loaded · "

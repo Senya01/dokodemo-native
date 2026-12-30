@@ -4767,3 +4767,7 @@ The keyboard test appends a converted candidate to six and seven committed kana.
 ## Unavailable commands in a selectable submenu
 
 Eight travel choices have no visible row. Four memory choices and eight save choices are unavailable while the parent row still works. The details now name the skipped column or hidden row. The same 212 selectable positions account for all recorded button checks.
+
+## Keyboard navigation on the script map
+
+Each grid has one tab stop. Shift and the horizontal arrows change the active companion. Moving focus to the procedure button no longer replaces a selected condition with one from the last companion in the grid. A keyboard check follows the source and separate test links at three widths and compares both the companion and the procedure number.
