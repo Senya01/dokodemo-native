@@ -119,6 +119,48 @@ void check_menu_input() {
     check(!conflicts,"Select Menu button priority");
 }
 
+void check_carousel_input() {
+    constexpr unsigned right=0x20, left=0x80, circle=0x2000, cross=0x4000;
+    auto ready=title_controls(false);
+    ready.Advance(circle);
+    for (unsigned n=0;n<100;++n) ready.Advance(0);
+    unsigned cases=0, moved=0, accepted=0, back=0, conflicts=0;
+    for (unsigned actor=0;actor<5;++actor) {
+        check(ready.panel()==2 && ready.interactive() && ready.selected_actor()==actor &&
+              ready.actor_x(actor)==0.f,"Carousel input setup");
+        std::string row;
+        for (unsigned bits=0;bits<16;++bits) {
+            auto title=ready;
+            title.Advance((bits&1?right:0u)|(bits&2?left:0u)|(bits&4?circle:0u)|(bits&8?cross:0u));
+            // 3199C, 31A84, 31AC0 and 31ACC, in that order.
+            const unsigned selected=(actor+(bits&1?1u:bits&2?4u:0u))%5;
+            const bool move=actor!=selected;
+            const bool confirm=!move && (bits&4);
+            const bool leave=bits==8;
+            const unsigned cue=move?4u:confirm?8u:leave?32u:0u;
+            const bool ok=title.selected_actor()==selected && title.se_mask()==cue &&
+                    title.selection_in_progress()==confirm && title.bgm_fade_requested()==leave &&
+                    title.interactive()!=leave;
+            if (!ok) std::cerr << "Carousel mismatch " << actor << ' ' << bits << " got "
+                               << title.selected_actor() << " cue " << title.se_mask() << '\n';
+            conflicts+=!ok;
+            row+=title.selection_in_progress() ? 'A' : title.bgm_fade_requested() ? 'B' :
+                 title.selected_actor()==actor ? '.' : title.selected_actor()==(actor+1)%5 ? 'R' : 'L';
+            ++cases;
+            moved+=move;
+            accepted+=confirm;
+            back+=leave;
+        }
+        std::cout << "Title priority carousel " << actor << ' ' << row << '\n';
+        ready.Advance(right);
+        for (unsigned i=0;i<16;++i) ready.Advance(0);
+    }
+    check(ready.selected_actor()==0 && ready.actor_x(0)==0.f,"Carousel wrap");
+    std::cout << "Title carousel inputs " << cases << " moves " << moved << " confirm " << accepted
+              << " cancel " << back << " conflicts " << conflicts << '\n';
+    check(!conflicts,"Carousel button priority");
+}
+
 void check_empty_slot_space(const Path& root) {
     constexpr std::uintmax_t enough=800u*1024u;
     constexpr unsigned circle=0x2000, cross=0x4000, right=0x20, down=0x40;
@@ -235,7 +277,10 @@ void check_empty_slot_space(const Path& root) {
         choose();
         const unsigned repeated=prompts-prior_menu-first_prompts;
         check(first_prompts==repeated,"Back changed the media result");
-        step(circle);
+        // Use the ordinary menu and renderer for one simultaneous
+        // confirm/cancel pair, in addition to the per-actor control test.
+        step(first==enough && bytes==enough ? circle|cross : circle);
+        check(title.selection_in_progress() && title.se_mask()==(1u<<3),"Missing carousel confirmation");
         for (unsigned i=0;i<240 && !title.nickname_requested();++i) step();
         check(title.nickname_requested() && title.panel()==3 && probes==2 &&
               !std::filesystem::exists(root/"savedata"),"Did not reach the nickname keyboard");
@@ -428,6 +473,7 @@ int wmain(int argc, wchar_t** argv) try {
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
     if (argc==2) check_menu_input();
+    if (argc==2) check_carousel_input();
     if (argc==2) check_empty_slot_space(root);
     if (argc==2) check_editor_input(root);
     if (voices) {

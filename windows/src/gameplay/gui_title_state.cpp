@@ -550,16 +550,17 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
             } else if (next || prior) {
                 se_mask_ = 1u<<2;
                 MoveCarousel(next ? 1 : -1);
-            } else if (pressed & cross) {
-                se_mask_ = 1u<<5;
-                BeginSwitch(0,0);
             } else if (pressed & circle) {
+                // 31AC0 checks a fresh Circle before 31AC8 reads Cross.
                 actors_[selected_].motion = 3;
                 actors_[selected_].time = 0;
                 selecting_ = true;
                 voice_duck_ = true;
                 blend_remaining_ = 1280;
                 se_mask_ = 1u<<3;
+            } else if (pressed & cross) {
+                se_mask_ = 1u<<5;
+                BeginSwitch(0,0);
             }
         } else if (panel_ == 4) {
             AdvanceProfile(pressed,down,up);

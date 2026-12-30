@@ -4429,3 +4429,7 @@ The static map shows the same 45 steps as Startup. Green shows direct input, gol
 ## Select Menu direction priority
 
 A repeat of Down at New Pokepi used to give way to Up in the same update. The recovered 312E4 branch now checks Down first. A repeat at the lower edge consumes the direction sample without wrapping. Circle on that update still opens the replacement question because the selection did not change. The input test drives all three starting rows, nine direction pairs and both Circle states. The earlier implementation produced four mismatches. The revised 54 checks cover 24 moves and 15 actions.
+
+## Confirm and Back at the character carousel
+
+The carousel checks Right, Left, Circle and Cross in order. With both face buttons newly pressed, 31AC0 enters character selection before 31AC8 reads Cross. Previously all five companions took Back. The input test now covers 16 button masks at each of five characters, including wraparound. It records 60 moves, 10 confirmations and five cancellations. In the full cold title path one simultaneous confirm and cancel reaches the nickname keyboard. Before and after renders started from the same 480 by 272 screen. After 180 more updates the old build showed Select Menu and the corrected build showed the nickname editor.
