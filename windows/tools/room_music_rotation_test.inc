@@ -252,6 +252,93 @@
                   << " away " << banks[1] << " home " << banks[2] << " activities " << away << ' ' << home
                   << " fades " << fades << " loads " << loads << " starts " << starts
                   << " quiet " << silent_ticks[0] << ' ' << silent_ticks[1] << " devices 0\n";
+        PreviewOptions(boot, music, effects, clock, current, bounds[current - 9]);
+    }
+
+    // Open System after returning home. The setting changed by this pad
+    // edge must reach the queues before that edge's own cues are submitted.
+    static void PreviewOptions(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
+                               audio::ScopedNullClock& clock, int home, audio::SampleLoop home_loop) {
+        const auto step = [&](unsigned buttons = 0) {
+            check(clock.SetMicroseconds(clock.Microseconds() + 33367), "Options clock reversed");
+            Step(boot, music, effects, buttons);
+        };
+        for (unsigned i = 0; i < 80 && !boot.RoomTeaching().menu_open; ++i) {
+            step();
+            step(0x20);
+        }
+        check(boot.RoomTeaching().menu_open && !boot.RoomTeaching().menu_cursor, "Missing home menu");
+        for (unsigned i = 0; i < 12; ++i) step();
+        step(0x10);
+        check(boot.RoomTeaching().menu_cursor == 6, "Missing System row");
+        step(circle);
+        for (unsigned i = 0; i < 24; ++i) step();
+        step(circle);
+
+        constexpr audio::SampleLoop dayori{19733, 1713431};
+        auto generation = Inspect(music.player_).generation;
+        U64 since = 0, first = 0;
+        for (unsigned i = 0; i < 120 && !boot.Options().active; ++i) {
+            step();
+            if (boot.RequestedMusic() == 2) {
+                check(!since, "Options restarted the music");
+                since = clock.Microseconds();
+                Music(music, 2, 0, 105, 105, dayori);
+                ++generation;
+            }
+        }
+        check(since && boot.Options().active && !boot.Options().row, "Options music or input missing");
+        int prior = 3;
+        const auto edit = [&](unsigned key, int se, int bgm) {
+            step();
+            std::vector<U64> before;
+            for (const auto& channel : effects.menu_) before.push_back(Inspect(*channel).generation);
+            step(key);
+            const bool cancel = key == 0x4000;
+            const auto& cues = boot.RoomEffects();
+            check(boot.Options().values == std::array<int,3>{2,se,bgm} &&
+                  cues.size() == (cancel ? 2u : 1u), "Wrong live Options state or cue count");
+            constexpr unsigned levels[]{0,15,45,70};
+            unsigned heard = 0;
+            for (std::size_t i = 0; i < effects.menu_.size(); ++i) {
+                const auto voice = Inspect(*effects.menu_[i]);
+                const U64 old = i < before.size() ? before[i] : 0;
+                if (voice.generation == old) continue;
+                check(heard < cues.size() && voice.generation == old + 1 && voice.playing &&
+                      !voice.elapsed_frames && !voice.loop, "Unexpected Options voice");
+                const unsigned seq = cancel ? (heard ? 12 : 5) : 6;
+                const auto& cue = cues[heard++];
+                check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled,
+                      "Wrong Options cue order");
+                TitleEffectTests::CheckPcm(effects.room_notes_.at({5,0,seq}).value(), {voice.clip,false}, levels[se]);
+            }
+            check(heard == cues.size() && music.playing_bank_ == 2, "Lost Options cue or song");
+            if (bgm != prior) {
+                first += Frames(clock.Microseconds() - since, 44100);
+                since = clock.Microseconds();
+                ++generation;
+                if (bgm) Music(music, 2, first, bgm * 35, bgm * 35, dayori);
+                else {
+                    const auto muted = Inspect(music.player_);
+                    check(muted.loop && muted.clip && music.start_frame_ == first &&
+                          std::all_of(muted.clip->samples.begin(), muted.clip->samples.end(),
+                                      [](std::int16_t sample) { return !sample; }), "BGM mute lost position or leaked PCM");
+                }
+                prior = bgm;
+            }
+            Cursor(music.player_, generation, clock.Microseconds() - since);
+        };
+        edit(0x40, 3, 3);
+        for (int level = 2; level >= 0; --level) edit(0x80, level, 3);
+        edit(0x40, 0, 3);
+        for (int level = 2; level >= 0; --level) edit(0x80, 0, level);
+        edit(0x4000, 3, 3);
+        for (unsigned i = 0; i < 90 && boot.RequestedMusic() != home; ++i) step();
+        check(!boot.Options().visible && boot.RequestedMusic() == home && music.playing_bank_ == home,
+              "Options did not restore the home bank");
+        Cursor(music.player_, generation + 1, 0);
+        Music(music, home, 0, 105, 105, home_loop);
+        std::cout << "Options audio SE 70 45 15 0 BGM 105 70 35 0 cancel 5 12 home " << home << '\n';
     }
 
     // Stress the queues at the handoff. These requests cover the catalogue

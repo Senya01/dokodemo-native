@@ -4663,3 +4663,7 @@ The effects check runs 50 spins across five companions, two seats and five setti
 ## The final cue before a room becomes empty
 
 The last live update may submit a sound. Once the resident leaves, the previous motion stops advancing. The room no longer submits its cached cue on every empty update. The test follows the live cue, 31 empty updates with music and the first sound of the restricted menu.
+
+## Listening to settings through the silent player
+
+The controller changes the sound effects and music sliders after returning home. The test inspects the submitted samples through the null output, including both mute levels, cancellation and the restart of the same home track.
