@@ -470,6 +470,8 @@ dialog #close {display:block}
 #track-frames .view-box:before {content:"";position:absolute;inset:50% 0 auto;height:1px;background:var(--line)}
 #track-frames .view-box:after {content:"";position:absolute;inset:0 auto 0 50%;width:1px;background:var(--line)}
 #track-frames .active .view-box {outline:1px solid var(--blue)}
+#track-frames .view-box i {position:absolute;background:#efbe6066;box-shadow:inset 0 0 0 1px #efbe60}
+#track-frames figcaption span {display:block;color:var(--ink)}
 #track-walks {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
 #track-walks button {padding:4px 0}
 #store-check {grid-column:1/-1;border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
@@ -480,6 +482,7 @@ dialog #close {display:block}
 @media (forced-colors:active) {
   #track-frames .view-box {outline:1px solid CanvasText}
   #track-frames .view-box b {outline:2px solid Highlight}
+  #track-frames .view-box i {outline:1px dashed CanvasText}
 }
 #track-view [data-edge=none] {--shade:#39b873}
 #track-view [data-edge=west] {--shade:#7abfff}
@@ -2555,10 +2558,23 @@ dialog #close {display:block}
           viewport.setAttribute("role","img");
           viewport.setAttribute("aria-label",actor+" · "+label+" · X "+left+" to "+right+" · Y "+top+" to "+bottom);
           viewport.append(rect);
-          figure.append(viewport,el("figcaption",label+" · "+fmt(pixels)+" px · "+(479-right)+" px to right edge"));
+          const caption=el("figcaption",label+" · "+fmt(pixels)+" px · "+(479-right)+" px to right edge");
+          figure.append(viewport,caption);
+          const panel=sample[which].greeting;
+          if(panel) {
+            const box=el("i"), gap=left-panel.right-1;
+            Object.assign(box.style,{left:100*panel.left/480+"%",top:100*panel.top/272+"%",
+              width:100*(panel.right-panel.left+1)/480+"%",height:100*(panel.bottom-panel.top+1)/272+"%"});
+            viewport.append(box);
+            const before=!panel.old_pixels?"hidden":panel.old_cover?fmt(panel.old_cover)+" actor px covered":"clear";
+            const text="Gap "+gap+" px · Previously "+before;
+            viewport.setAttribute("aria-label",viewport.getAttribute("aria-label")+" · Greeting "+text);
+            caption.append(el("span",text));
+          }
           frames.append(figure);
         }
-        frames.append(el("p","Activity "+sample.wide.command+" · Actor bounds in a 480 × 272 frame at the end of the walk."));
+        const note=sample.wide.greeting?"Green shows the actor. Gold shows the greeting and its tail.":"Actor bounds.";
+        frames.append(el("p","Activity "+sample.wide.command+" · "+note+" 480 × 272 at the end of the walk."));
         const store=v.store_camera;
         if(actor!=="Toro" || scene!==17 || !store?.model) return;
         const card=el("section"), steps=el("div",undefined,"presses");

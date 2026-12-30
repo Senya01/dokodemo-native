@@ -4213,3 +4213,7 @@ Two more visits call Toro at the end of activity 956. Both render the same 156 t
 ## The greeting and the return to wide
 
 The out-and-back record now includes the frame of the call, visible text pixels, the right edge of each gold border and the order of the camera reset, activity and home return. The reader matches the call to the earlier store walk and refuses missing observations. Earlier records still contribute their own camera measurements without receiving a greeting result.
+
+## The greeting beside the actor
+
+The scene grid adds the greeting envelope in gold beside the actor in green. Each diagram reports the horizontal gap, measured from the rightmost panel or tail pixel, and whether the earlier placement was missing or covered the actor. The rectangles describe layer bounds at the end of one walk. They do not measure text legibility for every message.
