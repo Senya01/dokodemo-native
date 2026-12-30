@@ -142,7 +142,10 @@ void RoomWordEntry::SelectCell() {
     se_mask_=1u<<4;
     if(group.rows.size()==1 && group.columns==1) {
         // 21740 directly inserts and commits a one-cell descriptor.
-        if(UnitCount(composition_)<word_limit) composition_+=group.rows[0][0];
+        // Reject a ninth unit like ChooseKana. Committing here would
+        // discard the conversion choices without inserting the space.
+        if(UnitCount(composition_)>=word_limit) { se_mask_=1u<<9; return; }
+        composition_+=group.rows[0][0];
         const bool fit=RoomWordConversion::CommitRaw(written_,reading_,composition_,limit);
         UpdateCandidates();
         if(!fit) se_mask_|=1u<<9;

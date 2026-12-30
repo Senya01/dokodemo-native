@@ -139,6 +139,27 @@ void Select(const std::filesystem::path& directory,const char* path) {
             resumed.Open(0);
             for(unsigned k:{0u,right,right,right,up,circle,circle,triangle}) Tap(resumed,k);
             check(resumed.candidate_texts()==std::vector<Text>{"AB","A"},"Learned a clipped spelling");
+        } else {
+            const auto choices=resumed.candidate_texts();
+            for(unsigned k:{cross,right,right,right,0x40u,0x40u}) Tap(resumed,k);
+            check(resumed.page()==1 && resumed.row()==3 && resumed.column()==1,
+                  "Did not reach the alphabet space key");
+            resumed.Step(circle);
+            check(resumed.se_mask()==warning && !resumed.picking() && resumed.written().empty() &&
+                  resumed.reading().empty() && resumed.composition()==reading &&
+                  resumed.candidate_texts()==choices && resumed.SaveHistory()==history,
+                  "Space committed a full pending conversion");
+            Tap(resumed,0);
+            Tap(resumed,triangle);
+            check(resumed.choosing_candidate() && resumed.candidate_texts()==choices,
+                  "Rejected space lost the conversion choices");
+            Tap(resumed,cross); // Close the list.
+            Tap(resumed,cross); // Make room for one character.
+            resumed.Step(circle);
+            const auto spaced=reading.substr(0,reading.size()-prefix.size())+" ";
+            check(resumed.se_mask()==select && resumed.composition().empty() &&
+                  resumed.written()==spaced && resumed.reading()==spaced && resumed.SaveHistory()==history,
+                  "Space failed to commit the eighth character after deletion");
         }
         std::cout<<"Input units "<<n<<" bytes "<<reading.size()+katakana.size()
                  <<" cancel 1 commit 1 restore 1\n";

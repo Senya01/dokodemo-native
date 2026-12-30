@@ -5391,3 +5391,7 @@ From a fresh roster the three filters in rank 527 require distinct kinds of plac
 ## A fresh direction on the gamepad
 
 A keyboard tap can finish between two controller samples. When the following sample brings a new opposite direction, Windows now keeps the fresh direction. Real simultaneous holds, face buttons and bumpers remain available. Synthetic samples check all four directions and menu cancellation. XInput does not report the physical order between polls.
+
+## Space at the lesson limit
+
+At eight pending kana the space key used to commit the whole reading without inserting a space. The Windows editor now reports the same limit as a ninth kana and keeps all conversion choices. After removing one kana the space key works again. Original hardware timing was not compared.
