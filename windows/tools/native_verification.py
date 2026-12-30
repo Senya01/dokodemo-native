@@ -2157,6 +2157,55 @@ def title_buttons(tests, *, current=True):
     return title_button_rows(counts)
 
 
+# Replacement uses a completed Toro slot in game-readoption and controlled
+# profiles in game-title-transition. Keep the two observation sets distinct.
+REPLACEMENT_DATES = ((1980, 2, 29, 11), (1999, 12, 31, 9), (2000, 2, 29, 11),
+                     (2001, 3, 21, 0), (2024, 9, 22, 5))
+REPLACEMENT_KEYS = ("targets", "year", "month", "day", "sign")
+NICKNAME_CHANGES = ((0, 4), (1, 3), (0, 2), (0, 4))
+PROFILE_FIELDS = dict(mask=127, cursor=0, gender=2, year=1980, month=2, day=29, sign=11, blood=0,
+                      actor=1, nickname_bytes=6, player_bytes=3, phone_bytes=3, review=5, slot_intact=1)
+
+
+def check_returning_players(counts):
+    expected = {f"replace_{i}_{key}": value for i, date in enumerate(REPLACEMENT_DATES)
+                for key, value in zip(REPLACEMENT_KEYS, (31, *date), strict=True)}
+    require(counts == expected and all(type(n) is int for n in counts.values()),
+            "Missing saved companion, carousel target or birthday")
+    return [{key: counts[f"replace_{i}_{key}"] for key in REPLACEMENT_KEYS}
+            for i in range(len(REPLACEMENT_DATES))]
+
+
+def check_replacement_form(counts):
+    expected = {f"replace_{k}": value for k, value in PROFILE_FIELDS.items()}
+    for i, (actor, length) in enumerate(NICKNAME_CHANGES):
+        expected.update({f"replace_{i}_actor": actor, f"replace_{i}_length": length})
+    require(counts == expected and all(type(n) is int for n in counts.values()),
+            "Invalid nickname order or incomplete replacement form")
+    return {"draft": [[counts[f"replace_{i}_actor"], counts[f"replace_{i}_length"]]
+                      for i in range(len(NICKNAME_CHANGES))],
+            "fields": {k: counts[f"replace_{k}"] for k in PROFILE_FIELDS}}
+
+
+def title_replacement(tests, *, current=True):
+    rows = {}
+    for name, program, scripts, validate in (
+            ("game-title-transition", "title-transition-tests.exe", [], check_returning_players),
+            ("game-readoption", "room-readoption-tests.exe", ["test_room_readoption.py"], check_replacement_form)):
+        test = tests.get(name)
+        if not test or test["state"] != "passed":
+            continue
+        found = {k: v for k, v in test.get("observations", {}).items() if k.startswith("replace_")}
+        if not found and not current:
+            continue
+        require(test["programs"] == [program] and test["scripts"] == scripts,
+                "Unexpected replacement runner")
+        rows[name] = validate(found)
+    if len(rows) < 2:
+        return {}
+    return {"choices": rows["game-title-transition"], **rows["game-readoption"]}
+
+
 def title_storage(tests, *, current=True):
     """Report each decision only after the actual transition and repeat."""
     test = tests.get("game-title-transition")
@@ -2168,7 +2217,8 @@ def title_storage(tests, *, current=True):
     require(test["programs"] == ["title-transition-tests.exe"] and test["scripts"] == [],
             "Unexpected title storage test runner")
     title_buttons(tests, current=current)
-    return check_title_storage({k: v for k, v in found.items() if not k.startswith("button_")})
+    title_replacement({"game-title-transition": test}, current=current)
+    return check_title_storage({k: v for k, v in found.items() if not k.startswith(("button_", "replace_"))})
 
 
 def check_title_storage(found):
@@ -3886,6 +3936,7 @@ def validate_record(run, *, archived=False):
     controller_input(run["tests"], current=False)
     title_storage(run["tests"], current=False)
     title_changes(run["tests"], current=False)
+    title_replacement(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -3964,6 +4015,7 @@ def verification(root, features, plan, run=None, local=None):
         controller_input(results)
         title_storage(results)
         title_changes(results)
+        title_replacement(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)

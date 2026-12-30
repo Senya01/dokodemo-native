@@ -4471,6 +4471,64 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
                     measurements(name, log.replace(before, after, 1))
 
+    @staticmethod
+    def replacement_profiles():
+        return [
+            "Replacement choices from 0 targets 31 year 1980 month 2 day 29 sign 11",
+            "Replacement choices from 1 targets 31 year 1999 month 12 day 31 sign 9",
+            "Replacement choices from 2 targets 31 year 2000 month 2 day 29 sign 11",
+            "Replacement choices from 3 targets 31 year 2001 month 3 day 21 sign 0",
+            "Replacement choices from 4 targets 31 year 2024 month 9 day 22 sign 5",
+        ]
+
+    @staticmethod
+    def replacement_slot():
+        return [
+            "Replacement nickname actor 0 length 4 expected 4",
+            "Replacement nickname actor 1 length 3 expected 3",
+            "Replacement nickname actor 0 length 2 expected 2",
+            "Replacement nickname actor 0 length 4 expected 4",
+            "Replacement No and carousel cancel preserved the authenticated slot",
+            "Replacement fields mask 127 cursor 0 gender 2 date 1980 2 29 sign 11 blood 0",
+            "Replacement adopted actor 1 nickname_bytes 6 player_bytes 3 phone_bytes 3 review 5 slot_intact 1",
+        ]
+
+    def test_replacement_confirmation_requires_both_title_owners(self):
+        from native_verification import title_replacement
+        from record_native_run import read_replacement_form, read_returning_players
+        start, edit = "game-title-transition", "game-readoption"
+        records = {}
+        for name, program, scripts, read, lines in (
+                (start, "title-transition-tests.exe", [], read_returning_players, self.replacement_profiles()),
+                (edit, "room-readoption-tests.exe", ["test_room_readoption.py"],
+                 read_replacement_form, self.replacement_slot())):
+            raw = "\n".join(lines)
+            record = dict(state="passed", programs=[program], scripts=scripts, observations=read(raw))
+            records[name] = record
+            self.assertEqual(title_replacement({name: record}), {})
+            self.assertEqual(title_replacement({name: dict(record, observations={})}, current=False), {})
+            for bad in (*[raw.replace(line, "", 1) for line in lines], raw+"\n"+lines[-1],
+                        "\n".join([lines[1], lines[0], *lines[2:]])):
+                with self.assertRaises(ValueError):
+                    read(bad)
+            for field, value in record["observations"].items():
+                for v in (value+1, float(value), None):
+                    obs = dict(record["observations"])
+                    if v is None:
+                        del obs[field]
+                    else:
+                        obs[field] = v
+                    with self.assertRaises(ValueError, msg=field):
+                        title_replacement({name: dict(record, observations=obs)})
+            for change in (dict(programs=[]), dict(scripts=["wrong.py"]), dict(observations={})):
+                with self.assertRaises(ValueError):
+                    title_replacement({name: dict(record, **change)})
+        results = title_replacement(records)
+        self.assertEqual([row["targets"] for row in results["choices"]], [31]*5)
+        self.assertEqual(results["draft"], [[0, 4], [1, 3], [0, 2], [0, 4]])
+        self.assertEqual(results["fields"]["review"], 5)
+        self.assertEqual(title_replacement({**records, edit: dict(records[edit], state="failed")}), {})
+
     def test_title_free_space_requires_two_independent_probes_and_a_repeat(self):
         from native_verification import title_buttons, title_storage
         name = "game-title-transition"
@@ -4489,6 +4547,7 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             "Title menu inputs 54 moves 24 actions 15 conflicts 0",
             *(f"Title priority carousel {actor} .RLRARLRBRLRARLR" for actor in range(5)),
             "Title carousel inputs 80 moves 60 confirm 10 cancel 5 conflicts 0",
+            *self.replacement_profiles(),
         ]
         output = "\n".join(lines)
         actual = measurements(name, "DOKODEMO_NULL_PCM_V1\n" + output)
@@ -4586,9 +4645,11 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
 
     def test_title_options_require_mute_at_handoff_and_music_request(self):
         name = "game-readoption"
-        logs = """System music room 9 save_fades 0 return_fades 1 fade_frames 39730 silent_updates 9 title_bank 0 title_update 37
+        slot = "\n".join(self.replacement_slot())
+        logs = f"""System music room 9 save_fades 0 return_fades 1 fade_frames 39730 silent_updates 9 title_bank 0 title_update 37
 Title options empty text 2 effects 3 music 3
 Title options mounted text 3 effects 2 music 1
+{slot}
 Title options cold text 3 effects 2 music 1
 Title options replacement text 3 effects 2 music 1
 Title options cancel text 3 effects 2 music 1
@@ -4606,8 +4667,11 @@ Title options bank0 text 3 effects 0 music 0"""
                 measurements(name, logs.replace(before, after))
         rows = logs.splitlines()
         for i, stage in enumerate(rows):
-            for invalid in ("", stage.replace("effects 0", "effects 1").replace("effects 2", "effects 0")
-                             .replace("effects 3", "effects 0").replace("save_fades 0", "save_fades 1"), stage + "\n" + stage):
+            changed = (stage.replace("effects 0", "effects 1").replace("effects 2", "effects 0")
+                             .replace("effects 3", "effects 0").replace("save_fades 0", "save_fades 1")
+                             .replace("Replacement ", "Replacement invalid ", 1))
+            self.assertNotEqual(stage, changed)
+            for invalid in ("", changed, stage + "\n" + stage):
                 with self.subTest(stage=i, invalid=invalid), self.assertRaises(ValueError):
                     measurements(name, logs.replace(stage, invalid))
 

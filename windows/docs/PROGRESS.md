@@ -4463,3 +4463,7 @@ A controlled four-character nickname on a completed Toro slot distinguishes the 
 The title controls test starts each of the five saved companions at the center of the carousel. For each one it chooses all five companions through the ordinary directional controls, makes the nickname editor return an accepted value and waits for the full form to request confirmation. All 25 routes check character, row, field mask, gender, blood type and the date with its derived sign. Inputs include the date change from 1999 to 2000 and two leap days.
 
 The inputs here are controlled profiles and editor returns. The separate completed-stay test exercises the actual keyboard, menu, slot and reload for Toro to Robo.
+
+## Evidence for each replacement step
+
+The Windows record links controlled companion choices to game-title-transition and a completed-stay profile to game-readoption. Each of the five target masks belongs to one starting companion. The second test records four visits to the keyboard, the seven present fields and the new companion after the real save. The reader requires the matching executables and scripts, checks 47 integer observations and keeps old runs without these measurements separate.

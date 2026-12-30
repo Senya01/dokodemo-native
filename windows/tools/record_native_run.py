@@ -23,6 +23,7 @@ from native_verification import (
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
     TITLE_ACTION_KEYS, title_button_rows,
+    PROFILE_FIELDS, REPLACEMENT_KEYS, check_replacement_form, check_returning_players,
     TITLE_CLOCK_FIELDS, TITLE_MOUNT_FIELDS, TITLE_REACHED, TITLE_TIMES, check_title_changes,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
@@ -4584,6 +4585,40 @@ def read_title_buttons(output):
     return counts
 
 
+def read_returning_players(output):
+    rows = [s for s in output.splitlines() if s.startswith("Replacement choices")]
+    require(len(rows) == 5, "Expected five saved profiles")
+    counts = {}
+    for i, line in enumerate(rows):
+        m = re.fullmatch(rf"Replacement choices from {i} targets (\d+) year (\d+) month (\d+) day (\d+) sign (\d+)",
+                         line)
+        require(m, "Malformed or misplaced saved profile")
+        for key, value in zip(REPLACEMENT_KEYS, m.groups(), strict=True):
+            counts[f"replace_{i}_{key}"] = int(value)
+    check_returning_players(counts)
+    return counts
+
+
+def read_replacement_form(output):
+    rows = [s for s in output.splitlines() if s.startswith("Replacement ")]
+    require(len(rows) == 7 and rows[4] == "Replacement No and carousel cancel preserved the authenticated slot",
+            "Missing player, nickname drafts or prior slot check")
+    counts = {}
+    for i, line in enumerate(rows[:4]):
+        m = re.fullmatch(r"Replacement nickname actor (\d+) length (\d+) expected (\d+)", line)
+        require(m and m[2] == m[3], "Missing nickname draft or incorrect character count")
+        counts[f"replace_{i}_actor"], counts[f"replace_{i}_length"] = int(m[1]), int(m[2])
+    fields = re.fullmatch(r"Replacement fields mask (\d+) cursor (\d+) gender (\d+) date (\d+) (\d+) (\d+) "
+                          r"sign (\d+) blood (\d+)", rows[5])
+    saved = re.fullmatch(r"Replacement adopted actor (\d+) nickname_bytes (\d+) player_bytes (\d+) "
+                         r"phone_bytes (\d+) review (\d+) slot_intact (\d+)", rows[6])
+    require(fields and saved, "Missing form review or adopted player")
+    for key, value in zip(PROFILE_FIELDS, fields.groups() + saved.groups(), strict=True):
+        counts[f"replace_{key}"] = int(value)
+    check_replacement_form(counts)
+    return counts
+
+
 def read_title_capacity(output):
     rows = [s for s in output.splitlines() if s.startswith(("Title capacity", "Title storage"))]
     require(len(rows) == len(TITLE_CAPACITIES) + 1, "Missing or duplicate title storage line")
@@ -5261,7 +5296,7 @@ def measurements(name, output):
     if name == "game-room-memories":
         return archive_measurements(output)
     if name == "game-title-transition":
-        return {**read_title_capacity(output), **read_title_buttons(output)}
+        return {**read_title_capacity(output), **read_title_buttons(output), **read_returning_players(output)}
     if name == "game-title-clock":
         return read_title_changes(output)
     if name == "game-readoption":
@@ -5278,7 +5313,7 @@ def measurements(name, output):
                              for kind, text, se, bgm in stages], "Missing option state at the title transition")
         return {"option_stages": len(settings), "muted_stages": 3, "title_music_requests": 1,
                 "room_bank": int(room[1]), "save_fades": 0, "return_fades": 1, "return_frames": 39730,
-                "silent_updates": 9, "title_update": 37}
+                "silent_updates": 9, "title_update": 37, **read_replacement_form(output)}
     if name == "game-music-banks":
         lines = [line for line in output.splitlines() if line.startswith(("Bank ", "Music banks "))]
         require(len(lines) == 26 and lines[-1] == (
