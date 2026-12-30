@@ -5195,3 +5195,7 @@ The widest opening title measures 183 pixels. The catalogue scan reaches 255 pix
 ## Visibility on the way back inside
 
 During the sampled return, the door frame briefly obscures most of each resident. At the middle position 176 pixels of Toro and 636 of Suzuki remain visible. At the last sample, 2,069 and 3,620 are visible. The test compares the room, character and combined frame while checking the live tracking camera and obstacle bounds.
+
+## Grass in front of a moving resident
+
+The farm regression advances Suzuki and the outing camera to update 156 of ASC 895. It separates covered grass from visible blades outside the shadow mask. The grass uses its original draw order. These comparisons describe the native output without claiming pixel equivalence to PSP.

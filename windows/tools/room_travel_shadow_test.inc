@@ -175,6 +175,90 @@ void CheckQueueLifetime(OutingScene scene,ColdRoomActor actor,
     }
 }
 
+// On ASC895 the west grass row crosses Robo and the shadow in the same frame.
+// The +1 row leaves ground depth available to the receiver pass.
+void CheckFarmWalk(OutingScene scene,ColdRoomActor actor,const std::filesystem::path& media) {
+    using scene_layers::Depth;
+    using scene_layers::Memory;
+    DestinationSigns signs;
+    std::string error;
+    if (!signs.Load(media,scene.resource(),{},error)) throw std::runtime_error(error);
+    Require(scene.resource()==76 && actor.AdoptScene(15,&scene.Placement()) &&
+            actor.RequestActivity(895),"Missing farm walk");
+    RoomCameraState camera;
+    constexpr unsigned frame=156;
+    for (unsigned tick=1;tick<=frame;++tick) {
+        if (tick>1) scene.Advance();
+        Require(actor.Advance() && (tick!=1 || actor.started_activity()==895u),"Farm walk failed");
+        camera.Move(actor.position(),actor.zoom_requested(),false,false,true);
+        Require(actor.FrameCamera(camera),"Farm camera failed");
+    }
+    const auto view=RoomCamera(camera.ViewX(),camera.ViewZ(),camera.ViewFov());
+    RoomLighting light;
+    Require(scene.PrepareFrame(RoomSolarSeason(11,18),hours[1]*216000u+32*3600u+frame,light),"Farm light");
+    const auto background=[&](Memory& v) {
+        return scene.Draw(view,v,surface,light) &&
+               signs.Draw(scene.Background(),scene.main_clips(),view,light,v,surface);
+    };
+    const auto grass=[](const RoomDrawQueue::Batch& b) {
+        return b.layer==1 && b.blend && !b.additive && b.texture && b.texture->width==128 &&
+               b.texture->height==64 && b.vertices.size()==8 && b.faces.size()==6 &&
+               std::any_of(b.vertices.begin(),b.vertices.end(),[](const auto& v){return v.clip[0]<0;});
+    };
+    RoomDrawQueue layers,leaves;
+    light.queue=&layers;
+    Memory lit(2*1024*1024);
+    Require(background(lit),"Farm background");
+    const auto& list=layers.batches;
+    Require(std::count_if(list.begin(),list.end(),grass)==1,"Missing west grass row");
+    const auto row=std::find_if(list.begin(),list.end(),grass);
+    const auto index=row-list.begin();
+    leaves.batches.push_back(*row);
+    auto reference=lit;
+    RoomBlendHistory blades;
+    Require(leaves.Draw(reference,surface,&blades,1),"Farm grass control");
+    const auto ground=lit;
+    RoomShadows shadows;
+    Require(shadows.Begin(light),"Missing farm casting light");
+    light.shadows=&shadows;
+    Require(actor.Draw(view,lit,surface,&light),"Missing Robo");
+    auto omitted=layers;
+    omitted.batches.erase(omitted.batches.begin()+index);
+    auto bare=lit;
+    Require(layers.Draw(lit,surface,nullptr,4) && layers.batches.empty() &&
+            omitted.Draw(bare,surface,nullptr,4) && std::equal(lit.begin()+2*surface,lit.end(),bare.begin()+2*surface),
+            "Grass changed depth or survived priority four");
+    light.queue=nullptr;
+    Require(shadows.Resolve(lit,light),"Missing farm stencil");
+    const auto shade=[&](Memory v) {
+        RoomDrawQueue receivers;
+        light.queue=&receivers;
+        Require(background(v) && actor.Draw(view,v,surface,&light) &&
+                std::none_of(receivers.batches.begin(),receivers.batches.end(),grass) &&
+                receivers.Draw(v,surface,nullptr,4,shadows.mask()),"Unexpected farm receiver list");
+        light.queue=nullptr;
+        return v;
+    };
+    const auto result=shade(lit),control=shade(bare);
+    unsigned covered=0,clear=0;
+    for (const auto& f:blades.fragments) {
+        const unsigned p=f.pixel,k=unsigned(surface)+4*p;
+        const auto same=[&](const Memory& a,const Memory& b) {
+            return std::equal(a.begin()+k,a.begin()+k+3,b.begin()+k);
+        };
+        if (!Depth(ground,p) || f.depth<=Depth(ground,p) || same(ground,reference)) continue;
+        const bool marked=shadows.mask()->stencil[p]!=0;
+        if (Depth(lit,p)>f.depth) {
+            Require(same(lit,bare) && same(result,control),"Grass leaked through Robo");
+            covered+=marked;
+        } else if (!marked && !same(lit,bare)) {
+            Require(same(lit,result) && same(bare,control),"Shadow changed unmasked grass");
+            ++clear;
+        }
+    }
+    Require(covered && clear,"Missing masked occlusion or visible unmasked grass");
+}
+
 int Verify(const std::filesystem::path& game) {
     const auto media=game/"assets/game/post-profile";
     std::string error;
@@ -200,6 +284,7 @@ int Verify(const std::filesystem::path& game) {
                 OutingScene scene;
                 if (!scene.Load(media,place,period,error)) throw std::runtime_error(error);
                 if (place==11) CheckQueueLifetime(scene,actors[0],media,v);
+                if (place==15 && v==1) CheckFarmWalk(scene,actors[1],media);
                 Check(scene,actors,place,v,&scene.Placement());
             }
         }
