@@ -193,6 +193,7 @@ def original(game, actor):
 
 def check_mood_paths(rows, lines):
     """Match every controlled play to its own KSC mood mask and backgrounds."""
+    starts = {}
     seen = set()
     for line in lines:
         if not line.startswith(b"Activity moods "):
@@ -210,6 +211,8 @@ def check_mood_paths(rows, lines):
             actual, release, journey = cell.split(b".")
             require(actual == str(mood).encode() and 1 <= int(release) <= 7970,
                     "Invalid mood or release time")
+            plays, updates = starts.get(scene, (0, 0))
+            starts[scene] = plays + 1, updates + int(release) + 30
             steps = re.findall(rb"([TWD])([0-9]+)", journey)
             require(len(steps) == (3 if scene else 1) and b"".join(k+n for k, n in steps) == journey,
                     "Wrong backgrounds for mood")
@@ -217,6 +220,19 @@ def check_mood_paths(rows, lines):
                 low, high = (0, 256) if kind == b"T" else (1, 2500)
                 require(low <= int(ticks) <= high, "Invalid approach time")
     require(len(seen) == len(rows), "Incomplete activity moods")
+    return starts
+
+
+def check_camera_totals(starts, lines):
+    """One position per gameplay update, including the fixed pause after readiness."""
+    captured = []
+    for line in lines:
+        if line.startswith(b"Activity camera "):
+            _, _, scene, plays, updates, *bounds = line.split()
+            require(len(bounds) == 6, "Incomplete activity camera bounds")
+            captured.append((int(scene), int(plays), int(updates)))
+    require(captured == [(scene, *starts[scene]) for scene in sorted(starts)],
+            "Camera samples do not cover the activity updates")
 
 
 def main():
@@ -237,7 +253,7 @@ def main():
             sys.stdout.buffer.write(line)
     sys.stdout.buffer.flush()
     require(run.returncode == 0, "Actor walk failed")
-    check_mood_paths(rows, lines)
+    check_camera_totals(check_mood_paths(rows, lines), lines)
     expected = [("Activity filters " + " ".join(map(str, row))).encode() for row in filters]
     require([line for line in run.stdout.splitlines() if line.startswith(b"Activity filters ")] == expected,
             "Incomplete activity filters or different candidate distribution")

@@ -1265,6 +1265,22 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pack_activity_moods(activity_mood_lines(rows, trace, trial))
 
+    def test_activity_camera_counts_include_pause_and_all_moods(self):
+        from test_room_activity_paths import check_camera_totals, check_mood_paths
+
+        inputs = [(0, 331, 1, 2, 1, 9, 1), (7, 443, 62, 1, 1, 1, 1), (0, 409, 0, 1, 2, 4, 1)]
+        runs = [b"Activity moods 1 443 S 0.110.W60D88T6", b"Activity moods 2 409 L 2.101.T0",
+                b"Activity moods 0 331 L 0.250.T8 3.272.T6"]
+        totals = check_mood_paths(inputs, runs)
+        self.assertEqual(totals, {0: (3, 713), 7: (1, 140)})
+        home = b"Activity camera 0 3 713 -1700 800 36 0 16 0"
+        away = b"Activity camera 7 1 140 -2500 3100 0 9 0 1"
+        check_camera_totals(totals, [home, *runs, away])
+        for bad in ([home], [away, home], [home, away, home], [home, away[:-2]],
+                    [home.replace(b"713", b"623"), away], [home, away.replace(b"1 140", b"2 140")]):
+            with self.assertRaises(ValueError):
+                check_camera_totals(totals, bad)
+
     def test_activity_moods_need_all_commands_times_and_backgrounds(self):
         from test_room_activity_paths import check_mood_paths
 

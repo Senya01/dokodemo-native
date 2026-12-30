@@ -4137,3 +4137,7 @@ The conversation camera now rounds down to tenths when it chooses a depth interv
 ## Camera tracking during each activity
 
 The test feeds each real movement sample into separate copies of the gameplay camera. One tracks the whole scene and one follows the companion. Each copy starts from a fresh camera toggle. Across 14,579 controlled activity plays, 4,693,436 updates checked the scene limits, both tracking positions, viewing angles and depth curves. The inputs come from the activity tests, including their 20 separately prepared rows. These are component checks. They do not measure screen pixels or imply every activity occurs in a normal playthrough.
+
+## Sample counts from the motion records
+
+The source row and mood log supplies an independent count of camera samples. Each trial contributes its own ready time plus the fixed 30-update pause. The comparison rejects missing, repeated and out-of-order scenes as well as a lost mood or pause.
