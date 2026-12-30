@@ -4691,3 +4691,7 @@ The six visible rows follow the selected index during long jumps. The paper time
 ## Birthday and blood type on a visitor card
 
 The Windows notebook distinguishes a missing answer from a tagged numeric zero. A visitor who gives a month and day keeps those values without an invented year. A complete card keeps its year. The scripted guest and visitor checks cover the formatted answers, including a February 29 reply and the blood group choices.
+
+## World direction on the title screen
+
+The title model now takes the viewing direction from the third row of the view matrix. The reflection check compares Suzuki against the corresponding world direction at fixed dance poses. The matte control keeps the existing colors.

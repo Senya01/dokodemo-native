@@ -901,6 +901,9 @@ bool PokepiModels::Load(const std::filesystem::path &directory, std::string &err
         view[9] = 1;
         view[13] = -560;
         view[14] = -4400;
+        // Shade works in world space. The view's third row maps the
+        // infinite viewer (+Z in eye space) back to the world axes.
+        data->lighting.viewer = {view[2], view[6], view[10]};
         data->camera = ModelMultiply(ModelPerspective(.34906587f, 480.f / 272.f, 100, 10400), view);
         data_ = std::move(data);
         return true;

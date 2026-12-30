@@ -2357,6 +2357,70 @@ void CheckAlternateVocabulary(const std::filesystem::path& game) {
 #include "room_culling_test.inc"
 #include "room_reflections_test.inc"
 #include "room_additive_test.inc"
+
+// Independently light the same dance through the room renderer. The title
+// camera also looks down +Y. Toro has no gloss, Suzuki has metallic parts.
+int CheckTitleActorLighting(const std::filesystem::path& game) {
+    using namespace room_emission_checks;
+    const auto assets=game/"assets/game";
+    const auto dir=assets/"title";
+    const auto raw=ReadAsset(dir/"pokepi-models.bin");
+    const auto size=Number(raw,8,4);
+    Require(Number(raw,0,4)==0x444d4b50 && Number(raw,4,4)==2 && size<=raw.size()-12,
+            "Missing title light rig");
+    const dokodemo::model::Bytes bytes(raw.begin()+12,raw.begin()+12+size);
+    RoomLighting rig{};
+    for (unsigned c=0;c<3;++c) rig.ambient[c]=float(bytes.at(12+c));
+    for (const auto& node:dokodemo::model::parseDvs(bytes).nodes) {
+        if (node.type!=5) continue;
+        const auto at=node.commonSource.offset+node.commonSource.bytes;
+        Require(Number(bytes,at,2)==1,"Unexpected title light type");
+        const auto bits=Number(bytes,at+8,4);
+        float level;
+        std::memcpy(&level,&bits,sizeof(level));
+        dokodemo::gameplay::RoomLight light{};
+        for (unsigned c=0;c<3;++c) {
+            light.position[c]=node.commonVectors[0][c];
+            light.color[c]=std::floor(bytes.at(at+4+c)*level);
+        }
+        rig.points.push_back(light);
+    }
+    Require(rig.points.size()==2,"Missing title point lights");
+    dokodemo::gameplay::PokepiModels title;
+    std::string error;
+    if (!title.Load(dir,error)) throw std::runtime_error(error);
+    // Same 20 degree camera and operation order as the title projection.
+    const float t=std::tan(.34906587f*.5f),fx=1.f/((480.f/272.f)*t),fy=1.f/t;
+    const float z=10500.f/10300.f;
+    const Matrix camera{fx,0,0,0, 0,0,z,1, 0,fy,0,0, 0,-560*fy,4400*z-2080000.f/10300.f,4400};
+    for (unsigned actor:{0u,1u}) {
+        RoomMesh room;
+        const auto path=assets/"post-profile"/("actor-"+std::to_string(actor)+".bin");
+        if (!room.Load(path,error)) throw std::runtime_error(error);
+        const auto clip=actor ? 25u : 54u;
+        Require(room.Duration(clip)==32000 && title.Duration(actor,2)==room.Duration(clip),
+                "Missing matching title and room dance");
+        for (unsigned tick:{160u,4800u,12160u}) {
+            PixelBuffer a(2*1024*1024),b(a.size());
+            Require(title.Draw(actor,2,tick,0,0,0,2,a,0) &&
+                    room.Draw({{clip,tick}},room_reflection_checks::identity,camera,b,0,&rig),
+                    "Cannot render title dance comparison");
+            unsigned visible=0,changed=0;
+            for (unsigned y=0;y<272;++y) for (unsigned x=0;x<480;++x) {
+                const auto p=512*y+x;
+                const auto depth=Number(a,2*surface+2*p,2);
+                Require(depth==Number(b,2*surface+2*p,2),"Dance projection or geometry mismatch");
+                if (!depth) continue;
+                visible+=Number(a,4*p,3)!=0;
+                changed+=Number(a,4*p,3)!=Number(b,4*p,3);
+            }
+            std::cout<<"Title actor "<<actor<<" tick "<<tick<<" visible="<<visible
+                     <<" RGB differences="<<changed<<'\n';
+            Require(visible>500 && !changed,"Title and room material lighting disagree");
+        }
+    }
+    return 0;
+}
 #include "room_gift_motion_test.inc"
 #include "room_gift_clock_test.inc"
 #include "room_save_field_test.inc"
@@ -2381,7 +2445,10 @@ int main(int argc, char **argv) try {
     if(argc==3 && std::string_view(argv[2])=="--room-culling")
         return CheckRoomCulling(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--room-reflections")
+    {
+        if (const auto result=CheckTitleActorLighting(argv[1])) return result;
         return CheckRoomReflections(argv[1]);
+    }
     if(argc==3 && std::string_view(argv[2])=="--room-additive")
         return CheckRoomAdditive(argv[1]);
     if(argc==3 && std::string_view(argv[2])=="--gift-catalogue")
