@@ -7,6 +7,7 @@
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_word_entry.h"
+#include "gameplay/room_learned_word.h"
 
 #include <algorithm>
 #include <map>
@@ -157,14 +158,63 @@ void CheckFriendsExchange(const std::filesystem::path& media,const recovered::Pa
     Check(bag.slot_item(slot) && bag.slot_item(slot)->id==98 && bag.slot_item(slot)->category==1,
           "Cancelling present exchange changed the owned item");
 
-    // Explicit component rows exercise E25E's three-word threshold on its real table.
-    for(unsigned count=0;count<3;++count) {
+    // E25E counts dictionary flags. Compare the same reading before and
+    // after a memo correction using the normal reservation and editor owners.
+    const auto learn=[&](const std::string& spelling,const std::string& reading) {
+        Check(vocab.FindWritten(spelling)<0,"Expected a new first-day spelling");
+        const auto row=unsigned(vocab.ReserveWord());
+        vocab.InitializeReserved(row,spelling,reading);
+        Check(vocab.AcceptReserved(row),"Could not commit a first-day word");
+        return row;
+    };
+    const auto shortage=[&](unsigned count) {
         const auto reply=Exchange(talk,bag,font,8,{});
         reply.ExpectOrder({0x8abb6,0x8abc6,0x8ac02});
         const std::string missing="\x82\xa0\x82\xc6 "+std::to_string(3-count)+"\x8c\xc2\x82\xae\x82\xe7\x82\xa2";
         Check(reply.messages.at(0x8ac02).find(missing)!=std::string::npos,"Wrong missing learned word count");
-        vocab.WriteNumber(520+count,0,0x4000);
-    }
+    };
+    shortage(0);
+    learn("\x82\xe0\x82\xe0","\x82\xe0\x82\xe0"); // momo
+    shortage(1);
+    learn("\x82\xdd\x82\xdd","\x82\xdd\x82\xdd"); // mimi
+    shortage(2);
+    const std::string spelling="\x83\x57\x83\x83\x81\x5b\x83\x93"; // katakana
+    const std::string ja="\x82\xb6\x82\xe1\x81\x5b", ending=ja+"\x82\xf1";
+    const auto edited_row=learn(spelling,ending);
+    Check(vocab.FieldInt(edited_row,0)==0x3024 && !gameplay::ShiritoriKana(vocab.FieldText(edited_row,2)),
+          "Fresh terminal n counted as a playable word");
+    shortage(2);
+
+    gameplay::RoomWordEntry editor;
+    if(!editor.Load(media.parent_path()/"title",error)) throw std::runtime_error(error);
+    const auto edit=[&](std::initializer_list<unsigned> keys,const std::string& expected) {
+        editor.OpenReading(vocab.FieldText(edited_row,2),0,false);
+        const auto tap=[&](unsigned key) {
+            editor.Step(key,&font);
+            for(unsigned tick=0;tick<10;++tick) editor.Step(0,&font);
+            Check(!editor.boundary_pc(),"Reading correction hit a conversion boundary");
+        };
+        tap(0);
+        for(unsigned key:keys) tap(key);
+        tap(0x8000);
+        tap(0x8000);
+        Check(editor.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+              editor.written()==expected,"Wrong corrected reading from keyboard");
+        vocab.ChangeMemoReading(edited_row,editor.written());
+        Check(vocab.FieldText(edited_row,1)==spelling && vocab.FieldText(edited_row,2)==expected &&
+              vocab.FieldInt(edited_row,18)==0xb682,"Memo correction changed the spelling or initial");
+    };
+    edit({0x4000},ja);
+    const auto kana=gameplay::ShiritoriKana(vocab.FieldText(edited_row,2));
+    Check(kana && (*kana)[0]==0xb6 && (*kana)[1]==0xe2 && vocab.FieldInt(edited_row,0)==0x7024,
+          "Trailing long mark must leave small ya as full ya");
+    Exchange(talk,bag,font,8,4);
+
+    // Reinsert n from the bottom center group. NEKO 14F7 skips setting
+    // 0x4000 on this branch but only 150C clears an existing flag.
+    edit({0x40,0x40,0x2000,0x20,0x20,0x2000},ending);
+    Check(vocab.FieldInt(edited_row,0)==0x7024 && !gameplay::ShiritoriKana(vocab.FieldText(edited_row,2)),
+          "The menu flag survives this edit even though the match rejects terminal n");
     Exchange(talk,bag,font,8,4);
 
     for(unsigned row=601;row<700;++row) vocab.WriteText(row,1,"Card");

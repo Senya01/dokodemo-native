@@ -4891,3 +4891,7 @@ The inventory regression marks seven stored gifts, including tied dates. Clearin
 ## Cancel from the suffix keyboard
 
 The local Kaeru card interview now exercises a mixed kana and Latin draft, the conversion list and cancellation. Cross with Left dismisses the candidates. A fresh confirmation then cancels the draft without entering the suffix or advancing twice.
+
+## A reading that ends in the closing kana
+
+A newly taught reading ending in ん leaves this three-word group one short. Removing that last character exposes a small ゃ before the long vowel mark. Adding ん back preserves the earlier eligibility bit on this script path. The test distinguishes the count used to enter the menu from eligibility to play a particular word.
