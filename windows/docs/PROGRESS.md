@@ -4819,3 +4819,7 @@ The test cancels and then confirms mute. It reopens Options and repeats the pair
 ## Words in four Inu calendar stories
 
 Three lessons and later preference answers make the words available through normal vocabulary state. The test checks four calendar topics, eight paths through their replies and each later return. Each message must use the chosen spelling from the correct row. Earlier checks of the empty selection remain.
+
+## Meeting another Robo
+
+The resident receives a Robo card and a Usagi card in separate local trials. The conversation test checks the partner comparison at rank 23, the next instruction, the reply and the completed return. These checks cover local card processing. They do not measure transport between computers.

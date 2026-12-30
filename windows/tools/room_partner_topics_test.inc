@@ -421,6 +421,48 @@ void GuestDescriptions(const std::filesystem::path& media,const recovered::Packa
 
 // An appraisal has a follow-up question. A plan for meeting again has
 // no question. Check the actual line after the chosen local is expanded.
+// Rank 23 compares the companion on the visitor's card with Robo.
+// Keep the two player identities distinct even with the same companion.
+void RoboPartnerKind(const std::filesystem::path& media,const recovered::PackageView& font,
+                     const RoomActivityEvent& start,ObservedProgram& seen) {
+    for(unsigned species:{2u,1u}) {
+        auto guest=std::make_unique<Side>(media,font,species,false);
+        auto host=std::make_unique<Side>(media,font,1,true);
+        guest->id=0x08002001u; // Local transport ID, independent of companion.
+        mail_forms::Exchange(*guest,*host,1,{},true,false);
+        guest->Finish(1);
+        host->Finish(1);
+        auto& talk=host->talk;
+        Check(guest->id!=host->id && talk.vocabulary().FieldInt(601,22)==int(species),
+              "Missing guest companion on the received card");
+
+        auto events=start;
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,2,"Partner conversation");
+        PartnerAnswers answers;
+        CardReply reply;
+        const auto trace=talk_sweep::Track(talk,true);
+        const auto body=Draw(talk,*host,events,rng,23,0,false,&answers,&reply);
+        const bool same=species==1;
+        Check(body==0x58cce && answers.path.empty() && reply.Has(0x58d22) &&
+              reply.Has(0x58d6a)==same && reply.Has(0x58da3)==!same,
+              "Robo used the wrong partner reply");
+        GuestSwitch(*trace,0x28b4,species+1);
+        using Outcome=RoomScriptVisits::Outcome;
+        unsigned checks=0;
+        for(std::size_t i=0;i<trace->program.size();++i) {
+            const auto& op=trace->program[i];
+            if(op.site!=0x58d60) continue;
+            Check(op.opcode==0x11 && op.outcome==(same?Outcome::fallthrough:Outcome::jump) &&
+                  i+1<trace->program.size() && trace->program[i+1].site==(same?0x58d64u:0x58d9du),
+                  "Wrong Robo companion comparison");
+            ++checks;
+        }
+        Check(checks==1,"Missing or repeated Robo companion comparison");
+        RecordProgram(seen,*trace);
+    }
+}
+
 void RobotReplies(const std::filesystem::path& media,const recovered::PackageView& font,
                   const RoomActivityEvent& start,ObservedProgram& seen,unsigned actor) {
     if(actor!=1) return;
@@ -695,6 +737,7 @@ void CheckPartnerTopics(const std::filesystem::path& media,const recovered::Pack
     GenderReplies(media,font,start,seen,actor);
     GuestDescriptions(media,font,start,seen,actor);
     RobotReplies(media,font,start,seen,actor);
+    if(actor==1) RoboPartnerKind(media,font,start,seen);
     roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::partner);
     roster_sweep::WriteCommands(requests,peer->actor,roster_sweep::Profile::deferred_sender);
     roster_sweep::WriteCommands(replies,host->actor,roster_sweep::Profile::deferred_recipient);
