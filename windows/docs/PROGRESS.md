@@ -5319,3 +5319,7 @@ Back clears the filters when they would hide the previous selection. Filters tha
 ## Cancelling a trip during a walk
 
 Robo could stop walking but keep reporting the moving posture after an outing request. No home activity accepted that posture. A direct replacement now clears it when stopping a walk. Controlled refusals and cancellations start during a real walk and reach a new activity for Robo, Usagi, Inu and Kaeru. Queued controls retain their own handoff.
+
+## Every key on the name keyboard
+
+The player and Toro share the same 11 groups. Button presses check all 165 selectable entries, all 12 empty positions and the disabled group key in each field. The recorder requires the shape and counts for each group separately. This covers one keyboard in two contexts.

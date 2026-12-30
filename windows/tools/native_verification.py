@@ -2426,6 +2426,35 @@ def check_reflections(observations):
             "Incomplete reflections or unequal title lighting")
 
 
+def name_key_inventory():
+    """BOOT type 1, in keypad order. Each field reuses the same 165 choices."""
+    groups = ((5, 5, 21), (5, 4, 20), (5, 4, 20), (5, 6, 22), (5, 2, 10),
+              (5, 6, 30), (5, 2, 10), (3, 4, 12), (5, 2, 10), (2, 1, 2), (4, 2, 8))
+    rows, counts = [], {}
+    for owner in ("player", "toro"):
+        for index, (width, height, accepted) in enumerate(groups):
+            blanks = width*height - accepted
+            rows.append(f"Name keys {owner} group {index} columns {width} rows {height} "
+                        f"accepted {accepted} blanks {blanks}")
+            counts[f"name_{owner}_{index}_accepted"] = accepted
+            counts[f"name_{owner}_{index}_blanks"] = blanks
+        rows.append(f"Name keys {owner} disabled_group 11")
+        counts[f"name_{owner}_disabled_index"] = 11
+    return rows, counts
+
+
+def check_name_keys(tests, *, current=True):
+    test = tests.get("game-reading-editor")
+    if not test or test["state"] != "passed":
+        return
+    found = test.get("observations", {})
+    if not current and not found:
+        return
+    require(test["programs"] == ["reading-editor-tests.exe"] and test["scripts"] == ["test_room_text.py"]
+            and found == name_key_inventory()[1] and all(type(n) is int for n in found.values()),
+            "Missing name keyboard group or wrong editor runner")
+
+
 def title_lighting(tests, *, current=True):
     test = tests.get("game-room-reflections")
     if not test or test["state"] != "passed":
@@ -4210,6 +4239,7 @@ def validate_record(run, *, archived=False):
     title_storage(run["tests"], current=False)
     title_changes(run["tests"], current=False)
     title_replacement(run["tests"], current=False)
+    check_name_keys(run["tests"], current=not archived)
     title_lighting(run["tests"], current=not archived)
     hall_camera(run["tests"], current=False)
     selection_focus(run["tests"], current=False)

@@ -1924,6 +1924,36 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after, 1))
 
+    def test_name_keyboard_requires_each_source_group_and_both_fields(self):
+        from native_verification import check_name_keys
+        name = "game-reading-editor"
+        rows = []
+        for field in ("player", "toro"):
+            for i, size in enumerate((25, 20, 20, 30, 10, 30, 10, 12, 10, 2, 8)):
+                width = {7: 3, 9: 2, 10: 4}.get(i, 5)
+                blanks = {0: 4, 3: 8}.get(i, 0)
+                rows.append(f"Name keys {field} group {i} columns {width} rows {size//width} "
+                            f"accepted {size-blanks} blanks {blanks}")
+            rows.append(f"Name keys {field} disabled_group 11")
+        log = "\n".join(rows)
+        counts = measurements(name, log)
+        for field in ("player", "toro"):
+            self.assertEqual(sum(counts[f"name_{field}_{i}_accepted"] for i in range(11)), 165)
+            self.assertEqual(sum(counts[f"name_{field}_{i}_blanks"] for i in range(11)), 12)
+        for old, new in ((rows[0], ""), (rows[1], rows[2]), (rows[9], rows[21]),
+                         (rows[-1], ""), ("disabled_group 11", "disabled_group 10"), ("columns 3", "columns 4"),
+                         ("accepted 21 blanks 4", "accepted 22 blanks 3"), (log, log+"\n"+rows[-1])):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, log.replace(old, new, 1))
+        record = dict(state="passed", programs=["reading-editor-tests.exe"], scripts=["test_room_text.py"],
+                      observations=counts)
+        check_name_keys({name: record})
+        check_name_keys({name: dict(record, observations={})}, current=False)
+        for change in (dict(observations={}), dict(observations=dict(counts, name_toro_9_accepted=0)),
+                       dict(programs=["another.exe"]), dict(scripts=[])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_name_keys({name: dict(record, **change)})
+
     def test_keyboard_history_compares_each_list_and_digest(self):
         rows = [
             "Key singles lists=170 candidates=171 sha256=aa422951b7111b994c07ccdd35855fbeafdbf49ccf1b2a9aacd62797dd4fddbf",

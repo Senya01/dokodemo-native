@@ -22,7 +22,7 @@ from native_verification import (
     OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
-    TITLE_LIGHT_POSES, check_reflections,
+    TITLE_LIGHT_POSES, check_reflections, name_key_inventory,
     TITLE_ACTION_KEYS, title_button_rows, HALL_FIELDS, HALL_PATHS,
     FOCUS_ROUTES, focus_fields,
     PROFILE_FIELDS, REPLACEMENT_KEYS, check_replacement_form, check_returning_players,
@@ -4866,6 +4866,11 @@ def measurements(name, output):
                 "restored_requests": 6 * len(requests), "prior_reply_cases": 2 * len(requests),
                 "actors": len(rows), "recipient_picks": 2 * len(rows), "question_asks": 21 * len(rows),
                 "question_editors": 3 * len(rows), "restored_questions": 2 * len(rows)}
+    if name == "game-reading-editor":
+        expected, counts = name_key_inventory()
+        rows = [line for line in output.splitlines() if line.startswith("Name keys")]
+        require(rows == expected, "Missing, duplicate or incorrect name keyboard actions")
+        return counts
     if name == "game-word-keyboard-spans":
         expected = (
             ("singles", 170, 171, "aa422951b7111b994c07ccdd35855fbeafdbf49ccf1b2a9aacd62797dd4fddbf"),

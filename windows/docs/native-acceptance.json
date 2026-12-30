@@ -234,7 +234,7 @@
             "room-options",
             "words-editor"
           ],
-          "expect": "Checks cover routing buttons in menus, entering words, editing readings, confirming and cancelling.",
+          "expect": "Checks cover routing buttons in menus, entering words, editing readings, confirming and cancelling. Compare the 165 name choices in 11 groups with the original keyboard table for both the player field and Toro’s nickname. Reject the 12 blanks and the disabled group key in each field.",
           "tests": [
             "game-room-menus",
             "game-reading-editor",
@@ -1361,7 +1361,7 @@
             "save-all"
           ],
           "expect": "Compare the requirements against the original scene, command, transition, module and menu tables. Every player-accessible route has a test or an expected outcome.",
-          "gap": "The feature inventory describes the routes identified so far. The full graph of player-accessible routes is still unverified."
+          "gap": "The name keyboard check covers one shared set of choices in two fields. The full graph of player-accessible routes is still unverified."
         }
       ]
     }

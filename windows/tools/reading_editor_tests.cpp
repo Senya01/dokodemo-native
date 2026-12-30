@@ -1,5 +1,7 @@
 #include "gameplay/room_word_entry.h"
 #include "gameplay/nickname_owner.h"
+#include "gameplay/profile_adoption.h"
+#include <fstream>
 #include "gameplay/title_renderer.h"
 #include "test_font.h"
 
@@ -65,6 +67,86 @@ void check_phone_field(const std::filesystem::path& title,const dokodemo::gamepl
     phone.Step(circle);
     for(unsigned i=0;i<9;++i) phone.Step(0);
     check(phone.result() && *phone.result()==number,"Phone confirmation lost the displayed value");
+}
+
+// BOOT 22B14..22BB8 with the type-1 override at 202FC. Compare actual
+// button selections to the original packed strings, including tabs and
+// row separators. Never consult the editor's parsed groups or set a cursor.
+void check_name_keys(const std::filesystem::path& title) {
+    using namespace dokodemo::gameplay;
+    struct Shape { unsigned columns, rows; };
+    constexpr Shape groups[]={{5,5},{5,4},{5,4},{5,6},{5,2},{5,6},{5,2},{3,4},{5,2},{2,1},{4,2}};
+    NicknameEditor keys;
+    std::string error;
+    if (!keys.Load(title,error)) throw std::runtime_error(error);
+    const auto press=[&](unsigned button) {
+        keys.Step(button);
+        const auto sound=keys.se_mask();
+        keys.Step(0);
+        return sound;
+    };
+    const auto move_cursor=[&](unsigned direction) {
+        check(press(direction)==(1u<<6),"Name cursor did not reach the requested cell");
+    };
+    for (bool player:{true,false}) {
+        const auto owner=player ? "player" : "toro";
+        std::ifstream source(title/"nickname-groups.bin",std::ios::binary);
+        const auto open=[&](unsigned group) {
+            if (player) keys.OpenName("",0);
+            else keys.Open(0,0);
+            for (unsigned i=0;i<9;++i) keys.Step(0);
+            check(keys.editing() && keys.text().size()==(player?0u:4u),"Wrong name editor entry");
+            const auto draft=keys.text();
+            if (group/3==0) move_cursor(0x10);
+            for (unsigned row=1;row<group/3;++row) move_cursor(down);
+            if (group%3!=1) move_cursor(group%3 ? right : left);
+            const auto cue=press(circle);
+            keys.Step(0);
+            keys.Step(0);
+            check(keys.text()==draft && keys.choosing_kana()==(group!=11) &&
+                  cue==(1u<<(group==11 ? 9 : 4)),"Wrong type-1 keyboard group");
+            return draft;
+        };
+        for (unsigned group=0;group<11;++group) {
+            const auto [columns,rows]=groups[group];
+            unsigned accepted=0,blanks=0;
+            for (unsigned y=0;y<rows;++y) {
+                if (y) check(source.get()=='\n',"Name group row changed");
+                for (unsigned x=0;x<columns;++x) {
+                    const auto draft=open(group);
+                    for (unsigned i=0;i<y;++i) move_cursor(down);
+                    for (unsigned i=0;i<x;++i) move_cursor(right);
+                    if (source.peek()=='\t') {
+                        source.get();
+                        check(press(circle)==(1u<<9) && keys.choosing_kana() && keys.text()==draft &&
+                              press(cross)==(1u<<5) && !keys.choosing_kana() && keys.text()==draft,
+                              "Blank name cell inserted text or trapped the cursor");
+                        ++blanks;
+                        continue;
+                    }
+                    char glyph[2];
+                    check(bool(source.read(glyph,2)),"Missing source name cell");
+                    const auto expected=draft+std::string(glyph,2);
+                    check(press(circle)==(1u<<4) && !keys.choosing_kana() && keys.text()==expected,
+                          "Name button committed the wrong character");
+                    press(square);
+                    press(circle);
+                    for (unsigned i=1;i<9;++i) keys.Step(0);
+                    ProfileText result;
+                    check(keys.result() && result.Assign(*keys.result()) && result.text()==expected,
+                          "Confirmed name differs from the selected cell");
+                    ++accepted;
+                }
+            }
+            check(source.get()==0,"Missing name group boundary");
+            std::cout<<"Name keys "<<owner<<" group "<<group<<" columns "<<columns<<" rows "<<rows
+                     <<" accepted "<<accepted<<" blanks "<<blanks<<'\n';
+        }
+        check(source.peek()==std::char_traits<char>::eof(),"Unexpected type-1 name group");
+        open(11);
+        check(keys.editing() && !keys.result(),"Disabled name key closed the editor");
+        std::cout<<"Name keys "<<owner<<" disabled_group 11\n";
+    }
 }
 
 void check_keyboard_holds(Editor& e,const dokodemo::recovered::PackageView& font) {
@@ -188,6 +270,7 @@ int main(int argc, char** argv) try {
     std::string error;
     if (!editor.Load(argv[1],error) || !ui.LoadSoftkey(argv[1],error)) throw std::runtime_error(error);
     check_phone_field(argv[1],ui,font);
+    check_name_keys(argv[1]);
     check_keyboard_holds(editor,font);
     const auto draw=[&] {
         std::vector<std::uint8_t> frame(512*272*4);
