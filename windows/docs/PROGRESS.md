@@ -4883,3 +4883,7 @@ The lamp now adds indoor lights while the seasonal track still controls the wind
 ## The final character in a long reading
 
 The reading editor now keeps the last cell in view while the field scrolls. A prefilled sixteen-character reading used to open with its final kana completely hidden. Fast typing could also clip a new kana. The checks compare the visible strokes, exercise the limit, erase one character and cancel from the editor and from a conversation.
+
+## Changing the last rows of the gift list
+
+The inventory regression marks seven stored gifts, including tied dates. Clearing an entry in the exchange tab must reveal its immediate successor at the same row with the corresponding icon and date. The test removes the remaining marks at both ends and checks the empty tab and the original date view.

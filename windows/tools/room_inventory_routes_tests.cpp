@@ -103,6 +103,90 @@ void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& 
         check(renderer.Draw(bag,font,pixels,0),"Cannot draw GAME67");
         return pixels;
     };
+    // Current-date order differs from storage order and includes a tie.
+    // These gifts are unplaced. Store resets their candidate mark.
+    constexpr unsigned up=0x10,left=0x80;
+    constexpr int days[]{18,21,19,21,17,20,16};
+    for (int i=1;i<=6;++i)
+        check(bag.AwardGift(i%5,i<5?1:2,"AKI",2026,11,days[i])==i,"Missing dated gift");
+    bag.Open(0,0);
+    bag.Step(0);
+    key(bag,left);
+    const auto focus=[&](unsigned row,int slot) {
+        check(bag.list_ready() && !bag.requested_action() && !bag.action_item() &&
+              bag.selection()==row && bag.selected_item() && bag.selected_item()->slot==slot &&
+              bag.scroll_offset()==float(62*(row>2 ? row-2 : 0)),"Wrong rebuilt row or cursor");
+    };
+    const auto status=[&](unsigned event,int slot) {
+        select(bag,event-13);
+        check(bag.requested_action()==event && bag.action_item() &&
+              bag.action_item()==bag.selected_item() && bag.action_item()->slot==slot &&
+              !bag.PlacementWord(slot,7),"Command retained a stale item or used a visible row as a slot");
+        bag.CompleteAction();
+        check(bag.slot_item(slot)->category==(event==15 ? 2 : 1),"Wrong candidate status");
+    };
+    check(bag.filter()==5 && bag.count()==7,"Missing date tab");
+    focus(0,1);
+    const auto unmarked=draw();
+    status(15,1);
+    focus(0,1);
+    check(draw()!=unmarked,"Date tab did not repaint the new status");
+    status(14,1);
+    focus(0,1);
+    check(draw()==unmarked,"Date tab retained the old mark");
+    unsigned row=0;
+    for (int slot:{1,3,5,2,0,4,6}) {
+        focus(row,slot);
+        if (slot!=4) status(15,slot);
+        focus(row++,slot);
+        key(bag,down);
+    }
+    focus(0,1);
+    key(bag,left);
+    check(bag.filter()==4 && bag.count()==6,"Missing marked candidates");
+    focus(0,0);
+    // Compare the icon and date inside the selected third row. Avoid the
+    // adjacent description, which can wrap through the edge of its row.
+    const auto bottom=[&] {
+        const auto frame=draw();
+        std::vector<std::uint8_t> result;
+        for (int y=205;y<247;++y) {
+            const auto line=frame.begin()+4*y*512;
+            result.insert(result.end(),line+4*40,line+4*110);
+            result.insert(result.end(),line+4*380,line+4*458);
+        }
+        return result;
+    };
+    key(bag,up);
+    focus(5,6);
+    const auto last=bottom();
+    key(bag,up);
+    focus(4,5);
+    check(bottom()!=last,"Candidate samples cannot distinguish the two gifts");
+    status(14,5);
+    focus(4,6);
+    check(bottom()==last,"Next candidate did not replace the removed row on screen");
+    status(14,6);
+    focus(3,3);
+    key(bag,down);
+    focus(0,0);
+    status(14,0);
+    focus(0,1);
+    status(14,1);
+    focus(0,2);
+    key(bag,up);
+    focus(1,3);
+    status(14,3);
+    focus(0,2);
+    status(14,2);
+    key(bag,circle);
+    check(!bag.count() && !bag.selected_item() && bag.list_ready() && !bag.requested_action(),
+          "Empty candidate list accepted a stale command");
+    key(bag,right);
+    focus(0,1);
+    check(bag.filter()==5 && bag.count()==7 && draw()==unmarked,"Date tab changed after candidate edits");
+    bag=source;
+
     bag.Open(0,0);
     bag.Step(0);
     const auto normal=draw();
