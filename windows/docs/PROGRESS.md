@@ -4295,3 +4295,7 @@ The run record keeps Wide and Follow separate for all five companions and twenty
 ## Side edges on the camera map
 
 Under Camera limits by scene, select Side edges. Each square combines one companion, scene and camera. Gold identifies earlier cuts. Blue indicates a side adjustment without a measured cut. Select any square to compare Wide and Follow. The bar spans the outermost occupied columns across the selected samples. Counts of adjusted updates include the gradual return to the tracking camera.
+
+## Side edge strips in the README
+
+The two Side edges panels use the same samples as the interactive map. The numeric headings count actor layers. Each strip has a hundred tiles, one for each companion and destination. The three Wide and six Follow tiles in gold are the scene and camera combinations with an earlier cut. The three blue Follow tiles show a movement adjustment with no cut in the samples.

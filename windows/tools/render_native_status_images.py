@@ -121,6 +121,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
                     "mood-times": ("same", "ready", "approach", "both"),
                     "wide-limit": "NWEB", "follow-limit": "NWEB", "walk-frame": "NWFB", "greet-gap": "CFR",
                     "pose-wide": "NF", "pose-follow": "NF",
+                    "side-wide": "NAF", "side-follow": "NAF",
                     "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
@@ -705,6 +706,28 @@ def map_svg(data: dict) -> str:
                     bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, "pose-"+lens)
                 note = ("One near pose per scene and companion. Gold marks vertical cuts in the earlier Windows view. "
                         "Both views now fit the sampled poses.")
+                svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+                bottom += 19
+            if all("sides" in t and all(v in t["sides"] for v in ("wide", "follow"))
+                   for bank in rows.values() for t in bank["cameras"]):
+                palette = {"N": ("#39b873", "Inside"), "A": ("#7abfff", "Adjusted"), "F": ("#efbe60", "Cut before")}
+                for lens, name in (("wide", "Wide"), ("follow", "Follow")):
+                    marks, clipped, samples = {}, 0, 0
+                    for actor in grid:
+                        marks[actor] = ""
+                        for item in rows[actor]["cameras"]:
+                            s = item["sides"][lens]
+                            clipped += s["clipped"]
+                            samples += s["samples"]
+                            marks[actor] += "F" if s["clipped"] else "A" if s["adjusted"] else "N"
+                    cells = "".join(marks.values())
+                    legend = [(color, f"{label}  {cells.count(kind)}")
+                              for kind, (color, label) in palette.items() if kind in cells]
+                    title = f"{name} side edges    {clipped:,} of {samples:,} samples cut before"
+                    top = section(bottom+18, title, legend)
+                    bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, "side-"+lens)
+                note = ("One tile per scene. All sampled layers fit horizontally. Blue means the camera moved without "
+                        "a measured cut in the earlier view.")
                 svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
                 bottom += 19
     if verification.get("run") and not progress["stale"]:
