@@ -162,12 +162,23 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
         if(stage) Check(talk.BeginTeaching(),"Lesson did not acquire the room after greeting");
         unsigned buttons=0,editors=0,plain=0,named=0,gifts=0,modals=0,active_names=0;
         unsigned last=stage?talk.message_pc():0;
-        std::vector<unsigned> answers;
+        // Take ROBO's second follow-up reply on both gift outcomes for one
+        // draw after a farewell. Keep the sender question itself unchanged.
+        const bool robo_followup=!stage && actor==1 && letter;
+        const bool second_reply=robo_followup && trial && trial->draw==0;
+        std::vector<unsigned> answers,robo_lines;
         for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
             const unsigned pc=talk.message_pc();
             if(last!=pc) {
                 last=pc;
                 if(!stage) gift.Observe(actor,pc);
+                if(robo_followup && pc==0x5aec2)
+                    Check(talk.text().find(active.player.text())!=std::string_view::npos &&
+                          talk.text().find(active.nickname.text())!=std::string_view::npos &&
+                          talk.text().find(old.player.text())==std::string_view::npos,
+                          "ROBO follow-up did not use the new player and companion");
+                if(robo_followup && (pc==0x5af0d || pc==0x5af29 || pc==0x5af55))
+                    robo_lines.push_back(pc);
                 if(pc==sites.nickname) {
                     Check(!stage && talk.text().find(active.nickname.text())!=std::string_view::npos,
                           "Greeting lost the new companion's nickname");
@@ -212,7 +223,7 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
                 } else if(!stage || answers.size()>=3) {
                     Check(options.size()==2 && !options[0].empty() && !options[1].empty(),
                           "Missing greeting or memo options");
-                    if(stage && answers.size()==4) choice=2;
+                    if((second_reply && pc==0x5aec2) || (stage && answers.size()==4)) choice=2;
                 }
                 Check(choice<=options.size(),"Invalid lesson choice");
                 if(talk.answer_cursor()+1!=choice) next=0x40;
@@ -232,6 +243,10 @@ void Run(const std::filesystem::path& dir,const recovered::PackageView& font,uns
                   talk.wide_camera_requested() && talk.TakeFirstDayDiaryRequest() &&
                   !talk.TakeFirstDayDiaryRequest() && talk.progress_flags()==1,
                   "Wrong introduction branch, gift or diary return");
+            if(robo_followup)
+                Check(robo_lines==(second_reply?std::vector<unsigned>{0x5af55}:
+                                               std::vector<unsigned>{0x5af0d,0x5af29}),
+                      "Wrong ROBO follow-up after changing companion");
             if(trial) return gift.Finish(actor,letter,talk);
             continue;
         }

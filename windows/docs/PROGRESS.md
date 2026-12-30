@@ -4999,3 +4999,7 @@ Sixteen controlled conversations cover the four choices in the profile editor an
 ## A joke for Kaeru in the evening
 
 Sixteen controlled visits combine two menu answers, four responses and two endings. The test checks the spelling chosen by the game and the return to the caller. These visits cover 134 commands in procedure 1324. Together with the early return in the existing runs they cover all 137.
+
+## Robo’s reply about a letter
+
+The opening question now has a check for each reply. In the alternate case the greeting shows the live names and the single response for that answer. Both keeping and declining the gift lead to the end of the sequence. Four additional commands bring the combined count for procedure 1258 to 222.
