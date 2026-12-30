@@ -4437,3 +4437,7 @@ The carousel checks Right, Left, Circle and Cross in order. With both face butto
 ## Input outcomes from both title panels
 
 The verifier reads six rows of nine Select Menu decisions and five rows of sixteen carousel actions. It checks row order, selection changes, action totals and conflicts, then stores 134 small numeric outcomes alongside the 54 storage measurements. An older title record with no input rows can still show its original storage tests. A current run requires the complete set from the title test program.
+
+## Select Menu and carousel control map
+
+Under Startup, the Select Menu grid alternates plain input and a new Circle press. Each direction is released, newly pressed or repeating. The second grid pairs four face-button states with four horizontal inputs at each character. Use the cursor keys or select a tile to see the action taken. Green covers confirmations, blue movement, gold Back and gray an unchanged selection.

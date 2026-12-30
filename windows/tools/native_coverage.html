@@ -692,6 +692,31 @@ dialog #close {display:block}
   #holds-grid .scale {font-size:10px}
 }
 #storage {container-type:inline-size}
+#startup-controls {margin-top:20px}
+#startup-controls [data-action=go] {--shade:var(--green)}
+#startup-controls [data-action=move] {--shade:#7abfff}
+#startup-controls [data-action=back] {--shade:#efbe60}
+#startup-controls [data-action=stay] {--shade:#738292}
+#startup-grids {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:8px;margin:12px 0}
+#startup-grids .table {display:grid;grid-template-columns:106px minmax(0,1fr);gap:0 6px;margin-top:8px}
+#startup-grids .names {display:grid;grid-auto-rows:23px;align-items:center;font-size:12px;color:var(--muted)}
+#startup-grids .names .active {color:white}
+#startup-grids .keys {display:grid;grid-template-columns:repeat(var(--groups),minmax(0,1fr));text-align:center;font-size:11px;color:var(--muted)}
+#startup-grids .questions-field {grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:23px}
+#startup-grids .questions-field span {display:grid;place-items:center;cursor:pointer;color:#09171d;font:600 12px/1 var(--mono)}
+#startup-grids .questions-field span:hover {outline:1px solid white;z-index:2}
+#startup-grids .menu .questions-field span:nth-child(3n),#startup-grids .carousel .questions-field span:nth-child(4n) {margin-right:3px}
+#startup-grids .menu .names span:nth-child(even) {padding-left:12px;font-style:italic}
+#startup-actions {display:flex;align-items:start;gap:4px 14px;flex-wrap:wrap;justify-content:space-between}
+#startup-actions p {margin:3px 0}
+#startup-actions .question-actions {margin:0}
+@container (max-width:380px) {
+  #startup-grids .table {grid-template-columns:75px minmax(0,1fr);gap:0 4px}
+  #startup-grids .carousel .table {grid-template-columns:45px minmax(0,1fr)}
+  #startup-grids .names,#startup-grids .keys {font-size:11px}
+  #startup-grids .questions-field span {font-size:10px}
+  #startup-grids .menu .names span:nth-child(even) {padding-left:6px}
+}
 #storage [data-storage=next] {--shade:var(--green)}
 #storage [data-storage=warn] {--shade:#efbe60}
 #storage [data-storage=load] {--shade:#7abfff}
@@ -1122,6 +1147,25 @@ dialog #close {display:block}
       <p class="stamp" id="storage-stage"></p>
     </div>
     <div class="question-actions"><a id="storage-test">Test details</a><a id="storage-source" target="_blank" rel="noreferrer">Test source</a><a id="storage-code" target="_blank" rel="noreferrer">Game code</a></div>
+  </div>
+  <div id="startup-controls" hidden>
+    <div class="header-line"><h2>Title controls</h2><span class="muted" id="startup-mask-count"></span></div>
+    <p class="description" id="startup-help">Choose a button combination to see where input went. Use the arrow keys to step through adjacent cases.</p>
+    <div class="legend">
+      <span><i class="swatch" data-action="go"></i>Confirm</span>
+      <span><i class="swatch" data-action="move"></i>Move</span>
+      <span><i class="swatch" data-action="back"></i>Back</span>
+      <span><i class="swatch" data-action="stay"></i>No action</span>
+    </div>
+    <div id="startup-grids"></div>
+    <div id="startup-actions">
+      <div aria-live="polite" aria-atomic="true">
+        <h3 id="startup-input"></h3>
+        <p id="startup-outcome"></p>
+        <p id="startup-buttons" class="stamp"></p>
+      </div>
+      <div class="question-actions"><a id="startup-test">Test details</a><a id="startup-fixture" target="_blank" rel="noreferrer">Test source</a><a id="startup-handler" target="_blank" rel="noreferrer">Game code</a></div>
+    </div>
   </div>
 </section>
 <section id="menus" aria-labelledby="menus-heading" hidden>
@@ -2444,6 +2488,93 @@ dialog #close {display:block}
     first(0);
   }
   titleStorage();
+  function titleInputs() {
+    const traces=v.title_buttons;
+    if(!fresh || !traces?.menu?.length || !traces?.carousel?.length) return;
+    $("#startup-controls").hidden=false;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"];
+    const states=["released","pressed","repeating"];
+    const entries=["New only","Continue","New Pokepi"];
+    const action={
+      ".":["stay","·","Keep the current selection."],
+      M:["move","↕","Move between Continue and New Pokepi."],
+      N:["go","✓","Open character selection on an empty slot."],
+      C:["go","✓","Continue from the saved profile."],
+      P:["go","?","Ask before replacing the existing profile."],
+      R:["move","→","Move right."], L:["move","←","Move left."],
+      A:["go","✓","Choose this companion."], B:["back","×","Return to Select Menu."]
+    };
+    const markers=[], names=[];
+    let initial;
+    function group(key,title,columns,note) {
+      const rows=traces[key], menu=key==="menu", count=rows.length*rows[0].length;
+      const area=el("div",undefined,"questions-group "+key);
+      const h=el("h3",title);
+      h.append(el("span",count+" inputs","count"));
+      area.append(h,el("p",note));
+      const table=el("div",undefined,"table"), head=el("div",undefined,"keys");
+      const labels=el("div",undefined,"names"), field=el("div",undefined,"questions-field");
+      table.style.setProperty("--groups",columns.length);
+      table.style.setProperty("--cols",rows[0].length);
+      columns.forEach(x=>head.append(el("span",x)));
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",title+" controls");
+      field.setAttribute("aria-describedby","startup-help");
+      field.setAttribute("aria-valuemin",1);
+      field.setAttribute("aria-valuemax",count);
+      field.tabIndex=0;
+      const cells=[];
+      rows.forEach((row,i)=>{
+        const name=menu?entries[i>>1]:actors[i];
+        const label=el("span",menu && i%2?"+ Circle":name);
+        labels.append(label);
+        names.push(label);
+        [...row].forEach((code,j)=>{
+          const [kind,mark,detail]=action[code];
+          const node=el("span",mark);
+          node.dataset.index=cells.length;
+          node.dataset.action=kind;
+          node.dataset.outcome=code;
+          node.setAttribute("aria-hidden","true");
+          const input=menu?"Down "+states[Math.floor(j/3)]+" · Up "+states[j%3]+" · Circle "+(i%2?"pressed":"released"):
+              ["Right","Left","Circle","Cross"].filter((_,bit)=>j&(1<<bit)).join(" + ")||"No buttons";
+          const caption=title+" · "+name;
+          let result=detail;
+          if(code==="M") result="Move to "+entries[3-(i>>1)]+".";
+          if(code==="R" || code==="L") result=detail+" Select "+actors[(i+(code==="R"?1:4))%5]+".";
+          node.title=caption+" · "+input+" · "+result;
+          cells.push({node,label,caption,input,result});
+          markers.push(node);
+          field.append(node);
+        });
+      });
+      function choose(i,selected=true) {
+        const {node,label,caption,input,result}=cells[i];
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",node.title);
+        if(!selected) return;
+        markers.forEach(n=>n.classList.toggle("chosen",n===node));
+        names.forEach(n=>n.classList.toggle("active",n===label));
+        $("#startup-input").textContent=caption;
+        $("#startup-outcome").textContent=result;
+        $("#startup-buttons").textContent=input;
+      }
+      linkGrid(field,cells,choose);
+      choose(0,false);
+      if(!initial) initial=choose;
+      table.append(el("div"),head,labels,field);
+      area.append(table);
+      $("#startup-grids").append(area);
+    }
+    group("menu","Select Menu",["No ↓","Tap ↓","Hold ↓"],"Each group tries Up released, pressed and repeating. Repeat starts at tick 10.");
+    group("carousel","Character select",["None","Circle","Cross","Both"],"Each group tries no direction, Right, Left and both directions.");
+    $("#startup-mask-count").textContent=markers.length+" combinations";
+    $("#startup-test").href="#"+testId("game-title-transition");
+    $("#startup-fixture").href=source+"tools/title_transition_tests.cpp";
+    $("#startup-handler").href=source+"src/gameplay/gui_title_state.cpp";
+    initial(0);
+  }
+  titleInputs();
   function roomMenus() {
     const slots=v.menu_dispatch;
     if(!fresh || !slots?.length) return;
