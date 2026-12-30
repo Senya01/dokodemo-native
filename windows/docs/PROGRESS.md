@@ -5187,3 +5187,7 @@ The guide covered 41 of the 221 solid date pixels in the final row. Moving its t
 ## Usagi’s letter to Toro
 
 The same diary caption occupies 224 and 250 pixels with the two tested names. Both fit the 266-pixel space. The regression checks the displayed sender, all expected strokes and the surrounding picture when changing the nickname.
+
+## Gift catalogue captions
+
+The widest opening title measures 183 pixels. The catalogue scan reaches 255 pixels with the test word inserted. The selected long description and two neighboring entries keep their title and description pixels inside the expected regions. Removing the last glyph changes the rendered description.

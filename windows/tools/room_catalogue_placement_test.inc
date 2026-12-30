@@ -53,6 +53,80 @@ void FillCatalogue(RoomInventory& inventory,const Path& media) {
     Require(at==source.size()-4 && inventory.count()==170,"Incomplete outing gift inventory");
 }
 
+void CheckInventoryCaptions(const Path& assets,const RoomInventory& catalogue,
+                            const dokodemo::recovered::PackageView& font) {
+    std::string error;
+    RoomInventoryRenderer renderer;
+    RoomInventory opening;
+    if (!renderer.Load(assets/"inventory",error) || !opening.Load(assets,error))
+        throw std::runtime_error(error);
+    NicknameEditor nickname;
+    nickname.Open(3,0); // supplied four-unit name
+    std::array<RoomInventoryItem,3> rows{};
+    float widest_opening=0,widest_title=0;
+    for (unsigned actor=0;actor<5;++actor) for (unsigned choice=0;choice<5;++choice) {
+        const auto* item=opening.slot_item(opening.AwardGiftOnDate(actor,choice,nickname.text(),date));
+        Require(item!=nullptr,"Missing opening gift");
+        const auto width=MeasureUiText(item->name,font);
+        if (width>widest_opening) { widest_opening=width; rows[2]=*item; }
+    }
+    const auto entry=[&](int id) -> const RoomInventoryItem& {
+        return *catalogue.slot_item(RoomInventory::slot_count-1-id);
+    };
+    const auto& word=entry(29).name; // eight double-byte units in the supplied catalogue
+    const auto expanded=[&](int id) {
+        auto item=entry(id);
+        for (auto* field:{&item.name,&item.description}) {
+            const auto at=field->find("$_WORD");
+            if (at!=std::string::npos) field->replace(at,6,word);
+        }
+        return item;
+    };
+    for (int id=0;id<RoomInventory::slot_count;++id) {
+        auto item=expanded(id);
+        const auto width=MeasureUiText(item.name,font);
+        if (width>widest_title) { widest_title=width; rows[0]=std::move(item); }
+    }
+    rows[1]=expanded(rows[0].id==59?49:59); // 33-unit description
+    std::cout<<"Inventory opening max="<<widest_opening<<" catalogue max="<<widest_title
+             <<" id="<<rows[0].id<<" long description id="<<rows[1].id<<'\n';
+
+    // Suppress only the chosen row's two strings. Date, status, icon and
+    // neighbours stay identical so every changed pixel belongs to that row.
+    const auto draw=[&](int omit) {
+        RoomInventory bag;
+        if (!bag.Load(assets,error)) throw std::runtime_error(error);
+        for (int i=0;i<3;++i) {
+            const auto& item=rows[i];
+            bag.StoreOutingGift(i,unsigned(item.id),item.fields[3]&0x0fffffffu,date,
+                                i==omit?"":item.name,i==omit?"":item.description);
+        }
+        bag.Open(0,0);
+        Bytes frame(4*512*272);
+        Require(renderer.Draw(bag,font,frame,0),"Inventory caption frame");
+        return frame;
+    };
+    const auto full=draw(-1);
+    for (int i=0;i<3;++i) {
+        const auto bare=draw(i);
+        unsigned title=0,description=0,spill=0;
+        for (int y=75;y<261;++y) for (int x=0;x<480;++x) {
+            const int p=4*(y*512+x), local=y-i*62;
+            if (std::equal(full.data()+p,full.data()+p+3,bare.data()+p)) continue;
+            if (x>=118 && x<377 && local>=81 && local<97) ++title;
+            else if (x>=118 && x<347 && local>=102 && local<131) ++description;
+            else ++spill;
+        }
+        std::cout<<"Inventory row "<<i<<" title="<<title<<" description="<<description
+                 <<" outside="<<spill<<'\n';
+        Require(title && description && !spill,"Inventory caption missing or outside its row");
+    }
+    // Both 49 and 59 end in a double-byte glyph. A scissor alone drops
+    // this suffix entirely if the label still wraps onto a third line.
+    rows[1].description.resize(rows[1].description.size()-2);
+    Require(full!=draw(-1),"Last description glyph has no visible effect");
+}
+
 struct Home {
     RoomCalendarItems calendar;
     RoomSceneRows scene;
@@ -244,6 +318,7 @@ int CheckGiftCatalogue(const std::filesystem::path& game) {
     auto source=std::make_unique<Home>();
     source->Load(assets);
     FillCatalogue(source->inventory,media);
+    CheckInventoryCaptions(assets,source->inventory,RoomFont(game));
     RngNativeOwner scene_rng;
     scene_rng.ApplyInitializerTimeT32(0,1,"Catalogue room decorations");
     const auto minute=dokodemo::recovered::CalendarScalar7C660(

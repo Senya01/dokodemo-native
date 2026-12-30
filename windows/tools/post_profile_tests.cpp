@@ -27,6 +27,8 @@
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_messages.h"
 #include "gameplay/room_inventory.h"
+#include "gameplay/room_inventory_renderer.h"
+#include "gameplay/nickname_owner.h"
 #include "gameplay/room_learned_word.h"
 #include "gameplay/room_notebook_diary.h"
 #include "platform/room_meeting_win32.h"
