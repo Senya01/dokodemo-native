@@ -75,7 +75,51 @@ GuiTitleState title_controls(bool saved) {
     return title;
 }
 
+// BootToDisplay replies in the same update. Delay only the state owner's
+// callback here to check that it consumes the selected action exactly once.
+void check_delayed_clock_reply() {
+    using Request=GuiTitleMediaRequest;
+    constexpr unsigned circle=0x2000, down=0x40, confirm=1u<<4;
+    GuiTitleState title;
+    title.ReturnToSelectMenu();
+    for (unsigned i=0;i<120 && title.media_request()!=Request::slot;++i) title.Advance(0);
+    title.SubmitTitleClock(true);
+    check(title.media_request()==Request::slot && title.menu_variant()==1 && !title.bgm_fade_requested(),
+          "Unsolicited clock reply consumed the slot request");
+    title.SubmitLoadedSlot();
+    title.Advance(circle);
+    check(title.media_request()==Request::check_clock && title.interactive() && title.se_mask()==confirm &&
+          !title.bgm_fade_requested() && !title.clock_notice_requested(),"Continue skipped clock validation");
+    title.Advance(0);
+    title.Advance(down|circle);
+    check(title.media_request()==Request::check_clock && title.menu_variant()==2 && !title.se_mask() &&
+          !title.bgm_fade_requested() && !title.overwrite_requested(),"Input replaced a pending Continue");
+
+    auto allowed=title;
+    allowed.SubmitTitleClock(true);
+    check(allowed.bgm_fade_requested() && !allowed.interactive() && !allowed.se_mask(),
+          "Delayed Continue did not fade once or played a second confirm");
+    allowed.Advance(circle);
+    allowed.SubmitTitleClock(false);
+    check(!allowed.bgm_fade_requested() && !allowed.clock_notice_requested() && !allowed.se_mask(),
+          "Duplicate clock reply interrupted the transition");
+
+    title.SubmitTitleClock(false);
+    check(title.clock_notice_requested() && !title.bgm_fade_requested() && !title.se_mask(),
+          "A delayed refusal did not open the notice cleanly");
+    title.FinishClockNotice();
+    title.SubmitTitleClock(true);
+    title.Advance(circle);
+    check(title.interactive() && !title.clock_notice_requested() && !title.se_mask(),
+          "A held key reopened the retired notice");
+    title.Advance(0);
+    title.Advance(circle);
+    check(title.clock_notice_requested() && !title.bgm_fade_requested() && title.se_mask()==confirm,
+          "An unsolicited clock reply replaced the cached refusal");
+}
+
 void check_menu_input() {
+    check_delayed_clock_reply();
     constexpr unsigned up=0x10, down=0x40, circle=0x2000;
     const auto fresh=title_controls(false), loaded=title_controls(true);
     unsigned cases=0, moved=0, confirmed=0, conflicts=0;

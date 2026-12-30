@@ -4807,3 +4807,7 @@ The live letter regression keeps Toro in the same room between the fourth and th
 ## Room input after closing Options
 
 The input test carries opposing directions and both confirmation buttons through Options. It keeps a shoulder held during the return transition. A new press must be distinguished from buttons already held when room navigation resumes.
+
+## Title clock confirmation
+
+The host answers its clock request synchronously. A separate state test also delays a reply and checks duplicate callbacks, refusal and cues. A held key must not confirm a new choice when the notice closes.

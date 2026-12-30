@@ -275,7 +275,9 @@ int CheckTitleClock(const std::filesystem::path& install) {
 
         const auto acknowledge=[&] {
             action(circle,confirm);
-            Require(menu(2) && !boot.Title().overwrite_requested(),"Blocked Continue dispatched another action");
+            Require(menu(2) && boot.Title().clock_notice_requested() && !boot.Title().overwrite_requested() &&
+                    boot.Title().media_request()==GuiTitleMediaRequest::none,
+                    "Blocked Continue did not resolve to the clock notice");
             action(circle,open);
             for (unsigned i=0;i<12;++i) action(circle,0); // Holding the opener cannot dismiss the notice.
             if (!ink) ink=CheckTitleClockText(install,boot);
@@ -287,9 +289,20 @@ int CheckTitleClock(const std::filesystem::path& install) {
             action(0,0);
             Require(menu(2) && boot.DepartureEvents().empty(),"Clock notice let input reach the menu or room");
             action(circle,confirm|close);
-            rest(11);
-            Require(menu(2) && !boot.Title().overwrite_requested() && boot.DepartureEvents().empty(),
-                    "Acknowledging the clock notice did not return to Continue");
+            // The equal-clock case pressed Continue on its first visible update.
+            // Keep the dismissal held through retirement and the first menu tick.
+            for (unsigned i=0;i<11;++i) action(initial==equal ? circle : 0u,0);
+            Require(menu(2) && !boot.Title().clock_notice_requested() && !boot.Title().overwrite_requested() &&
+                    boot.DepartureEvents().empty(),"Acknowledging the clock notice did not return to Continue");
+            if (initial==equal) {
+                action(down|circle,move);
+                action(circle,0);
+                Require(menu(3) && !boot.Title().overwrite_requested() && !boot.Title().clock_notice_requested(),
+                        "A held dismissal accepted the new row or reopened Continue");
+                action(down,move);
+                action(0,0);
+                Require(menu(2),"Continue did not recover after the held dismissal");
+            }
             ++notices;
             unchanged();
         };
