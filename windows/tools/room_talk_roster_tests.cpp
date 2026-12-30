@@ -2332,6 +2332,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckRoboShow(base,base_actor,font,seen);
             CheckRoboPuzzle(base,base_actor,font,seen);
             CheckBulletins(base,base_actor,font,dir,seen);
+            CheckRoboInvitationReplies(dir,font,base,base_actor,seen);
         }
         if(species==4) {
             CheckKaeruFriend(base,base_actor,font,0,seen);

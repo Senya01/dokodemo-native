@@ -5371,3 +5371,7 @@ An existing July fixture supplies row 56. Both replies use an initial entry on t
 ## Five morning greetings for Inu
 
 The eleven daytime fixtures select the morning catalogue explicitly. November uses the existing 07:07 room. The assertions cover all five greetings and both replies, including all 145 commands of procedure 1362. They check the scripted text before rendering.
+
+## Robo’s alternative to the bulletin
+
+Two controlled invitations take the alternative to the news bulletin. The test checks the displayed word, motions and caller return after cleanup. The invitation suite covers all 158 commands in procedure 1415.

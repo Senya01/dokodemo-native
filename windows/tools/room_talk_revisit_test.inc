@@ -35,6 +35,88 @@ std::unique_ptr<ReturnedVisit> FirstDayRobo(const std::filesystem::path& dir,
     return state;
 }
 
+// The regular invitation sweep uses one residue for every draw. Reaching
+// 666E0 requires an even bulletin draw, which hides both odd switch arms.
+static void CheckRoboInvitationReplies(const std::filesystem::path& dir,const recovered::PackageView& font,
+                                        const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                                        ObservedProgram& seen) {
+    const auto noon=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
+    for(bool school:{false,true}) {
+        auto state=FirstDayRobo(dir,font,base,actor,school,false);
+        auto& talk=state->talk;
+        auto& body=state->body;
+        const auto& words=talk.vocabulary();
+        Check((words.FieldInt(600,9)&0x100200)==(school?0x200:0x100000),"Missing Robo interview result");
+        const auto trace=talk_sweep::Track(talk,true);
+        const unsigned opening=school?3u:1u,reply=4u-opening;
+        bool timer=false,offered=false,hidden=false,returned=false;
+        unsigned answers=0;
+        std::vector<unsigned> messages,motions;
+        Check(talk.BeginScheduledRoomEvent(0,noon-720,{1,1,noon,{}}),"Missing Robo invitation");
+        for(unsigned tick=0;tick<12000 && !returned;++tick) {
+            if(auto bound=talk.random_requested()) {
+                const auto pc=talk_sweep::Observe(talk).resume;
+                const unsigned pick=pc==0x6672d?opening:pc==0x66831?reply:0u;
+                Check(pick<*bound && (!pick || *bound==4),"Wrong Robo invitation draw");
+                talk.SupplyRandom(pick);
+            }
+            if(auto due=talk.TakeScheduledActivityDeadline()) {
+                Check(!timer && *due==noon+15,"Wrong Robo invitation timer");
+                timer=true;
+            }
+            bool accept=false;
+            if(auto nav=talk.TakeScheduledNavigation()) {
+                Check(timer && !hidden && *nav!=offered,"Wrong Robo invitation order");
+                if(*nav) offered=accept=true;
+                else hidden=true;
+            }
+            const bool answer=talk.answer_interactive();
+            if(answer) {
+                Check(hidden && talk.answer_options().size()==2 && !talk.answer_cursor(),"Wrong Robo question");
+                ++answers;
+            }
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            talk.Step((accept || answer)?0x2000u:0u,true,body.command_ready(),&font,false,accept);
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            Check(!talk.ordinary_frontier() && !talk.word_entry_requested() &&
+                  !talk.TakeScheduledActorCommand(1),"Unexpected Robo invitation boundary");
+            if(answer) Check(talk.last_answer()==1,"Robo ignored the answer");
+            if(auto cmd=talk.TakeScheduledActorCommand(0)) {
+                Check(body.Request(*cmd),"Missing Robo invitation motion");
+                motions.push_back(*cmd);
+            }
+            const auto pc=talk.message_pc();
+            if(pc>=0x666e0 && pc<0x669a8 && talk.message_revealed() && !talk.text().empty() &&
+               (messages.empty() || messages.back()!=pc)) {
+                messages.push_back(pc);
+                if(pc==0x6695d) {
+                    const auto& uses=talk.message_word_operands();
+                    Check(uses.size()==1 && uses[0].local==12 && uses[0].row>=0 &&
+                          talk.text().find(words.FieldText(uses[0].row,uses[0].field))!=std::string::npos,
+                          "The selected activity was absent from Robo's closing line");
+                }
+            }
+            if(auto done=talk.TakeScheduledReturn()) {
+                Check(*done && !talk.scheduled_room_event_active(),"Lost Robo invitation return");
+                returned=true;
+            }
+        }
+        const auto expected=school ? std::vector<unsigned>{0x66806,0x6686b,0x6695d,0x6697c} :
+                                     std::vector<unsigned>{0x66799,0x667ad,0x668d3,0x6695d,0x6697c};
+        const unsigned tail[]{school?29u:42u,52,35,74};
+        Check(returned && hidden && answers==2 && messages==expected && motions.size()>=4 &&
+              std::equal(std::begin(tail),std::end(tail),motions.end()-4),"Wrong Robo lines or cleanup motion");
+        ObservedProgram run;
+        RecordProgram(run,*trace);
+        Check(run.switches.at(0x6672e)==(1u<<opening) && run.switches.at(0x66832)==(1u<<reply) &&
+              (run.sites.at(0x6690b)>>9)==(school?2:1) && (run.sites.at(0x66929)>>9)==(school?1:0) &&
+              run.sites.at(school?0x66930:0x66912) && !run.sites.at(0x66939) &&
+              run.sites.at(0x669a4) && run.sites.at(0x669a7) && (run.sites.at(0x67878)>>9)==2,
+              "Robo skipped the occupation branch or entered a farewell frame");
+        RecordProgram(seen,*trace);
+    }
+}
+
 // The imported history tests deliberately build save fields. Keep their VM
 // traces local. They do not establish how the original game set each bit.
 namespace restored_contact {
