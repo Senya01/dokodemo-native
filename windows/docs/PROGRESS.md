@@ -4907,3 +4907,7 @@ The visitor checks render a short reply and an eight-kana reply for Robo, Usagi,
 ## The refrigerator before the next outing
 
 Four companions could replace a running refrigerator action with the first outing gesture, skipping the close. A locked action now finishes before the prompt. An interruptible action sends one request and waits for the cleanup tail. Each test visits 14 places, starts both refrigerator actions in the returned room and checks the door command before the gesture and cancellation.
+
+## Usagi across three calendar months
+
+Giving Usagi a wearable before the monthly callback reaches the later question in three existing topics. Seven controlled visits cover 62, 89 and 52 commands respectively, including both recorded August choices. This adds 119 commands over the previous missing-word paths within these topics. Each month uses a separate calendar setting.

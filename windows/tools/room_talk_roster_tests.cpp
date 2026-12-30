@@ -956,6 +956,66 @@ void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::Packa
     }
 }
 
+// Usagi's July, August and December contacts can all ask for a
+// wearable. A lesson supplies it before the calendar callback starts.
+void CheckUsagiCalendarClothes(const std::filesystem::path& dir,const recovered::PackageView& font,
+                               const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                               ObservedProgram& seen) {
+    struct Topic { int month; unsigned row,entry,filter,gate,line,control,questions; };
+    constexpr Topic topics[]{
+        {7,66,0x55cb7,0x8b04,0x55d17,0x55d69,0x55d72,1},
+        {8,68,0x55f02,0x8b3d,0x55f62,0x56009,0x56014,2},
+        {12,77,0x56beb,0x8c93,0x56c4b,0x56c90,0x56cab,0}
+    };
+    for(const auto& item:topics) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        auto& current=state->talk;
+        current.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,item.month,10,14,0})));
+        auto& words=current.vocabulary();
+        Check(!words.CountMatches(item.filter),"Unexpected starting wearable");
+        capacity_test::Lesson(current,state->body,font,0,163,false,14);
+        words.BeginConversation();
+        Check(words.CountMatches(item.filter)==1 && words.MatchesPredicate(163,item.filter) &&
+              words.FieldInt(163,7)==8192 && words.FieldInt(163,8)==8,"Missing Usagi clothing lesson");
+
+        gameplay::RoomActivityEvent calendar;
+        std::string error;
+        if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::usagi)) throw std::runtime_error(error);
+        recovered::RngNativeOwner draws;
+        draws.ApplyInitializerTimeT32(168,3,"Usagi clothing calendar");
+        gameplay::RoomEventSelection choice;
+        for(unsigned n=0;n<4 && choice.topic_pc!=item.entry;++n)
+            choice=calendar.SelectCatalogTopic(1u<<(15+item.month),true,draws);
+        Check(choice.selected_row==item.row && choice.topic_pc==item.entry && !choice.progress_on_success,
+              "Wrong Usagi monthly selection");
+
+        for(unsigned bits=0;bits<(1u<<item.questions);++bits) {
+            Answers answers;
+            for(unsigned i=0;i<item.questions;++i) answers.push_back((bits>>i)&1u);
+            auto talk=std::make_unique<gameplay::RoomTalkState>(current);
+            const auto trace=talk_sweep::Track(*talk,true);
+            Paths path{Draws::zero,false,true};
+            Counts totals;
+            TopicProbe visit;
+            visit.draws[0x9379]={1,0,0,talk_sweep::Kind::lookup};
+            RunPath(std::move(*talk),state->body,font,2,0,item.row,item.entry,path,answers,
+                    totals,&choice,nullptr,&visit);
+            Check(totals.direct==1 && totals.accepted==item.questions && visit.draws.at(0x9379).used==1 &&
+                  PromptReturns(*trace,2,1,false)==Answers{item.gate},"Usagi missed the known wearable");
+            const auto& operands=visit.operands.at(item.line);
+            Check(std::count_if(operands.begin(),operands.end(),[&](const auto& word) {
+                      return word.row==163 && word.local==2 && word.field==1 && word.control_pc==item.control &&
+                             visit.messages.at(item.line).substr(word.offset,word.length)==words.FieldText(163,1);
+                  })==1,"Usagi did not display the taught spelling");
+            if(item.month==8)
+                Check(visit.messages.count(0x56053)==unsigned(!answers.back()) &&
+                      visit.messages.count(0x560a9)==answers.back(),"Wrong August reply");
+            RecordProgram(seen,*trace);
+        }
+    }
+}
+
 // Day 13 uses the regular stay table. One row offers comfort with a
 // favorite song. A song outside the two positive ratings does not qualify.
 void CheckPenultimateSong(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -1289,7 +1349,7 @@ void CalendarRequirements(const std::filesystem::path& dir,const recovered::Pack
     if(!species) {
         CheckDecemberLayers(dir,font,original,actor,seen);
         CheckPenultimateSong(dir,font,original,actor,seen);
-    }
+    } else if(species==2) CheckUsagiCalendarClothes(dir,font,original,actor,seen);
     roster_sweep::WriteCommands(seen,species,roster_sweep::Profile::catalog_inputs);
 }
 
