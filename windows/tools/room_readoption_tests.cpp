@@ -237,6 +237,45 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         tap(down);
         Require(title.active_profile_row()==1,"Down did not select the saved player name");
         std::cout<<"Visible focus draft mask "<<title.profile_present_mask()<<" down "<<title.active_profile_row()<<std::endl;
+        // Abort a player rename with the keyboard's Cancel key. Cross on
+        // this keyboard deletes text, while Cross in review goes back.
+        const auto hold_key=[&](unsigned key,unsigned frames) {
+            for (unsigned i=0;i<frames;++i) step(*draft,key);
+        };
+        std::vector<std::uint32_t> player_row,restored_row;
+        Require(draft->Screen().CopyPixels(player_row) && player_row.size()==480u*272u,"Missing player row");
+        step(*draft,circle);
+        Require(title.player_name_requested(),"Missing player rename request");
+        wait(14);
+        Require(draft->EditingProfileText() && draft->BackspaceNickname() && !draft->BackspaceNickname() &&
+                draft->CommitNickname("NEW"),"Cannot replace the one saved kana in the draft");
+        tap(0x8000); tap(0x80); tap(0x80);
+        hold_key(circle,30); // Keep Cancel down through the next Yes/No prompt.
+        tap(right); tap(circle); wait(16); // No
+        Require(title.interactive() && title.panel()==4 && title.active_profile_row()==1 &&
+                title.profile_present_mask()==127 && !draft->EditingProfileText() &&
+                draft->Screen().CopyPixels(restored_row) && restored_row==player_row,
+                "Cancel changed the visible player name or left review");
+
+        hold_key(cross,96); // Both wipes and the nickname keyboard opening.
+        Require(title.panel()==3 && draft->EditingProfileText(),"Back did not reopen the nickname");
+        for (unsigned i=0;i<4;++i) Require(draft->BackspaceNickname(),"Held Back deleted the nickname");
+        tap(0x8000); tap(0x80); tap(0x80); hold_key(circle,96);
+        Require(title.interactive() && title.panel()==2 && !title.selection_in_progress(),
+                "Held Cancel selected the companion again");
+        tap(right); wait(14);
+        Require(title.selected_actor()==1 && title.actor_x(1)==0,"Draft companion did not change");
+        tap(cross); hold_key(circle,96); // Circle first pressed during the return wipe.
+        Require(title.interactive() && title.panel()==0 && title.menu_variant()==3 &&
+                !title.replacing_slot() && !title.overwrite_requested() && title.selected_actor()==0 &&
+                title.active_profile_row()==0 && title.profile_present_mask()==127,
+                "Select Menu inherited the draft or reopened replacement");
+        step(*draft); step(*draft,0x10|circle); step(*draft,circle);
+        Require(title.interactive() && title.menu_variant()==2 && !title.clock_notice_requested() &&
+                !title.overwrite_requested(),"Changing to Continue also accepted it");
+        step(*draft); step(*draft,circle);
+        Require(!title.interactive() && title.bgm_fade_requested() && !title.replacing_slot() &&
+                title.selected_actor()==0 && !title.title_complete(),"Fresh Continue lost the original companion");
         Require(ReadRetailSlot(slot)==before,"Cancelled nickname edits changed the saved game");
         draft.reset();
         WriteRetailSlot(slot,install,staged);

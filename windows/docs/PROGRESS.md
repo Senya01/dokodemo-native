@@ -5111,3 +5111,7 @@ The home menu now has a consecutive input check alongside the independent cell c
 ## Leaving a word chain
 
 The two local players alternate confirmation and cancellation after the result. Each receives one score update. The winner alone receives the award. A held confirmation must not reopen an editor, a venue, a contact or another menu. Both rooms then resume activity and accept an explicit menu request.
+
+## Returning from a replacement draft
+
+The player edits a name, cancels and declines the full form. The settled form must match its earlier image. Holding Back through the nickname and carousel restores the original four characters and the existing profile. Moving to Continue while holding confirmation must wait for a fresh press.
