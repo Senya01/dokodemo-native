@@ -4783,3 +4783,7 @@ On an automatic return the room keeps the pending timer until the player closes 
 ## The return command in the outing menu
 
 The trip tests follow the posted command through the menu closing, the return script and the first activity in the home room. They check which update posted the selection and which update consumed it. A retry or a stale outdoor location fails the test.
+
+## The first input of an invitation
+
+The music rotation scenario holds Right through an invitation that starts on the same update. The invitation keeps the input turn and the next room menu still needs a fresh edge. The earlier guard caught a loss of control at that point.

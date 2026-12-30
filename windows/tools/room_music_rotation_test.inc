@@ -108,7 +108,9 @@
         calendar[2] = 23;
         check(clock.SetMicroseconds(drained + 599999999), "Cannot approach next selection");
         boot.SetUpdateCalendar(calendar, 456788);
-        Step(boot, music, effects);
+        // Right lands on the invitation's dispatch update and stays
+        // down through the next poll. The menu trial retains a fresh edge.
+        Step(boot, music, effects, scenario==RotationCase::invitation ? 0x20 : 0);
         check(boot.PreloadMusic() == -1 && music.playing_bank_ == next, "Rearmed timer fired early");
         const auto before=boot.RoomConversation();
         std::cout<<"Rearm state invitation "<<(scenario==RotationCase::invitation)

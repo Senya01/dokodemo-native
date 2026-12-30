@@ -1584,7 +1584,7 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
         const auto who=profile->actor;
         if (!(who ? conversation.BeginNamedContact(who,6) : conversation.Begin(6)) || !activity.BeginOrdinary())
             throw std::logic_error("Cannot start the room invitation");
-        input_gate.RequestAction();
+        input_gate.RequestScheduledAction();
         return;
     }
     if (activity.interrupt_requested() && !actor.InterruptCommand()) activity.RefuseControl();
