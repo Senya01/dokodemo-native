@@ -14,6 +14,7 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         bool reply;
         const char* conversion=nullptr;
         Review review=Review::none;
+        unsigned decline_choice=0; // 1 refuses after the opening, 2 asks for clarification first.
     };
     const Round rounds[]{
         {"empty-pool","",naka,0x891a4,false},
@@ -24,6 +25,8 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         {"wrong-pool",kao,"\x82\xc8\x82\xdc",0x891a4,false},
         {"decline","",nullptr,0x88dac,false},
         {"cancel","","",0x3f59,false},
+        {nullptr,"","",0x3f76,false,nullptr,Review::none,1},
+        {nullptr,"","",0x3f95,false,nullptr,Review::none,2},
         {"used","","\x82\xc8\x82\xc8",0x891a4,false},
         {nullptr,"",mixed,0x8901d,false,nullptr,Review::defer},
         {nullptr,"",mixed,0x88ff4,false,nullptr,Review::extend},
@@ -90,13 +93,18 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         unsigned previous=0,editors=0,answers=0,last=0;
         bool answered=false,timer=false,offered=false,hidden=false,confirmed=false;
         bool opening=false,reading=false,submitted=false,replied=false,outcome=false,returned=false;
-        const bool compare=round.name && std::string_view(round.name)=="reply-n";
+        const bool decline=round.decline_choice!=0;
+        const auto serial=talk.learned_word_serial();
+        const bool compare=decline || (round.name && std::string_view(round.name)=="reply-n");
         unsigned panels=0;
         Check(talk.BeginScheduledRoomEvent(0,now-720,{1,1,now,{}}),"Missing word game invitation");
         for(unsigned frame=0;frame<16000 && !returned;++frame) {
             if(auto bound=talk.random_requested()) {
                 Check(*bound>0,"Invalid word chain draw");
-                talk.SupplyRandom(0);
+                // The cancelled editor already covers draw zero of the 3F43 reaction.
+                const bool reaction=decline && !trace->program.empty() && trace->program.back().site==0x3f47;
+                if(reaction) Check(*bound==3,"Wrong number of word chain refusal reactions");
+                talk.SupplyRandom(reaction?round.decline_choice:0u);
             }
             if(auto wait=talk.TakeScheduledActivityDeadline()) {
                 Check(!timer && *wait==now+15,"Wrong word chain timer");
@@ -143,7 +151,7 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
                        editor.written()==mixed && editor.reading()==mixed),"Word chain keyboard result");
                 talk.FinishWordEntry(editor.written(),editor.reading());
             } else if(talk.word_entry_requested()) {
-                Check(round.entry && reading && answers==3 && !editors,"Unexpected word chain editor");
+                Check(!decline && round.entry && reading && answers==3 && !editors,"Unexpected word chain editor");
                 ++editors;
                 if(round.conversion) {
                     Check(!talk.keyboard_initial_reading(),"Expected a new word, not a reading edit");
@@ -178,9 +186,13 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
             unsigned button=confirm?0x2000:0;
             if(!talk.answer_visible()) answered=false;
             const bool second=review && (talk.message_pc()==0x4212 || (!extend && talk.message_pc()==0x4230));
-            const unsigned option=(answers==1 && !round.entry) || second ? 1u : 0u;
+            unsigned option=(answers==1 && !round.entry) || second ? 1u : 0u;
+            if(decline && answers>=2) option=answers==2 ? round.decline_choice : 1u;
             if(talk.answer_interactive() && !answered && !previous) {
                 if(answers<3) Check(talk.answer_options().size()==(answers==2?3:2),"Wrong word chain choices");
+                if(decline && answers==3)
+                    Check(round.decline_choice==2 && talk.message_pc()==0x8f5d && talk.answer_options().size()==2,
+                          "Missing word chain clarification");
                 if(talk.answer_cursor()==option) {
                     button=0x2000;
                     answered=true;
@@ -252,8 +264,11 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         }
         const bool taught=round.entry && *round.entry;
         Check(timer && confirmed && hidden && returned && outcome && replied==round.reply &&
-              reading==bool(round.entry) && editors==unsigned(bool(round.entry))+unsigned(extend) &&
-              answers==(review?(extend?13u:12u):taught?10u:round.entry?3u:2u),"Wrong word chain ending");
+              reading==bool(round.entry) && editors==unsigned(round.entry && !decline)+unsigned(extend) &&
+              answers==(decline?2u+round.decline_choice:review?(extend?13u:12u):taught?10u:round.entry?3u:2u),
+              "Wrong word chain ending");
+        if(decline) Check(!submitted && talk.learned_word_serial()==serial && !words.HasField(row,0),
+                          "Refusing a word chain reserved or taught a word");
         if(taught) Check(words.FieldText(row,2)==expected,"Word chain lost the new reading");
         if(review) Check(warning && deferred==!extend && !submitted && words.FieldText(row,1)==mixed &&
                          bool(words.FieldInt(row,0)&0x2000)==extend,"Wrong reading rejection or dictionary row");
@@ -261,7 +276,7 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         for(unsigned id=163;id<=row;++id) Check(!(words.FieldInt(id,11)&2),"Word still marked after the invitation");
         RecordProgram(seen,*trace);
         if(compare) {
-            Check(panels==15,"Missing an opening or loss speech frame");
+            Check(panels==(decline?11u:15u),"Missing an opening or result speech frame");
             for(unsigned tick=0;tick<120 && talk.visible();++tick)
                 talk.Step(0,true,true,&font);
             Check(talk.error().empty() && !talk.visible() && talk.lines().empty(),

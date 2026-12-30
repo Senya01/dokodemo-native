@@ -5379,3 +5379,7 @@ Two controlled invitations take the alternative to the news bulletin. The test c
 ## Usagi’s August destination
 
 The August selector runs against an existing room fixture. Both opening replies lead to refusal, a cancelled reservation or a new place. Four uses of the new word and the early and complete script returns are checked.
+
+## Declining after the opening word
+
+Toro can hear a direct refusal or explain the prompt before the player declines. Each route checks the closing text, return and absence of an editor or new dictionary row. This is the single-player invitation.
