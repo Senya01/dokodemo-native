@@ -5191,3 +5191,7 @@ The same diary caption occupies 224 and 250 pixels with the two tested names. Bo
 ## Gift catalogue captions
 
 The widest opening title measures 183 pixels. The catalogue scan reaches 255 pixels with the test word inserted. The selected long description and two neighboring entries keep their title and description pixels inside the expected regions. Removing the last glyph changes the rendered description.
+
+## Visibility on the way back inside
+
+During the sampled return, the door frame briefly obscures most of each resident. At the middle position 176 pixels of Toro and 636 of Suzuki remain visible. At the last sample, 2,069 and 3,620 are visible. The test compares the room, character and combined frame while checking the live tracking camera and obstacle bounds.

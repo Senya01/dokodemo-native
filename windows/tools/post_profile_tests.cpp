@@ -527,6 +527,70 @@ void CheckPostureSelection() {
     }
 }
 
+// Keep the control pose and the scene on the same update. In the home
+// doorway a wall can mask the actor without blocking the scripted path.
+struct DoorReturnFrames {
+    dokodemo::gameplay::RoomCameraState camera;
+    unsigned samples=0;
+    std::uint64_t doorway_pose=0,doorway_hidden=0;
+    void Observe(unsigned species,const dokodemo::gameplay::ColdRoomActor& actor,
+                 const dokodemo::gameplay::RoomMesh& background,
+                 const dokodemo::gameplay::RoomObjectMotions& objects) {
+        using namespace dokodemo::gameplay;
+        const auto p=actor.position();
+        camera.Move(p,false,false,false,false);
+        Require(actor.FrameCamera(camera),"Missing live return framing");
+        if(actor.command()!=167 || samples==3) return;
+        // ASC167 goes straight from point 10 to point 9. There is no
+        // GAME17 routing on this leg. Probe the actual root separately.
+        Require(!background.InsideRectangularObstacle(p) &&
+                background.DirectActorRoute({2820.f,-27.f},p),"Blocked home doorway root");
+        const float target[]{2820.f,species?2240.f:2320.f,1830.f};
+        if(std::abs(p[0]-target[samples])>.01f) return;
+        Require(std::abs(p[1]+27.f)<.01f,"Changed doorway path");
+        const auto view=RoomCamera(camera.ViewX(),camera.ViewZ(),camera.ViewFov());
+        const auto clips=objects.HomeClips(0,13*216000+3600,actor.light_on(),0);
+        const auto render=[&](bool room,bool walker) {
+            constexpr std::array<float,16> identity{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+            std::vector<std::uint8_t> v(2*1024*1024);
+            auto lighting=background.Lighting(clips);
+            RoomDrawQueue layers;
+            lighting.queue=&layers;
+            if(room) Require(background.Draw(clips,identity,view,v,0,&lighting),"Missing doorway mesh");
+            if(walker) Require(actor.Draw(view,v,0,&lighting),"Missing doorway pose");
+            Require(layers.Draw(v,0,nullptr),"Incomplete doorway layers");
+            return v;
+        };
+        const auto room=render(true,false),pose=render(false,true),both=render(true,true);
+        const auto depth=[](const auto& v,unsigned pixel) {
+            std::uint16_t d;
+            std::memcpy(&d,v.data()+8*512*272+2*pixel,sizeof(d));
+            return d;
+        };
+        std::uint64_t total=0,visible=0,hidden=0;
+        for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+            const unsigned pixel=y*512+x,at=4*pixel;
+            const auto body=depth(pose,pixel);
+            if(!body) continue;
+            ++total;
+            const bool changed=!std::equal(room.begin()+at,room.begin()+at+3,both.begin()+at);
+            visible+=changed;
+            hidden+=!changed && depth(room,pixel)>body;
+        }
+        std::cout<<"Door return actor "<<species<<" root "<<p[0]<<" eye "<<camera.ViewX()
+                 <<" pose "<<total<<" visible "<<visible<<" hidden "<<hidden<<std::endl;
+        Require(total && visible,"Resident disappeared during the open-door return");
+        if(samples==1) {
+            Require(hidden>0 && hidden<total,"Missing partial doorway occlusion");
+            doorway_pose=total;
+            doorway_hidden=hidden;
+        } else if(samples==2) {
+            Require(hidden*doorway_pose<doorway_hidden*total,"Doorway still masks the returning resident");
+        }
+        ++samples;
+    }
+};
+
 void NaturalTimedControls(const std::filesystem::path& game) {
     using namespace dokodemo::gameplay;
     using State=RoomActivityPhase::State;
@@ -554,6 +618,8 @@ void NaturalTimedControls(const std::filesystem::path& game) {
             phase.ReturnToRoom(now,0,rng);
             RoomObjectMotions motions;
             std::vector<unsigned> issued,started,pairs;
+            DoorReturnFrames doorway;
+            const bool capture=species<2 && seed==168;
             for (unsigned i=0;i<3500 && phase.state()!=State::select;++i) {
                 if (!actor.Advance(now)) throw std::runtime_error(actor.error());
                 if (auto cmd=actor.started_activity()) started.push_back(*cmd);
@@ -561,6 +627,7 @@ void NaturalTimedControls(const std::filesystem::path& game) {
                     motions.Select(unsigned(pair));
                     pairs.push_back(unsigned(pair));
                 }
+                if(capture) doorway.Observe(species,actor,background,motions);
                 motions.Advance(background);
                 phase.Advance(now,{2,actor.light_on(),0,0,actor.source_field50(),actor.source_field5c(),
                                   actor.source_flag25a(),actor.started_activity(),actor.command_ready()},rng);
@@ -571,6 +638,7 @@ void NaturalTimedControls(const std::filesystem::path& game) {
                     issued.push_back(*cmd);
                 }
             }
+            if(capture) Require(doorway.samples==3,"Missing an ASC167 return pose");
             const unsigned last=seed==168 ? 171 : 168;
             std::cout << "Timed room actor " << species << " ASC";
             for (unsigned command:started) std::cout << ' ' << command;
