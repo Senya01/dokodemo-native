@@ -2440,6 +2440,48 @@ def read_pose_checks(actor, found, entries, samples, cameras):
     return fields
 
 
+SIDE_FIELDS = ("samples", "clipped", "lost", "first", "last", "adjusted", "peak_tenths")
+SIDE_TRACES = {
+    "Toro": "cc36a592c9f6dace502a29ead225e471375cd5559608ac2b0c664dfab50725ba",
+    "Robo": "c4db120e1d4d9c4572d88f3e863625e4ce224d398210eca17ae670d31546526c",
+    "Usagi": "3fc9e9defcd0c12ef2a66355ef34a8ff30f1d54eda3aef1ec2a8f8b0effc25fb",
+    "Inu": "f75c7376df2f572e713edb9c5aa8d64154e375820e19dfa44b4c6a824559673a",
+    "Kaeru": "d726c2d00e3f12b3c32a3041b656717112267b395155e5ebbd60cbec2595b84d",
+}
+
+
+def pack_walk_sides(walks, sides):
+    require(len(sides) == 40 and len(walks) == 20, "Incomplete horizontal pose samples")
+    fields = {}
+    for i, row in enumerate(sides):
+        scene, mode, *values = row
+        require(type(scene) is int and scene == i//2 and mode == ("wide", "follow")[i % 2] and
+                len(values) == len(SIDE_FIELDS) and all(type(n) is int and n >= 0 for n in values),
+                "Missing or unordered horizontal pose")
+        samples, clipped, lost, first, last, adjusted, peak = values
+        motion = walks[scene]
+        require(motion["frames"]//2 <= samples <= motion["steps"] and
+                clipped <= adjusted <= samples and 0 < first < last < 479 and
+                lost >= clipped and bool(lost) == bool(clipped) and (adjusted or not peak),
+                "Invalid horizontal pose extent")
+        for field, value in zip(SIDE_FIELDS, values, strict=True):
+            fields[f"side_{scene}_{mode}_{field}"] = value
+    return fields
+
+
+def read_walk_sides(actor, found, cameras):
+    pairs = []
+    for scene, camera in enumerate(cameras):
+        camera["sides"] = {}
+        for lens in ("wide", "follow"):
+            data = {field: found.get(f"side_{scene}_{lens}_{field}") for field in SIDE_FIELDS}
+            pairs.append((scene, lens, *data.values()))
+            camera["sides"][lens] = data
+    fields = pack_walk_sides([c["sequence"] for c in cameras], pairs)
+    require(digest(pairs) == SIDE_TRACES[actor], f"Changed {actor} horizontal framing trace")
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2502,6 +2544,9 @@ def activity_tables(tests, *, current=True):
         if current or any(k.startswith(("pose_", "sequence_")) for k in found):
             require(bool(cameras), "Near views require camera samples")
             fields.update(read_pose_checks(actor, found, entries, samples, cameras))
+        if current or any(k.startswith("side_") for k in found):
+            require(cameras and all("sequence" in c for c in cameras), "Side checks require continuous walks")
+            fields.update(read_walk_sides(actor, found, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

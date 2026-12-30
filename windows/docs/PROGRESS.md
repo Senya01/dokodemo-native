@@ -4287,3 +4287,7 @@ Two runs checked the same nine moving poses across five destinations with the sc
 The scene jobs use two translated projections at the original pixel scale. Together the two strips show columns from −240 through 719. The check covers the same cadence as the height samples, every update with less than 660 units to either side in the earlier projection, and every new lateral adjustment. That last group includes the movement in scene 19, even when the actor's root stays near the centre.
 
 Of 49,320 Wide samples, 10 lost pixels in the earlier projection. Follow lost pixels in 855 of 63,626 samples. All 112,946 adjusted actor layers fit, including the samples where the side correction was zero. Background occlusion is checked separately on the nine matched views.
+
+## Side clearance by destination
+
+The run record keeps Wide and Follow separate for all five companions and twenty scenes. It checks the number of sampled layers against the continuous run, the count of earlier cuts against the adjusted frames, the measured first and last columns, and the largest projected change of the correction. A per-character digest binds all forty records in scene and camera order. Replay checks rejected 1,400 individual counter changes and five missing groups. Older reports without these samples still open without showing side results.

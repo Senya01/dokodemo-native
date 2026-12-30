@@ -1293,6 +1293,28 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack_greetings({}, greeting_lines(lines))
 
+    def test_walking_side_limits(self):
+        from native_verification import pack_walk_sides
+        from record_native_run import side_lines
+
+        motion = [{"frames": 34, "steps": 443} for _ in range(20)]
+        lines = [f"Walk sides {i} {lens} 22 3 19 2 477 5 17"
+                 for i in range(20) for lens in ("wide", "follow")]
+        pairs = side_lines(lines)
+        result = pack_walk_sides(motion, pairs)
+        self.assertEqual(len(result), 280)
+        self.assertEqual(result["side_19_follow_clipped"], 3)
+        self.assertEqual(result["side_0_wide_lost"], 19)
+        for incomplete in (pairs[:-1], pairs + pairs[-1:], pairs[::-1]):
+            with self.assertRaises(ValueError):
+                pack_walk_sides(motion, incomplete)
+        for i, value in ((0, 0), (1, "other"), (2, 16), (2, 444), (3, 6), (3, 0),
+                         (4, 2), (5, 0), (5, 477), (6, 479), (7, 23), (8, -1), (8, True)):
+            changed = list(pairs[-1])
+            changed[i] = value
+            with self.subTest(field=i, value=value), self.assertRaises(ValueError):
+                pack_walk_sides(motion, pairs[:-1]+[tuple(changed)])
+
     def test_walking_height_limits(self):
         from native_verification import pack_pose_checks
         from record_native_run import pose_lines
