@@ -4735,3 +4735,7 @@ Two keyboard lessons teach different people with the same reading, one in hiraga
 ## Reading and spelling during the invitation
 
 A keyboard choice of katakana keeps its hiragana reading. The invitation must display the selected spelling. The test also follows the reply and the restoration of temporary word marks.
+
+## An item removed before the next conversation
+
+After twelve changed opinions, the test teaches one preferred item and checks its subtype in the reply. Removing that item leaves seventeen eligible starting words. The next reply uses the other subtype. The empty lookup remains unobserved.

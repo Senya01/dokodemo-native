@@ -67,6 +67,13 @@ void StartingPreference(const gameplay::RoomTalkState& original,const gameplay::
               uses.front().field==1 && uses.front().local==1,
               "The lookup or the displayed word ignored the rating");
         probe.Expect(line,std::string(words.FieldText(row,1)));
+        if(!species) {
+            // The later BI63 checks subtype bit 4 on the selected row.
+            const bool special=(words.FieldInt(row,8)&4)!=0;
+            Check(probe.messages.count(0x22ff0)==unsigned(special) &&
+                  probe.messages.count(0x23045)==unsigned(!special),
+                  "Toro replied about a different kind of item");
+        }
     };
     const Answers fourth{3};
     for(unsigned row:preferred) {
@@ -79,6 +86,43 @@ void StartingPreference(const gameplay::RoomTalkState& original,const gameplay::
     for(unsigned i=0;i<all.size();++i) {
         Check(!words.MatchesPredicate(all[i],extra),"A positive starting word remained");
         visit(unsigned(all.size()),i,all[i]);
+    }
+    if(!species) {
+        // Fork each draw from the same resident. The notebook can remove
+        // the only preferred word, but the original 17 remain eligible.
+        const Answers item{12,1};
+        capacity_test::Lesson(talk,body,font,0,163,false,13,&item);
+        words.BeginConversation();
+        Check(words.CountMatches(primary)==18 && words.MatchesPredicate(163,primary) &&
+              words.MatchesPredicate(163,extra) && (words.FieldInt(163,8)&4),
+              "Lesson did not add the only preferred item");
+        visit(1,0,163);
+
+        gameplay::RoomNotebook memo;
+        const auto press=[&](unsigned key) { memo.Step(0); memo.Step(key); };
+        memo.Open(words,0);
+        press(0x80);
+        Check(memo.list_ready() && memo.tab()==13 && memo.count()==1 &&
+              memo.selected_item()->row==163 && !memo.selected_item()->protected_word,
+              "Date list did not isolate the new lesson");
+        press(0x2000);
+        for(unsigned i=0;i<30 && !memo.actions_ready();++i) memo.Step(0);
+        Check(memo.actions_ready(),"Item actions did not open");
+        press(0x40);
+        press(0x2000);
+        for(unsigned i=0;i<60 && memo.active_delete_choice()<0;++i) memo.Step(0);
+        Check(memo.active_delete_choice()==0,"No item deletion confirmation");
+        press(0x2000);
+        for(unsigned i=0;i<60 && !memo.deletion_pending();++i) memo.Step(0);
+        Check(memo.deletion_pending(),"Notebook did not request removal of the item");
+        memo.FinishDeletion(words);
+        Check(memo.list_ready() && !memo.count() && !words.HasField(163,0) &&
+              words.CountMatches(primary)==all.size() && !(words.FieldInt(all.front(),8)&4),
+              "Deleting the lesson changed the starting item pool");
+        press(0x4000);
+        memo.Step(0);
+        Check(!memo.visible(),"Notebook did not close");
+        visit(unsigned(all.size()),0,all.front());
     }
     std::cout<<"Starting preference actor "<<species<<" opinions "<<preferred.size()
              <<" final 1 fallback "<<all.size()<<'\n';
