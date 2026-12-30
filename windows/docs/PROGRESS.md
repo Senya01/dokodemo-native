@@ -4401,3 +4401,7 @@ A slot can still be absent when the menu reads the volume again at 34130. A resu
 ## Before the first opening frame
 
 The startup probe at 191E4 now follows 19224 and waits for confirmation before entering the title. The boot and menu strings come from two separate sets of matching BOOT records. The test holds Circle through 330 updates of the first warning, checks its text, dismisses it with a new press and compares all 319 RGB frames against the existing opening reference. One volume recovers by the menu, another stays below 800 KiB and warns again. Together with the five menu cases all seven reach the character carousel without creating a save. Windows uses the reported available bytes even above 4 GiB. This checks controlled readings on a real empty installation, without filling a disk.
+
+## Returning from the character carousel
+
+Back resets the profile at 30E70. It does not change the mounted volume. All seven cases now enter the carousel twice, with the same menu decision on each visit. The tests count two storage queries, eight visible warnings across boot and both menu visits, fourteen carousel entries and seven arrivals at the nickname keyboard. No profile is adopted.

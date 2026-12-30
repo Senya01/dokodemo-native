@@ -114,44 +114,59 @@ void check_empty_slot_space(const Path& root) {
                   "11eb58db8aa3028a161138fb59546362c89d96b2157f5606fc685702ba27120d",
                   "First notice leaked into the opening sequence");
         }
-        settle(0);
-        check(probes==2 && !title.space_notice_requested(),"Missed the independent menu read");
-        step(down);
-        step();
-        check(title.menu_variant()==1 && !boot.RequestedEffects(),"Continue appeared in an empty installation");
-        step(circle);
-        if (bytes<enough) {
-            check(boot.RequestedEffects()==confirm && title.space_notice_requested() &&
-                  !title.bgm_fade_requested(),"Missing storage notice or early exit");
-            step(circle);
-            check(boot.RequestedEffects()==open,"Notice opening sound");
-            for (unsigned i=0;i<16;++i) step(circle);
-            check(title.space_notice_requested() && title.panel()==0,"Held confirm dismissed the notice");
-            check_space_text(boot);
-            ++prompts;
-            step(cross);
-            step(right|circle);
-            check(title.space_notice_requested() && !boot.RequestedEffects(),"Hidden choice accepted input");
+        const auto choose=[&] {
+            settle(0);
+            check(probes==2 && !title.space_notice_requested(),"Missed the independent menu read");
+            step(down);
             step();
+            check(title.menu_variant()==1 && !boot.RequestedEffects(),"Continue appeared in an empty installation");
             step(circle);
-            check(boot.RequestedEffects()==(confirm|close),"Storage notice did not accept fresh confirm");
-            for (unsigned i=0;i<20 && title.space_notice_requested();++i) step();
-            check(!title.space_notice_requested() && boot.RequestedEffects()==1u &&
-                  title.bgm_fade_requested(),"Storage notice did not return to selection");
-        } else {
-            check(!title.space_notice_requested() && boot.RequestedEffects()==(confirm|1u) &&
-                  title.bgm_fade_requested(),"At least 800 KiB must allow direct selection");
-        }
-        settle(2);
-        check(!title.replacing_slot() && !title.overwrite_requested() && !title.clock_notice_requested() &&
-              !title.title_complete() && probes==2 && !std::filesystem::exists(root/"savedata"),
-              "New selection used a slot operation");
-        ++arrivals;
+            if (bytes<enough) {
+                check(boot.RequestedEffects()==confirm && title.space_notice_requested() &&
+                      !title.bgm_fade_requested(),"Missing storage notice or early exit");
+                step(circle);
+                check(boot.RequestedEffects()==open,"Notice opening sound");
+                for (unsigned i=0;i<16;++i) step(circle);
+                check(title.space_notice_requested() && title.panel()==0,"Held confirm dismissed the notice");
+                check_space_text(boot);
+                ++prompts;
+                step(cross);
+                step(right|circle);
+                check(title.space_notice_requested() && !boot.RequestedEffects(),"Hidden choice accepted input");
+                step();
+                step(circle);
+                check(boot.RequestedEffects()==(confirm|close),"Storage notice did not accept fresh confirm");
+                for (unsigned i=0;i<20 && title.space_notice_requested();++i) step();
+                check(!title.space_notice_requested() && boot.RequestedEffects()==1u &&
+                      title.bgm_fade_requested(),"Storage notice did not return to selection");
+            } else {
+                check(!title.space_notice_requested() && boot.RequestedEffects()==(confirm|1u) &&
+                      title.bgm_fade_requested(),"At least 800 KiB must allow direct selection");
+            }
+            settle(2);
+            check(!title.replacing_slot() && !title.overwrite_requested() && !title.clock_notice_requested() &&
+                  !title.title_complete() && probes==2 && !std::filesystem::exists(root/"savedata"),
+                  "New selection used a slot operation");
+            ++arrivals;
+        };
+        choose();
+        const unsigned first_prompts=prompts-prior_menu;
+        // 30E70 resets the profile when returning from the carousel.
+        // On the same mounted volume the last status at +128 still applies.
+        step(cross);
+        check(boot.RequestedEffects()==(1u<<5),"Carousel did not take Back");
+        choose();
+        const unsigned repeated=prompts-prior_menu-first_prompts;
+        check(first_prompts==repeated,"Back changed the media result");
+        step(circle);
+        for (unsigned i=0;i<240 && !title.nickname_requested();++i) step();
+        check(title.nickname_requested() && title.panel()==3 && probes==2 &&
+              !std::filesystem::exists(root/"savedata"),"Did not reach the nickname keyboard");
         std::cout << "Title capacity bytes " << first << ' ' << bytes
-                  << " probes " << probes << " prompts " << cold-prior_cold << ' ' << prompts-prior_menu
-                  << " panel " << title.panel() << '\n';
+                  << " probes " << probes << " prompts " << cold-prior_cold << ' ' << first_prompts
+                  << ' ' << repeated << " panel " << title.panel() << '\n';
     }
-    check(cold==2 && prompts==3 && arrivals==7,"Incomplete title space cases");
+    check(cold==2 && prompts==6 && arrivals==14,"Incomplete title space cases");
     std::cout << "Title storage boot " << cold << " logos 319 menu " << prompts
               << " strokes 2369 selections " << arrivals << '\n';
 }
