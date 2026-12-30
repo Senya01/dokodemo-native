@@ -2083,6 +2083,67 @@ def read_approaches(entries, fields):
     return result
 
 
+# Release ticks and approach ticks, in source row and ascending mood order.
+# These are test observations. The first matching period and setup stay fixed.
+MOOD_TRACES = {
+    "Toro": "60a7d4082b0060184f269aa145c3734d42e9c533b409d26f301148e85396bfba",
+    "Robo": "baabdb5a821c72e5c3050fef3bbdf2b3d3612645c67b0c720143b29dba65d20f",
+    "Usagi": "0cfc08da08f0809c8becb19a1da20f0ad1ddb69e55facbc659dff1d5c54a0d16",
+    "Inu": "bb9935f059b73123894faf408820ed2c800c2e94ebdcd836ba0c11845b4d406c",
+    "Kaeru": "691fe3db2325197441c94648c477564c63cd9143a4e2c6a752d7c27237de6b22",
+}
+
+
+def pack_activity_moods(rows):
+    # The receipt accepts integer counters. Eight six-bit masks or two
+    # (13-bit release, 12-bit approach) pairs fit in one exact JS integer.
+    counts = {}
+    trial = 0
+    for i, group in enumerate(rows):
+        mask = 0
+        for mood, ready, approach in group:
+            require(type(mood) is type(ready) is type(approach) is int and
+                    0 <= mood < 6 and (1 << mood) > mask and
+                    1 <= ready <= 7970 and 0 <= approach <= 2500, "Invalid activity mood or timing")
+            mask |= 1 << mood
+            key = f"mood_time_{trial//2}"
+            counts[key] = counts.get(key, 0) | (ready*4096 + approach) << (25*(trial%2))
+            trial += 1
+        require(mask, "Empty activity mood row")
+        key = f"mood_mask_{i//8}"
+        counts[key] = counts.get(key, 0) | mask << (6*(i%8))
+    return counts
+
+
+def read_activity_moods(length, found):
+    fields = {k: v for k, v in found.items() if k.startswith(("mood_mask_", "mood_time_"))}
+    require(all(type(v) is int and 0 <= v < 1 << 50 for v in fields.values()), "Invalid packed mood data")
+    rows = []
+    trial = 0
+    for i in range(length):
+        mask = fields.get(f"mood_mask_{i//8}", 0) >> (6*(i%8)) & 63
+        group = []
+        for mood in range(6):
+            if mask & (1 << mood):
+                word = fields.get(f"mood_time_{trial//2}", 0)
+                ready, approach = divmod(word >> (25*(trial%2)) & ((1 << 25)-1), 4096)
+                group.append([mood, ready, approach])
+                trial += 1
+        rows.append(group)
+    require(pack_activity_moods(rows) == fields, "Missing or extra activity mood bits")
+    return rows, fields
+
+
+def activity_mood_summary(entries, rows):
+    return dict(mood_plays=sum(map(len, rows)),
+                mood_approaches=sum(len(group)*(3 if scene else 1)
+                                    for (scene, _, _), group in zip(entries, rows, strict=True)),
+                mood_separate=sum(len(group) for (_, _, setup), group in zip(entries, rows, strict=True)
+                                  if setup == -1),
+                mood_ready_changed=sum(len({r for _, r, _ in group}) > 1 for group in rows),
+                mood_approach_changed=sum(len({a for _, _, a in group}) > 1 for group in rows))
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2123,10 +2184,17 @@ def activity_tables(tests, *, current=True):
         paths = read_approaches(entries, found)
         require(digest(paths) == APPROACH_TRACES[actor], f"Changed {actor} conversation paths")
         fields.update(pack_approaches(paths))
+        timings = []
+        if current or any(k.startswith("mood_") for k in found):
+            timings, packed = read_activity_moods(length, found)
+            require(digest(timings) == MOOD_TRACES[actor], f"Changed {actor} activity timings")
+            fields.update(packed)
+            totals.update(activity_mood_summary(entries, timings))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")
-        result[actor] = dict(rows=entries, paths=paths, filters=[dict(zip(ACTIVITY_FILTERS, x)) for x in filters])
+        result[actor] = dict(rows=entries, paths=paths, moods=timings,
+                             filters=[dict(zip(ACTIVITY_FILTERS, x)) for x in filters])
     return result
 
 

@@ -1235,6 +1235,36 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             next(filter_summary([(0, 7, 0, 2, 64, 1, 1)]))
 
+    def test_activity_mood_times_preserve_last_bit_and_sparse_masks(self):
+        from native_verification import pack_activity_moods, read_activity_moods
+        from record_native_run import activity_mood_lines
+
+        rows = [(0, 331, 0), (12, 340, 842), (7, 443, -1)]
+        trace = ["T", "TTTWDW", "DDD"]
+        log = ["Activity moods 1 340 L 3.7970.W2500D2500W2500", "Activity moods 2 443 S 5.615.D20D20D20",
+               "Activity moods 0 331 L 0.1.T0 3.180.T22 5.120.T6"]
+        results = activity_mood_lines(rows, trace, log)
+        self.assertEqual(results, [[[0, 1, 0], [3, 180, 22], [5, 120, 6]], [[3, 7970, 2500]], [[5, 615, 20]]])
+        fields = pack_activity_moods(results)
+        self.assertEqual(read_activity_moods(3, fields)[0], results)
+        for key in fields:
+            bad = fields.copy()
+            del bad[key]
+            with self.assertRaises(ValueError):
+                read_activity_moods(3, bad)
+        for changes in (dict(mood_mask_1=0), dict(mood_time_2=True), dict(mood_time_2=1 << 25),
+                        dict(mood_mask_0=1 << 20)):
+            with self.assertRaises(ValueError):
+                read_activity_moods(3, dict(fields, **changes))
+        for token, altered in (("3.7970", "3.7971"), ("3.7970", "6.200"), ("340 L", "340 S"),
+                               ("W2500", "T10"), ("D2500", "D2501"), ("D2500", "D2000"),
+                               ("3.7970", "3.0"), ("3.7970", "3.0797"), ("1 340", "0 340")):
+            with self.subTest(altered=altered), self.assertRaises(ValueError):
+                pack_activity_moods(activity_mood_lines(rows, trace, [log[0].replace(token, altered), *log[1:]]))
+        for trial in (log[1:], log + log[:1], [log[2]+" 5.101.T6", *log[:2]]):
+            with self.assertRaises(ValueError):
+                pack_activity_moods(activity_mood_lines(rows, trace, trial))
+
     def test_activity_moods_need_all_commands_times_and_backgrounds(self):
         from test_room_activity_paths import check_mood_paths
 

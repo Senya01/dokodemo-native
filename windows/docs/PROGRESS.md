@@ -4117,3 +4117,7 @@ With the previous include order, both MSVC probes picked the old headers in the 
 ## What changes with the companion's mood
 
 The five scene tests ran each row at every mood allowed by the original mask. That made 14,579 trials and 42,329 approaches with the background variants. The selector used the live actor state in 14,539 trials, including the seated and walking setups. The other 40 trials cover 20 rows that require previous activity 62. The idle selector rejected those rows, so the tests exercise selection and playback separately. Each trial waits for the actor, checks a repeat request and follows the approaches after a fixed pause. The comparison holds the other inputs fixed. Two builds returned the same timings for all 7,318 rows.
+
+## Activity and conversation timing for each mood
+
+The report keeps the time until a motion releases the actor and the time to approach a conversation, both in game updates. Changing the mood changed the first time on 1,761 rows and the second on 2,154. The sets overlap. Every approach kept the route type recorded for that setup. All three background variants of each destination agreed on elapsed time. The reader rejects missing trials, a different command, an unmarked separate probe or a changed timing. Earlier reports remain readable without mood data.

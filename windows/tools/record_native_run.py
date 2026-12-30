@@ -23,6 +23,7 @@ from native_verification import (
     FIRST_MOVES, first_move_ticks, pack_moves,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
+    pack_activity_moods, activity_mood_summary,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1705,6 +1706,39 @@ def activity_routes(entries, lines, actor):
     return routes
 
 
+def activity_mood_lines(entries, routes, lines):
+    """Match the approach after the actual preparation for this row."""
+    groups = [[] for _ in entries]
+    for line in lines:
+        if not line.startswith("Activity moods "):
+            continue
+        _, _, index, command, status, *outcomes = line.split()
+        require(index.isdecimal() and len(index) <= 4 and int(index) < len(entries) and outcomes, "Missing activity mood trial")
+        i = int(index)
+        scene, expected, setup = entries[i]
+        require(not groups[i] and str(i) == index and command == str(expected) and
+                status == ("S" if setup == -1 else "L"), "Duplicate mood row or incorrect activity source")
+        # For a walking setup the old trace has both an idle and a prepared
+        # path. The mood walk starts from the prepared position.
+        path = routes[i][-(3 if scene else 1):]
+        for outcome in outcomes:
+            mood, ready, steps = outcome.split(".")
+            observed = re.findall(r"([TWD])([0-9]+)", steps)
+            require("".join(k+n for k, n in observed) == steps and
+                    "".join(k for k, _ in observed) == path, "Mood approach differs from the checked route")
+            # All three models of a destination agreed on elapsed ticks.
+            # Do not silently drop differences if that ever changes.
+            require(len({n for _, n in observed}) == 1, "Different arrival times across backgrounds")
+            require(re.fullmatch(r"0|[1-9][0-9]{0,3}", observed[0][1]), "Malformed arrival time")
+            arrival = int(observed[0][1])
+            require(all(0 <= arrival <= 256 if k == "T" else 1 <= arrival <= 2500 for k in path),
+                    "Outside mood approach deadline")
+            require(len(mood) == 1 and mood in "012345" and re.fullmatch(r"[1-9][0-9]{0,3}", ready),
+                    "Malformed activity timing")
+            groups[i].append([int(mood), int(ready), arrival])
+    return groups
+
+
 def activity_details(name, output, summary):
     """Match the actor walk to each row in the original activity table."""
     entries = []
@@ -1773,6 +1807,9 @@ def activity_details(name, output, summary):
                   walking_setups=sum(x[2] in walks for x in entries),
                   separate_rows=sum(x[2] == -1 for x in entries),
                   filter_combinations=sum(x[1] for x in filters), nonempty_lists=sum(x[2] for x in filters))
+    trials = activity_mood_lines(entries, routes, lines)
+    record.update(pack_activity_moods(trials))
+    record.update(activity_mood_summary(entries, trials))
     activity_tables({name: {"state": "passed", "observations": record}})
     return record
 
