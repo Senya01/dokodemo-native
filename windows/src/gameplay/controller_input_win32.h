@@ -3,6 +3,7 @@
 #include "controller_input.h"
 
 #include <bitset>
+#include <optional>
 
 namespace dokodemo::gameplay {
 
@@ -33,7 +34,8 @@ public:
     std::uint32_t Read(WindowsKeyboard& keyboard, std::optional<std::uint32_t> pad_buttons);
 private:
     ControllerButtonLatch pad_;
-    std::uint32_t last_ = 0, before_reset_ = 0, pending_ = 0;
+    std::uint32_t last_ = 0, before_reset_ = 0;
+    std::optional<std::uint32_t> pending_; // A deferred neutral sample separates two taps.
 };
 
 // Samples one explicitly selected XInput user (0..3). Scheduling remains

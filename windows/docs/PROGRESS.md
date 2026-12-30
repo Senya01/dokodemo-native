@@ -5303,3 +5303,7 @@ The test places gifts 98 and 47 with wallpaper 117. It compares visible RGB afte
 ## Kuro at the door
 
 On day 13, Kuro appeared behind the television for three updates. The actor now waits to draw until command 280 writes its entrance position. His script, sounds and camera still advance. The left corner stayed clear with both menu exits. The two hall images at the first response and 21 updates later matched the earlier render in all 130,560 pixels each.
+
+## Back after a deferred arrow
+
+A quick Right tap after focus returned could consume a later Escape. The input latch now retains each sample in order, including a neutral sample between taps. Two neutral updates clear the delay. The controller test checks separate and simultaneous inputs in Options and the diary, and two Right presses from different sources. The test uses mapped inputs without a focus change on the desktop.

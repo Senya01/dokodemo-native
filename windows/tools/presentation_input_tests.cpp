@@ -3,6 +3,7 @@
 #include "gameplay/profile_date.h"
 #include "gameplay/nickname_owner.h"
 #include "gameplay/room_options.h"
+#include "gameplay/room_notebook_diary.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -237,6 +238,73 @@ void CheckOptionsReversal() {
     Require(keys.Read()==0x50 && !keys.Read(),"Two completed taps changed or repeated");
 }
 
+void CheckFocusOverlays() {
+    const auto right = MapXInputGamepad(XINPUT_GAMEPAD_DPAD_RIGHT,0,0).buttons;
+    const auto tap = [](WindowsKeyboard& keys,unsigned key) {
+        const int flags = key == VK_RIGHT ? 1 << 24 : 0;
+        Require(keys.Press(key,flags) && keys.Release(key,flags),"Overlay key mapping");
+    };
+    for (bool together : {false,true}) {
+        WindowsKeyboard keys;
+        WindowsButtonLatch input;
+        RoomOptions options;
+        RoomNotebookDiary diary;
+        options.Open(0);
+        diary.Open(0,2026,11,20,18);
+        // Feed the same samples to each owner at the end of its opening wipe.
+        const auto step = [&] {
+            const auto buttons = input.Read(keys,right);
+            options.Step(buttons,true);
+            diary.Step(buttons);
+        };
+        step();
+        Require(options.interactive() && diary.ready() && diary.page_count()==1,"Overlay opening");
+        input.Reset(keys);
+        tap(keys,VK_RIGHT);
+        if (together) tap(keys,VK_ESCAPE);
+        step(); // Publish the lost release. The old D-pad hold remains blocked.
+        Require(options.values()[0]==2 && diary.ready(),"Skipped focus release");
+        if (!together) tap(keys,VK_ESCAPE);
+        step(); // Right edits the slider and stops at the diary boundary.
+        Require(options.interactive() && options.values()[0]==3 && diary.ready() &&
+                options.TakeEffects()==std::vector<unsigned>{12,6} &&
+                diary.TakeEffects()==std::vector<unsigned>{12},"Wrong directional priority");
+        step();
+        if (together) {
+            Require(options.interactive() && options.values()[0]==3 && diary.ready() &&
+                    options.TakeEffects().empty() && diary.TakeEffects().empty(),
+                    "A simultaneous Back was replayed");
+        } else {
+            Require(options.closing() && options.values()[0]==2 && diary.closing() &&
+                    options.TakeEffects()==std::vector<unsigned>{5,12} &&
+                    diary.TakeEffects()==std::vector<unsigned>{5,12},
+                    "A deferred direction swallowed the next Back");
+        }
+    }
+
+    // A keyboard tap, one neutral observation, then a rearmed pad press.
+    // These are two physical sources of the same logical Right button.
+    WindowsKeyboard keys;
+    WindowsButtonLatch input;
+    RoomOptions options;
+    options.Open(0);
+    const auto step = [&](unsigned pad) { options.Step(input.Read(keys,pad),true); };
+    step(right);
+    input.Reset(keys);
+    tap(keys,VK_RIGHT);
+    step(0);
+    step(0);
+    step(right);
+    step(right);
+    Require(options.values()[0]==4 && options.TakeEffects()==std::vector<unsigned>{12,6,6},
+            "A deferred tap erased the release before the next pad press");
+    step(0);
+    step(0);
+    tap(keys,VK_ESCAPE);
+    step(0);
+    Require(options.closing(),"Input remained delayed after idle");
+}
+
 void CheckWindowsPad() {
     // Enumerate by input object bit. Each index ties an independent
     // physical position to the raw button consumed by 52DE4..52E70.
@@ -281,6 +349,7 @@ void CheckWindowsPad() {
     CheckBirthdayHandoff();
     CheckPhoneHandoff();
     CheckOptionsReversal();
+    CheckFocusOverlays();
     const auto low=MapXInputGamepad(0,-32768,32767), high=MapXInputGamepad(0,32767,-32768);
     Require(low.analog_x==0 && low.analog_y==0 && high.analog_x==255 && high.analog_y==255,
             "Wrong XInput endpoints or Y sign");

@@ -78,17 +78,21 @@ void WindowsButtonLatch::Reset(WindowsKeyboard& keyboard) {
     keyboard.Reset();
     pad_.Reset();
     before_reset_ = last_;
-    pending_ = 0;
+    pending_.reset();
 }
 
 std::uint32_t WindowsButtonLatch::Read(WindowsKeyboard& keyboard,
                                        std::optional<std::uint32_t> pad_buttons) {
-    auto sample = keyboard.Read() | pad_.Read(pad_buttons) | pending_;
-    pending_ = 0;
-    // Focus can leave and return between two updates. If a fresh keyboard
-    // tap would look like a hold, publish the release first and keep the
-    // entire new chord for the next update. The pad still needs neutral.
-    if (sample & before_reset_) {
+    auto sample = keyboard.Read() | pad_.Read(pad_buttons);
+    if (pending_) {
+        // Preserve the next observation separately, including releases.
+        // Combining two updates could make a direction consume a later Back.
+        const auto earlier = *pending_;
+        if (!earlier && !sample) pending_.reset();
+        else pending_ = sample;
+        sample = earlier;
+    } else if (sample & before_reset_) {
+        // Publish the lost release first. The pad still needs neutral.
         pending_ = sample;
         sample = 0;
     }
