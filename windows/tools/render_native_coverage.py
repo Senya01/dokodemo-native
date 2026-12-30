@@ -9,7 +9,7 @@ import re
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
 from native_verification import (ROOT, activity_tables, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections,
                                  CONTROLLER_BUTTONS, KEYBOARD_KEYS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
-                                 contact_endings, outing_lessons, program_summary, topic_condition_groups, topic_exit_groups, verification)
+                                 contact_endings, outing_lessons, program_summary, store_camera, topic_condition_groups, topic_exit_groups, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
 )
@@ -390,6 +390,7 @@ def build(boot=None, record=RUN, local=None):
     status["outing_lessons"] = outing_lessons(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["room_trips"] = trip_layout(run) if run and not status["stale"] and status["verified_targets"] else {}
     status["outing_cameras"] = outing_cameras(run["tests"]) if status["room_trips"] else []
+    status["store_camera"] = store_camera(run["tests"], current=False) if status["room_trips"] else {}
     status["guest_profiles"] = (guest_profile_layout(run["tests"]) if run and not status["stale"]
                                 and status["verified_targets"] else [])
     status["lesson_selectors"] = (selector_layout(run) if run and not status["stale"]

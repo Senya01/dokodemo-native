@@ -472,6 +472,11 @@ dialog #close {display:block}
 #track-frames .active .view-box {outline:1px solid var(--blue)}
 #track-walks {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
 #track-walks button {padding:4px 0}
+#store-check {grid-column:1/-1;border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
+#store-check .presses {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+#store-check .presses span {border-left:2px solid var(--line);padding-left:7px;color:var(--muted)}
+#store-check .presses span:nth-child(2) {border-color:var(--blue)}
+#store-check strong {display:block;color:var(--ink);font-size:16px}
 @media (forced-colors:active) {
   #track-frames .view-box {outline:1px solid CanvasText}
   #track-frames .view-box b {outline:2px solid Highlight}
@@ -2533,7 +2538,7 @@ dialog #close {display:block}
       $("#track-measure-label").hidden=!ready;
       const isFraming=()=>ready && measure.value==="framing";
       const corrections={none:"Unchanged",shift:"Framed",off:"Origin outside"};
-      function showFrames(row,actor) {
+      function showFrames(row,actor,scene) {
         frames.replaceChildren();
         const sample=row.framing;
         frames.hidden=!isFraming();
@@ -2554,6 +2559,21 @@ dialog #close {display:block}
           frames.append(figure);
         }
         frames.append(el("p","Activity "+sample.wide.command+" · Actor bounds in a 480 × 272 frame at the end of the walk."));
+        const store=v.store_camera;
+        if(actor!=="Toro" || scene!==17 || !store?.model) return;
+        const card=el("section"), steps=el("div",undefined,"presses");
+        card.id="store-check";
+        card.append(el("b","Store visit · Camera X before and after two presses of R"));
+        for(const [label,x] of [["Wide",store.wide],["Follow",store.follow],["Wide",store.back]]) {
+          const value=el("span",label);
+          value.append(el("strong",fmt(x)));
+          steps.append(value);
+        }
+        const report=el("a","View both visits");
+        report.href="#"+testId("game-out-and-back");
+        card.append(steps,el("p","Only the visit with a letter from a former resident unlocked follow. After one press, "+
+          fmt(store.rgb)+" of 130,560 pixels differed between visits. Both trips ended with activity "+store.home+" at home."),report);
+        frames.append(card);
       }
       let picked;
       function choose(item) {
@@ -2569,7 +2589,7 @@ dialog #close {display:block}
         $("#track-range").textContent="Actor X from "+fmt(row.left)+" to "+fmt(row.right)+
           " · "+fmt(row.updates)+" sampled updates";
         $("#track-test").href="#"+testId("game-"+actor.toLowerCase()+"-scene-jobs");
-        showFrames(row,actor);
+        showFrames(row,actor,scene);
         const chart=$("#track-compare");
         chart.replaceChildren();
         for(const [which,label] of [["wide","Wide"],["follow","Follow"]]) {
@@ -2659,6 +2679,16 @@ dialog #close {display:block}
             entry.button.focus();
           };
           walks.append(link);
+        }
+        if(v.store_camera?.model) {
+          const shop=el("button","Toro at the store","link");
+          shop.type="button";
+          shop.onclick=()=>{
+            const entry=choices.find(c=>c.actor==="Toro" && c.scene===17);
+            choose(entry);
+            entry.button.focus();
+          };
+          walks.append(shop);
         }
       }
       view.onchange=measure.onchange=paint;

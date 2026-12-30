@@ -4189,3 +4189,7 @@ The out-and-back test now adds two independent scene 17 visits to the original 1
 ## Recording both store views
 
 The new store record must match the model loaded for Toro in scene 17. It records the activity serial, the first observed frame, the three camera positions, the number of differing pixels in the middle frames and the return to a home activity. A missing, extra or malformed report cannot stand in for the two visits. Older reports remain readable without this independent check.
+
+## The store visit on the scene grid
+
+Under Windows framing, select Toro at the store to inspect scene 17. The actor bounds come from the controlled endpoint render. The separate store visit shows camera X before and after each press of R, the difference between the two matching frames and the next activity at home. Its link opens the out-and-back test. Reports without that check omit the shortcut and the card. The Windows guide now covers follow mode on outings.

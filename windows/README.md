@@ -27,9 +27,9 @@ from the game, release held keys and press them again after returning.
 ## Room camera
 
 After a previous resident has left a letter, press **R** or the right shoulder
-button during free play at home to follow your companion. Press it again for
-the wide view. A conversation returns to the wide view. The camera button
-has no effect in the first stay or while a menu is active.
+button during free play at home or on an outing to follow your companion.
+Press it again for the wide view. A conversation returns to the wide view.
+The button has no effect in the first stay or while a menu is active.
 
 ## Build
 
