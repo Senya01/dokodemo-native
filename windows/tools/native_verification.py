@@ -1305,6 +1305,39 @@ def near_walks(tests, *, current=True):
     return visits
 
 
+OUTING_GREETING_FIELDS = ("model", "command", "serial", "stop", "spoken", "visible", "ink", "right",
+                          "lines", "replies", "editors", "finished", "resumed", "next", "last", "home")
+
+
+def outing_greetings(tests, *, current=True):
+    """Compare two view modes on each of two independent outing routes."""
+    row = tests.get("game-out-and-back")
+    if not row or row.get("state") != "passed":
+        return {}
+    values = {k: v for k, v in row["observations"].items() if k.startswith("outing_greet_")}
+    if not current and not values:
+        return {}
+    require(all(type(v) is int for v in values.values()), "Invalid outing greeting")
+    result = {}
+    for scene, command, answers, edits in ((13, 838, 2, 0), (18, 986, 1, 1)):
+        visits = result[scene] = {}
+        for lens in ("wide", "follow"):
+            data = {k: values.pop(f"outing_greet_{scene}_{lens}_{k}", -1) for k in OUTING_GREETING_FIELDS}
+            require(data["model"] == 31+3*scene and data["command"] == command and
+                    data["serial"] > 1 and data["ink"] == 156 and 200 < data["right"] < 369 and
+                    data["visible"] >= 2 and data["lines"] > data["replies"] == answers and
+                    data["editors"] == edits, "Missing conversation or wrong greeting")
+            require(0 < data["stop"] < data["spoken"] < data["finished"] < data["resumed"] < data["last"] and
+                    0 < data["next"] <= 1294 and 0 < data["home"] <= 1294, "Missing activity after greeting")
+            visits[lens] = data
+        wide, follow = visits["wide"], visits["follow"]
+        require(wide["stop"] == follow["stop"] and wide["serial"] == follow["serial"] and
+                wide["right"] > follow["right"] and wide["spoken"]+2 == follow["spoken"],
+                "Mismatched outing cameras")
+    require(not values, "Unexpected outing greeting")
+    return result
+
+
 def roof_conversations(tests, *, current=True):
     """Two independent trips check framing between the approach and the next roof activity."""
     row = tests.get("game-out-and-back")
@@ -3702,6 +3735,7 @@ def validate_record(run, *, archived=False):
     store_camera(run["tests"], current=False)
     store_greeting(run["tests"], current=False)
     near_walks(run["tests"], current=False)
+    outing_greetings(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
@@ -3778,6 +3812,7 @@ def verification(root, features, plan, run=None, local=None):
         store_camera(results)
         store_greeting(results)
         near_walks(results)
+        outing_greetings(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])

@@ -4436,6 +4436,24 @@ def near_walk_measurements(output):
     return result
 
 
+def outing_greeting_measurements(output):
+    from native_verification import OUTING_GREETING_FIELDS
+
+    result = {}
+    keys = set()
+    for line in output.splitlines():
+        if line.startswith("Outing greeting"):
+            row = re.fullmatch(r"Outing greeting (13|18) ([01])" + r" (\d+)" * len(OUTING_GREETING_FIELDS), line)
+            require(row and row.groups()[:2] not in keys, "Invalid or repeated outing greeting")
+            keys.add(row.groups()[:2])
+            lens = "follow" if row[2] == "1" else "wide"
+            for name, value in zip(OUTING_GREETING_FIELDS, row.groups()[2:], strict=True):
+                result[f"outing_greet_{row[1]}_{lens}_{name}"] = int(value)
+    require(len(keys) == 4 and output.splitlines().count("4/4 outing greetings returned home") == 1,
+            "Incomplete outing greetings")
+    return result
+
+
 def roof_contact_measurements(output):
     rows = [line for line in output.splitlines() if
             line.startswith(("Contact ", "After contact ", "Roof contact ")) or "roof conversations returned" in line]
@@ -4500,6 +4518,7 @@ def travel_measurements(name, output):
         result.update(store_camera_measurements(output))
         result.update(store_greeting_measurements(output))
         result.update(near_walk_measurements(output))
+        result.update(outing_greeting_measurements(output))
     if name in ("game-named-outings", "game-named-outing-roofs"):
         label = "initial outing" if name == "game-named-outings" else "additional roof"
         require(output.splitlines().count(f"4/4 alternate actors passed the {label} route") == 1,

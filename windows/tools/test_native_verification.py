@@ -6684,6 +6684,38 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 store_greeting_measurements(malformed)
 
+    def test_outing_greeting_pairs(self):
+        from native_verification import outing_greetings
+        from record_native_run import outing_greeting_measurements
+
+        lines = [
+            "Outing greeting 13 0 70 838 2 1678 1696 2 156 366 10 2 0 2739 2800 837 3350 421",
+            "Outing greeting 13 1 70 838 2 1678 1698 2 156 295 10 2 0 2794 2855 818 3405 441",
+            "Outing greeting 18 0 85 986 6 2908 2926 2 156 351 6 1 1 3570 3631 981 4181 445",
+            "Outing greeting 18 1 85 986 6 2908 2928 2 156 345 5 1 1 3576 3637 983 4187 409",
+            "4/4 outing greetings returned home",
+        ]
+        values = outing_greeting_measurements("\n".join(reversed(lines)))
+
+        def run(obs):
+            return {"game-out-and-back": {"state": "passed", "observations": obs}}
+
+        self.assertEqual(len(values), 64)
+        self.assertEqual(outing_greetings(run({}), current=False), {})
+        self.assertEqual(outing_greetings(run(values))[18]["follow"]["home"], 409)
+        for key in values:
+            with self.assertRaises(ValueError):
+                outing_greetings(run({k: v for k, v in values.items() if k != key}))
+            with self.assertRaises(ValueError):
+                outing_greetings(run({**values, key: False}))
+        for label, n in (("13_wide_right", 473), ("13_follow_spoken", 1696),
+                         ("18_follow_editors", 0), ("18_wide_home", 0), ("13_extra", 7)):
+            with self.assertRaises(ValueError):
+                outing_greetings(run({**values, f"outing_greet_{label}": n}))
+        for invalid in (lines[1:], lines[:-1], lines+lines[:1]):
+            with self.assertRaises(ValueError):
+                outing_greeting_measurements("\n".join(invalid))
+
     def test_near_walk_counters(self):
         from native_verification import near_walks
         from record_native_run import near_walk_measurements
@@ -6763,6 +6795,11 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                      "Near walk 4 43 547 3 1562 535 858 408 5 2124",
                      "Near walk 10 61 732 12 4360 563 942 408 14 4922",
                      "2/2 near walks returned home",
+                     "Outing greeting 13 0 70 838 2 1678 1696 2 156 366 10 2 0 2739 2800 837 3350 421",
+                     "Outing greeting 13 1 70 838 2 1678 1698 2 156 295 10 2 0 2794 2855 818 3405 441",
+                     "Outing greeting 18 0 85 986 6 2908 2926 2 156 351 6 1 1 3570 3631 981 4181 445",
+                     "Outing greeting 18 1 85 986 6 2908 2928 2 156 345 5 1 1 3576 3637 983 4187 409",
+                     "4/4 outing greetings returned home",
                      "Store camera model 82 serial 12 frame 3687 wide 2658 follow 3406 back 2658 RGB 129411 home 408 update 4249",
                      "Store greeting call 3691 shown 3707 ink 156 wide 345 follow 275 messages 5 answers 1 "
                      "editors 1 reset 4380 finish 4380 activity 953 at 4441 home 444 at 4991",

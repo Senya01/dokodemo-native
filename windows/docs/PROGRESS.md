@@ -4337,3 +4337,7 @@ Each scene records seven counters for each camera. The reader matches walk count
 ## Two more places to call Toro
 
 The tests follow Toro to the shrine and the waterfall, then call him on the right edge in the wide and follow views. Both full frames of each greeting contain the same 156 glyph pixels. The two shrine visits each accept two answers. Each waterfall visit accepts one answer and closes the word editor. In all four, Toro starts another activity at the destination before the player takes him home. Each trial starts from an independent slot copy. The follow view uses a previous companion recorded through the profile API.
+
+## What the four visits establish
+
+Each place needs a wide view and a follow view of the same approach. The record identifies the activity, the stop, the first visible text, the answers, the next activity and the trip home. The two waterfall conversations can differ in length. The reader refused all 64 single omissions from a complete test run.
