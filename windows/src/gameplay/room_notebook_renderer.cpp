@@ -29,7 +29,9 @@ bool RoomNotebookRenderer::Draw(const RoomNotebook& book,const recovered::Packag
     // traverses the nested tab strip, selected tab and bottom navigation.
     std::vector<Cb2aClip> pose;
     for (unsigned i=0;i<8;++i) pose.push_back({i,0});
-    pose.insert(pose.end(),{{0,1,true},{1,1,true},{2,int(book.tab()),true},{3,1,true},{6,1,true},{7,1,true}});
+    // Frame 1 also colors the offset shadows of both selection bars.
+    pose.insert(pose.end(),{{0,1,true},{1,1,true},{2,int(book.tab()),true},{3,1,true},
+                            {4,1,true},{5,1,true},{6,1,true},{7,1,true}});
     std::array<Cb2aPlacement,3> anchors{};
     if (!memo_.Draw(0,pose,vram,offset,{},[&](unsigned node,int x,int y){
         if (node>=69 && node<=71) anchors[node-69]={float(x-240),float(y-136)};

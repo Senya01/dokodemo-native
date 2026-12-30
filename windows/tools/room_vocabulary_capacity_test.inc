@@ -47,6 +47,29 @@ void CheckMemoFocus(gameplay::RoomVocabulary words,const recovered::PackageView&
     book.Open(words,0);
     press(0x80);
     visible(13,437,0,165);
+    // Exercise the first row while both columns and the SELECT window
+    // are fully drawn. The second row keeps the paper at the same offset.
+    {
+        const auto snapshot=[&] {
+            std::vector<std::uint8_t> pixels(4*512*272);
+            Check(renderer.Draw(book,font,pixels,0),"Could not draw the memo selection");
+            return pixels;
+        };
+        const auto selected=snapshot();
+        press(0x40);
+        Check(book.selection()==1 && book.scroll()==0,"Missing stationary memo paper");
+        const auto paper=snapshot();
+        // Sprites 40/41 at y=101. Along these strips only the (2,2)
+        // offset copy has opaque texels. Its frame-1 black tint has
+        // alpha 38/128. Neither line of text nor the next row covers it.
+        constexpr unsigned alpha=38*255/128;
+        for (unsigned left:{72u,208u}) for (unsigned x=left;x<left+12;++x)
+            for (unsigned c=0;c<3;++c) {
+                const auto p=4*(124*512+x)+c;
+                Check(selected[p]==(paper[p]*(255-alpha)+127)/255,"Missing memo selection shadow");
+            }
+        press(0x10);
+    }
     press(0x10);
     visible(13,437,436,163);
     press(0x80);

@@ -4927,3 +4927,7 @@ A controlled previous-visit flag and two occupation lessons open the longer vers
 ## A held direction at the birthday editor
 
 The profile form now passes the existing repeat count into the birthday selection. A held Down plus a fresh confirmation could change 1980 to 1981. The test covers both vertical directions for 1 to 26 samples, then checks the accepted year in the month editor. A separate input trace checks simultaneous keyboard input, disconnect and reconnect using mapped buttons. It uses no physical controller.
+
+## The selection shadow in Word Memo
+
+Two offset sprites were red copies of the selection bar. Binding their frame-one color keys restores the darker edge. The test samples the stationary paper under both columns before and after the selection moves. All 72 channel checks now match the expected blend.
