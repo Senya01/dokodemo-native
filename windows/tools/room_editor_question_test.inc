@@ -194,6 +194,40 @@ void CheckUsagiFeatures(const gameplay::RoomTalkState& base,const gameplay::Cold
         }
         if(written) face.Expect(visit,0x7dc7,written-1);
     }
+
+    // Reuse two starting words. The directed question applies its rating
+    // before the repeat lesson marks the row. Preserve Usagi's own rating.
+    auto talk=base;
+    const auto trace=talk_sweep::Track(talk,true);
+    TopicProbe visit;
+    visit.expected_reservation=163;
+    for(unsigned row:{59u,60u}) {
+        const auto& words=talk.vocabulary();
+        visit.entries.emplace_back(words.FieldText(row,1));
+        Check(words.FindWritten(visit.entries.back())==int(row) &&
+              words.FieldText(row,2)==visit.entries.back() && words.FieldInt(row,7)==65536 &&
+              words.FieldInt(row,12)==2 && !(words.FieldInt(row,0)&0x3e0),
+              "Wrong starting word for Usagi's feature question");
+    }
+    Counts totals;
+    Paths path{Draws::zero,false,false};
+    path.quiz_choices={3,2};
+    auto result=std::make_unique<ReturnedVisit>();
+    RunPath(std::move(talk),actor,font,face.species,base.fallback_list().CandidateCount(),
+            face.rank,face.entry,path,{0,0},totals,nullptr,result.get(),&visit);
+    const auto& words=result->talk.vocabulary();
+    Check(totals.direct==1 && totals.accepted==2 && visit.observed_reservations==2 &&
+          result->talk.learned_word_serial()==base.learned_word_serial() && !words.HasField(163,0) &&
+          visit.messages.count(face.ending),"Usagi lost a repeated word or skipped the feature ending");
+    visit.Expect(0x4011,visit.entries.back());
+    Answers arms;
+    for(const auto& step:trace->program)
+        if(step.site==0x7677) arms.push_back(step.arm);
+    Check(arms==Answers{7,10} && words.FieldInt(59,12)==0x42 && words.FieldInt(60,12)==0x202 &&
+          words.FieldInt(59,14)==192 && !words.FieldInt(60,14) &&
+          words.FieldInt(59,15)==192 && words.FieldInt(60,15)==192,
+          "Usagi replaced a starting rating or mixed up the two features");
+    RecordProgram(seen,*trace);
 }
 
 void CheckInuActionFilm(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,

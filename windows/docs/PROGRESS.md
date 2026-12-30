@@ -5143,3 +5143,7 @@ A fallback glyph let malformed text evict an older question when the inbox was f
 ## Inu’s penultimate-day visit
 
 An occupation lesson supplies a liked word with a known positive trait. The normal selector picks row 76. Four replies check both word sources, the final lines and the success flag. These paths cover 151 of the 154 commands in procedure 1201, and the previous early exit supplies the other three. This test begins at the scheduled selection.
+
+## Usagi’s two existing words
+
+Usagi’s lesson at rank 169 takes two different words from the starting dictionary, reuses the temporary slot and adds each new preference to the corresponding existing rating. The test follows arms 7 and 10 and checks both records on return.
