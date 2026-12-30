@@ -19,15 +19,16 @@ inline std::array<float,16> RoomCamera(float x, float z, float fov, float distan
 }
 
 // The Windows camera looks along positive Y. Each visible vertex allows
-// an interval of eye heights for the current field of view. The whole
-// pose fits when those intervals overlap. Leave two pixels at each edge.
+// intervals of eye positions for the current field of view. The whole
+// pose fits when both pairs overlap. Leave two pixels at each edge.
 struct WalkerBounds {
     explicit WalkerBounds(float fov)
         : slope(std::tan(fov * radians) * padding) {}
     static constexpr float radians = 3.14159265358979323846f / 360.f;
     static constexpr float padding = 134.f / 136.f;
     const float slope;
-    float low = 0, high = 0, nearest = 0;
+    static constexpr float aspect = 238.f / 134.f;
+    float low = 0, high = 0, left = 0, right = 0, nearest = 0;
 
     // Start the vertical pan before the extreme pose is reached. A
     // disjoint prediction may require a little more width, but can
@@ -38,12 +39,15 @@ struct WalkerBounds {
         high = std::min(high, eye + (ahead.high - eye) / wait);
     }
 
-    void Include(float y, float z) {
+    void Include(float x, float y, float z) {
         const float depth = 4400.f + y;
         if (depth < 100.f) return;
         const float half = depth * slope;
         low = nearest ? std::max(low, z - half) : z - half;
         high = nearest ? std::min(high, z + half) : z + half;
+        const float reach = half * aspect;
+        left = nearest ? std::max(left, x - reach) : x - reach;
+        right = nearest ? std::min(right, x + reach) : x + reach;
         nearest = nearest ? std::min(nearest, depth) : depth;
     }
 };
@@ -59,8 +63,8 @@ struct RoomCameraState {
     bool follow = false, first_sample = false;
     unsigned room_motion = 0;
 
-    float framing = 0;
-    float ViewX() const { return x + framing; }
+    float framing = 0, lateral = 0;
+    float ViewX() const { return x + framing + lateral; }
 
     // Keep unadjusted GAME44 values for the script. Adapt only walking
     // views, and blend back in as a conversation returns to the wide shot.
@@ -70,7 +74,7 @@ struct RoomCameraState {
 
     void FitWalker(const WalkerBounds& bounds) {
         if (!bounds.nearest || !walk_weight) {
-            lift = wider = 0;
+            lateral = lift = wider = 0;
             return;
         }
         // Keep the existing lens when a vertical pan is enough. If the
@@ -82,7 +86,16 @@ struct RoomCameraState {
         const float previous = std::abs(lift) < .05f ? z : z + .94f * lift;
         const float eye = gap ? center : std::clamp(previous, bounds.low, bounds.high);
         lift = walk_weight * (eye - z);
-        const auto extra = gap / bounds.nearest;
+        // The root margin covers most poses. A foot or a hand can
+        // travel past it mid-stride. Use the actual horizontal reach
+        // before blending back to the original tracking position.
+        const float center_x = x + framing;
+        const float prior_x = std::abs(lateral) < .05f ? center_x : center_x + .94f * lateral;
+        const float side_gap = std::max(0.f, (bounds.left - bounds.right) * .5f);
+        const float eye_x = side_gap ? (bounds.left + bounds.right) * .5f
+                                     : std::clamp(prior_x, bounds.left, bounds.right);
+        lateral = walk_weight * (eye_x - center_x);
+        const auto extra = std::max(gap, side_gap / WalkerBounds::aspect) / bounds.nearest;
         const float needed = extra ?
             std::atan((bounds.slope + extra) / WalkerBounds::padding) / WalkerBounds::radians - fov : 0.f;
         wider = walk_weight * std::max(needed, wider < .001f ? 0.f : .94f * wider);
@@ -91,7 +104,7 @@ struct RoomCameraState {
     void FrameWalker(const std::array<float,2>& point) {
         framing = 0.f;
         if (mode == Mode::approaching || mode == Mode::close) {
-            lift = wider = walk_weight = 0.f;
+            lateral = lift = wider = walk_weight = 0.f;
             return;
         }
         // The Windows projection can lose a walker past the track limit.
@@ -108,7 +121,7 @@ struct RoomCameraState {
     void SetFollow(bool active) {
         if (active == follow) return; // NEKO 206D, ROBO 206E, others 2083.
         follow = active;
-        framing = lift = wider = 0.f;
+        framing = lateral = lift = wider = 0.f;
         walk_weight = 1.f;
         // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
         // full weight (8110). The actor target is 600 high (94DC).

@@ -4275,3 +4275,9 @@ The two Full pose sections show twenty scenes per character. Gold means the prev
 ## Toro in the office and the second close view
 
 Choose Full pose and one of Toro's two camera tests. Each link opens an activity in the same scene as the sample. The separate visit panel identifies the command actually in progress when R was pressed. It also shows the two height readings and the later activity back at home. The nearest pose and the visit can come from different commands.
+
+## The side of a moving pose
+
+The camera followed the root, but Robo's head and Usagi's ears or feet could still pass the edge of the frame. The Windows view now checks the horizontal extent of the mesh used for vertical framing. Each vertex contributes a range for camera X at its own depth. The side adjustment blends back as the character moves inward. Tracking limits, addressable actions and the active motion clock are unchanged.
+
+Two runs checked the same nine moving poses across five destinations with the scene and actor layers together. Moving the projection sideways for measurement exposed 381 actor pixels beyond the earlier viewport in total. The adjusted frames fit those poses. One of them is an especially wide movement during command 1019 in scene 19, when Robo stands at X 2800. The initial test based on root distance missed that example. The comparison also separates this effect from abrupt movement. With Robo and Usagi, looking ahead in the current clip reduced the largest projected change in the side correction from 9.96 to 3.46 pixels. This measures the additional offset, not the total camera speed.

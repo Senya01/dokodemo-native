@@ -716,9 +716,9 @@ bool ColdRoomActor::FrameCamera(RoomCameraState& camera) const {
     // step or jump reaches the top of the frame. Only evaluate the clip
     // already playing. Never step the action or dispatch a motion key.
     const auto duration = mesh_.Duration(clip_);
-    if (bounds.nearest && (camera.follow || draw_position()[1] < -250.f) &&
-        time_ < duration) {
-        const float eye = camera.ViewZ();
+    const bool vertical = camera.follow || draw_position()[1] < -250.f;
+    if (bounds.nearest && (vertical || camera.framing != 0.f) && time_ < duration) {
+        const float eye = camera.ViewZ(), center = camera.ViewX();
         const unsigned remaining = blend_ticks_ - std::min(blend_ticks_,blend_elapsed_);
         for (const unsigned wait : {2u, 4u, 7u, 10u}) {
             const unsigned advance = 160 * (wait - std::min(remaining,wait));
@@ -732,7 +732,11 @@ bool ColdRoomActor::FrameCamera(RoomCameraState& camera) const {
             WalkerBounds ahead(camera.fov);
             if (!mesh_.MeasureWalker(ahead,world,clip_,next,wait<remaining?&blend:nullptr,&lower))
                 return false;
-            bounds.Anticipate(ahead,eye,wait);
+            if (vertical) bounds.Anticipate(ahead,eye,wait);
+            if (ahead.nearest) {
+                bounds.left = std::max(bounds.left, center + (ahead.left - center) / wait);
+                bounds.right = std::min(bounds.right, center + (ahead.right - center) / wait);
+            }
             if (next == duration) break;
         }
     }

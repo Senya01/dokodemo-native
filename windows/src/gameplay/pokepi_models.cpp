@@ -1219,7 +1219,7 @@ bool RoomMesh::MeasureWalker(WalkerBounds& bounds, const GameMatrix& root, unsig
         for (size_t j = 0; j < g.vertexCount; ++j) {
             const auto& p = g.positions.at(j);
             const auto pos = transform(j,{p.x,p.y,p.z,1});
-            bounds.Include(pos[1],pos[2]);
+            bounds.Include(pos[0],pos[1],pos[2]);
         }
     }
     return true;
