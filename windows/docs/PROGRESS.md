@@ -4345,3 +4345,7 @@ Each place needs a wide view and a follow view of the same approach. The record 
 ## Greeting visibility on the activity map
 
 Choose Greeting visibility in the camera panel to see the 31 frames sampled per activity in each view. Gold counts frames that previously hid part of the speaker. Blue counts other frames where the panel moved for clearance or stability. Green counts frames left alone. Selecting a tile shows both lenses, including the number of actor pixels that the old layout covered and the number of side changes avoided.
+
+## Greeting visibility in the README
+
+Read these squares by activity group. Of 100 companion and scene pairs, 27 had a covered pose in the wide view and 47 in follow. The headings count affected frames. The rows use gold for a former overlap, blue for other layout corrections and green for groups with no change. Both rows are omitted when one lens is missing.
