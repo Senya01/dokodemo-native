@@ -63,7 +63,7 @@ private:
     Pages groups_{}, other_groups_{}, reading_groups_{};
     bool reading_edit_=false, cancelled_=false;
     std::array<bool,2> alternate_{};
-    bool subpage_=false, choosing_candidate_=false;
+    bool choosing_candidate_=false;
     bool lookup_known_=true;
     unsigned boundary_pc_=0;
     RoomWordConversion conversion_;

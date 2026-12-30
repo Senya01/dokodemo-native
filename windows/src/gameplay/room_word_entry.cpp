@@ -84,11 +84,9 @@ void RoomWordEntry::SetKeyOrder(std::string_view unit) {
     unsigned code=static_cast<unsigned char>(unit[0]);
     if(unit.size()==2) code=(code<<8)|static_cast<unsigned char>(unit[1]);
     if((code>='A' && code<='Z') || (code>='a' && code<='z')) {
-        subpage_=code>='a';
-        alternate_[1]=subpage_;
+        alternate_[1]=code>='a';
     } else if((code>=0x829f && code<=0x82f1) || (code>=0x8340 && code<=0x8396)) {
-        subpage_=code>=0x8340;
-        alternate_[0]=subpage_;
+        alternate_[0]=code>=0x8340;
     }
 }
 

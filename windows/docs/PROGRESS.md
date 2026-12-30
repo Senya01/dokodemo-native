@@ -4515,3 +4515,7 @@ A compact row for each of the five measurements now appears in the README camera
 ## Keep the selected lesson category on screen
 
 The teaching menu has 19 choices and space for 11 lines. On Windows the panel scrolls ahead by a line and limits the visible origin to keep the highlighted text inside the paper. The cursor and timing still come from the conversation. The old highlight was visible at 29 of 48 checks. The regression checks the actual marker after both wraps and while holding Down.
+
+## Kana and alphabet labels follow their own key groups
+
+Choosing katakana used to turn the Latin keys lowercase while the picker still started with uppercase A. Each board now uses its own active group. The mixed keyboard test enters and erases real characters, reopens each page and compares its pixels with the matching board. The prior frames disagreed at 2,281 pixels on the Latin page and 1,201 on the kana page.

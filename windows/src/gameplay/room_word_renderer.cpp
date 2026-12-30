@@ -76,7 +76,8 @@ bool RoomWordEntry::Draw(const TitleRenderer& renderer,Bytes& vram,std::size_t o
     const unsigned group_size=group?group->columns+5*(unsigned(group->rows.size())-1):1;
     // 21898 selects type 2's authored base frame 6/7 and 2198C
     // binds key-highlight clip 2/3 for the kana/alphabet page.
-    const unsigned board=is_reading_edit()?6u+page_:1u+2*page_+unsigned(subpage_);
+    // Match ActiveGroup's independent kana and alphabet preferences.
+    const unsigned board=is_reading_edit()?6u+page_:1u+2*page_+unsigned(alternate_[page_]);
     const unsigned highlight=is_reading_edit()?2u+page_:2u;
     std::vector<UiClipFrame> controls{
         {0,board},{highlight,row_==4 || converting?13:1+key},

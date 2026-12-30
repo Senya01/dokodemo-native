@@ -267,6 +267,33 @@ void MixedInput(const std::filesystem::path& directory,const char* path) {
         return frame;
     };
     constexpr unsigned up=0x10,right=0x20,circle=0x2000,triangle=0x1000;
+    // Erase after each choice so the frames differ only in the key labels.
+    {
+        constexpr unsigned down=0x40,cross=0x4000;
+        editor.Open(0);
+        Tap(editor,0);
+        const auto hiragana=draw();
+        for(unsigned key:{circle,down,circle}) Tap(editor,key);
+        check(editor.composition()=="\x83\x69","Expected katakana on the second row");
+        Tap(editor,cross);
+        const auto katakana=draw();
+        check(katakana!=hiragana,"Kana board did not switch to katakana");
+
+        for(unsigned key:{right,right,right,up}) Tap(editor,key);
+        const auto alphabet=draw();
+        Tap(editor,circle);
+        Tap(editor,circle);
+        check(editor.composition()=="A","Katakana changed the alphabet picker");
+        Tap(editor,cross);
+        check(draw()==alphabet,"Katakana changed the uppercase board labels");
+
+        for(unsigned key:{down,right,right,right}) Tap(editor,key);
+        check(draw()==katakana,"Uppercase changed the katakana board labels");
+        Tap(editor,circle);
+        Tap(editor,circle);
+        check(editor.composition()=="\x83\x69","Uppercase changed the kana picker");
+        std::cout<<"Visible focus keyboard boards 2 bytes "<<editor.composition().size()<<std::endl;
+    }
     const Text reading=prefix+"A",word="\x96\xbc" "A";
     editor.Open(0);
     Tap(editor,0);
