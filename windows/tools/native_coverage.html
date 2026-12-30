@@ -479,6 +479,7 @@ dialog #close {display:block}
 #store-check .presses span {border-left:2px solid var(--line);padding-left:7px;color:var(--muted)}
 #store-check .presses span:nth-child(2) {border-color:var(--blue)}
 #store-check strong {display:block;color:var(--ink);font-size:16px}
+#store-check .store-contact {border-left:2px solid #efbe60;padding-left:9px;margin:12px 0}
 @media (forced-colors:active) {
   #track-frames .view-box {outline:1px solid CanvasText}
   #track-frames .view-box b {outline:2px solid Highlight}
@@ -2609,6 +2610,19 @@ dialog #close {display:block}
         report.href="#"+testId("game-out-and-back");
         card.append(steps,el("p","Only the visit with a letter from a former resident unlocked follow. After one press, "+
           fmt(store.rgb)+" of 130,560 pixels differed between visits. Both trips ended with activity "+store.home+" at home."),report);
+        const contact=v.store_greeting;
+        if(contact?.call) {
+          const info=el("div",undefined,"store-contact");
+          info.append(el("b","Calling from the same spot"),
+            el("p","Both greetings showed "+fmt(contact.ink)+" text pixels. The right edge of the gold border reached X "+
+              contact.wide+" in wide and X "+contact.follow+" in follow mode."),
+            el("p",fmt(contact.messages)+" messages · "+fmt(contact.answers)+" answer · "+fmt(contact.editors)+" editor visit"),
+            el("p","Follow switched off at update "+fmt(contact.reset)+". Wide view resumed by activity "+
+              contact.activity+" at "+fmt(contact.resumed)+". Both conversations led back to activity "+
+              contact.home+" at home."));
+          card.insertBefore(info,report);
+          report.textContent="View store tests";
+        }
         frames.append(card);
       }
       let picked;

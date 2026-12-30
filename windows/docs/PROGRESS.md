@@ -4225,3 +4225,7 @@ The framing grid includes four greeting tiles per companion. A tile shows the me
 ## The greeting strip in the README
 
 The README plots the four attention views for each companion in scene order, with wide before follow. Gold marks earlier overlap, blue a missing panel that is now visible and green an earlier view that was already clear. All twenty checked views are clear on Windows. The interactive page links the same samples to the actor and panel bounds.
+
+## The two calls on the scene page
+
+Select Toro in scene 17 under Windows framing. The camera comparison and the contact from that same point show different return activities. The second entry reports the text pixels, the outer edge of the gold border and the timeline from the end of the dialogue through the first new activity. The link opens the original out-and-back test record.
