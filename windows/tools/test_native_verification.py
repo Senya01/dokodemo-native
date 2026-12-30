@@ -1142,6 +1142,18 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cue_sources("Sound plan 0 mounted=207 other=0 unnamed=3 states="+pattern)
 
+    def test_motion_sound_finders_distinguish_unmounted_and_unnamed(self):
+        from native_verification import CUE_BANKS
+        page = (ROOT / "tools/native_coverage.html").read_text(encoding="utf-8")
+        actions = re.findall(r'<button [^>]*data-cue-find="([^"]+)"[^>]*>([^<]+)</button>', page)
+        self.assertCountEqual([mark for mark, _ in actions], "7GTAMXSU")
+        labels = dict(actions)
+        self.assertEqual(labels["S"], "Find unpackaged")
+        self.assertIn("without an ASC name", labels["U"])
+        # The current bank has only unnamed positions outside the mounted clips.
+        self.assertEqual(sum(row[6] for row in CUE_BANKS), 0)
+        self.assertEqual([row[7] for row in CUE_BANKS], [9, 0, 0, 0, 0, 0])
+
     def test_motion_sound_exercises_keep_the_guest_walk_separate(self):
         from native_verification import CUE_BANKS, cue_roles, cue_cells
         from record_native_run import cue_commands

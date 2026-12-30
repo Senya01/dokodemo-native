@@ -5167,3 +5167,7 @@ The conversation map now links to the separate test that starts with a restored 
 ## Six lighting comparisons on the title screen
 
 The report requires a complete set of six title and room comparisons in addition to the environment map samples. Each comparison checks full-frame depth and requires matching RGB on more than 500 visible pixels. The poses use the fixed title lights and cover Toro and Suzuki. Older summaries stay readable as archived evidence.
+
+## Finding unnamed motions by keyboard
+
+The sound map separates motions that have no ASC name from named motions absent from the package. Only actions with matches are shown. Moving focus to the controls preserves the previous result so the next search can advance.

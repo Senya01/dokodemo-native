@@ -1463,13 +1463,14 @@ dialog #close {display:block}
   <div id="cues-grid"></div>
   <div id="cues-detail" role="status"><strong id="cues-current"></strong><p id="cues-observed"></p></div>
   <div class="question-actions">
-    <button class="link" id="cue-first">Find first pass</button>
-    <button class="link" id="cue-gait">Find gait</button>
-    <button class="link" id="cue-tail">Find interruption</button>
-    <button class="link" id="cue-guest">Find guest walk</button>
-    <button class="link" id="cue-missing">Find untested</button>
-    <button class="link" id="cue-end">Find past end</button>
-    <button class="link" id="cue-other">Find unpackaged</button>
+    <button class="link" id="cue-first" data-cue-find="7">Find first pass</button>
+    <button class="link" id="cue-gait" data-cue-find="G">Find gait</button>
+    <button class="link" id="cue-tail" data-cue-find="T">Find interruption</button>
+    <button class="link" id="cue-guest" data-cue-find="A">Find guest walk</button>
+    <button class="link" id="cue-missing" data-cue-find="M">Find untested</button>
+    <button class="link" id="cue-end" data-cue-find="X">Find past end</button>
+    <button class="link" id="cue-other" data-cue-find="S">Find unpackaged</button>
+    <button class="link" id="cue-unnamed" data-cue-find="U">Find motion without an ASC name</button>
   </div>
   <p id="cues-playback" class="description"></p>
   <div class="question-actions">
@@ -3898,12 +3899,15 @@ dialog #close {display:block}
       return symbols[Math.floor(word/2**(3*(i%16)))%8];
     };
     $("#cues").hidden=$("#cues-link").hidden=false;
+    const grid=$("#cues-grid");
+    $("#cues-help").textContent+=companionKeys;
     for(const [id,test] of [["source","motion-source"],["actor","actor-commands"],
                             ["pose","room-actor"],["player","effect-voices"]]) {
       $("#cue-"+id+"-link").href="#"+testId("game-"+test);
     }
     let current=null;
     function select(c) {
+      activateCompanion(grid,c.field);
       current?.node.classList.remove("chosen");
       current=c;
       c.node.classList.add("chosen");
@@ -3915,7 +3919,6 @@ dialog #close {display:block}
     v.motion_sounds.forEach((stats,a)=>{
       const group=el("div",undefined,"questions-group");
       const field=el("div",undefined,"questions-field");
-      field.tabIndex=0;
       field.setAttribute("role","slider");
       field.setAttribute("aria-label",actors[a]+" motion sound");
       field.setAttribute("aria-valuemin","1");
@@ -3954,9 +3957,9 @@ dialog #close {display:block}
         counts[mark]=(counts[mark]||0)+1;
       }
       field.setAttribute("aria-valuetext",cells[0].node.title);
-      linkGrid(field,cells,i=>select(cells[i]));
+      linkGrid(field,cells,i=>select(cells[i]),grid);
       group.append(el("h3",actors[a]),el("p",fmt(stats.playable-stats.missed)+" / "+fmt(stats.source)+" triggered"),field);
-      $("#cues-grid").append(group);
+      grid.append(group);
     });
     for(const [mark,label] of Object.entries(labels)) {
       if(!counts[mark]) continue;
@@ -3965,10 +3968,9 @@ dialog #close {display:block}
       item.append(dot,label+" "+fmt(counts[mark]));
       $("#cues-legend").append(item);
     }
-    for(const [id,kind] of [["first","7"],["gait","G"],["tail","T"],["guest","A"],
-                            ["missing","M"],["end","X"],["other","SU"]]) {
-      const matches=all.filter(c=>kind==="7"?c.type==="7":kind.includes(c.mark) || c.triggers.includes(kind));
-      const button=$("#cue-"+id);
+    for(const button of document.querySelectorAll("#cues [data-cue-find]")) {
+      const kind=button.dataset.cueFind;
+      const matches=all.filter(c=>kind==="7"?c.type==="7":kind===c.mark || c.triggers.includes(kind));
       button.hidden=!matches.length;
       button.onclick=()=>{
         const c=matches[(matches.indexOf(current)+1)%matches.length];
