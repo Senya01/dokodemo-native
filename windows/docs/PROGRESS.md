@@ -5087,3 +5087,7 @@ Each of the five scripts contains one GAME75 site. Each companion now reports it
 ## Small screen layout for controls and saved data
 
 The first actor spans a row only in the two dialogue grids that group the five companions. Controller, hold, storage, startup, adoption and menu tiles now use their own columns. The stray span used to reserve an empty column and push the right edge eight pixels into the margin on a narrow phone. The layout check covered 34 widths from 320 to 1,800 pixels.
+
+## The first room frame after Options
+
+While Options owns the display, the room no longer draws frames. When the home clock advances on that screen, its solar animation now follows the new time, including the closing transition. With Usagi and a pending invitation, a return at 18:09 and one at 18:10 used to reveal the same earlier sunlight. The regression checks the first visible frame on update four, distinct pixels at dusk and one invitation in each case. The daylight control matched both the first and the open frames.

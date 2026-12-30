@@ -1237,11 +1237,16 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         const bool changed_day = room.clock[4] != (*calendar)[4] ||
                                  room.clock[5] != (*calendar)[5] ||
                                  room.clock[6] != (*calendar)[6];
+        // Options replaces the room draw and pauses its solar track. Keep
+        // the first frame after the wipe in step with the live home clock.
+        const bool options_elapsed = !room.scene && room.current_view == Data::View::options &&
+            (room.clock[1] != (*calendar)[1] || room.clock[2] != (*calendar)[2] ||
+             room.clock[3] != (*calendar)[3]);
         room.clock = *calendar;
         // A suspension can skip midnight even when both dates share
         // a solar row. Only the seasonal clock follows the date change.
-        if (changed_day) {
-            room.season = RoomSolarSeason(room.clock[5], room.clock[4]);
+        if (changed_day) room.season = RoomSolarSeason(room.clock[5], room.clock[4]);
+        if (changed_day || options_elapsed) {
             room.light_time = room.clock[3]*216000 + room.clock[2]*3600 + room.clock[1]*60;
         }
     }

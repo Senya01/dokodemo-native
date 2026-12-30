@@ -634,7 +634,8 @@ void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit, bool cov
             "8D7DA did not return via the actual lamp and recenter motions");
 }
 
-void CheckNotebookReturn(const std::filesystem::path& game, bool next_day) {
+void CheckRoomPanelReturn(const std::filesystem::path& game, bool next_day,
+                          unsigned options_minute=0, std::uint64_t* first_light=nullptr) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000, back=0x4000, right=0x20, down=0x40;
     std::array<uint32_t,7> calendar{0,0,9,18,18,11,2026}; // row 1, one minute before dusk
@@ -677,6 +678,43 @@ void CheckNotebookReturn(const std::filesystem::path& game, bool next_day) {
         for (unsigned i=0;i<3500 && room.activity_snapshot().remaining_ticks<10;++i) step();
         Require(room.activity_snapshot().remaining_ticks>=10 && room.room_controller_free(),
                 "No named room pause before Word Memo");
+    }
+    if (first_light) {
+        // Keep the existing Usagi pause and due invitation. Up opens System.
+        const auto serial=room.conversation_snapshot().serial+1;
+        for(unsigned tick=1;tick<=60;++tick) {
+            if(tick==6) { calendar[3]=14; calendar[2]=10; }
+            step(tick==5 ? right : tick==17 ? 0x10 : (tick==21 || tick==50) ? circle : 0);
+        }
+        for(unsigned i=0;i<200 && !room.options_snapshot().active;++i) step();
+        Require(room.options_snapshot().active && !room.activity_snapshot().remaining_ticks &&
+                !room.conversation_snapshot().running,"Expected an invitation deferred by Options");
+        const auto values=room.options_snapshot().values;
+        calendar[3]=18; calendar[2]=9;
+        step();
+        step(back);
+        if(options_minute==1090) calendar[2]=10; // Cross 18:10 during the closing wipe.
+        for(unsigned i=0;i<80 && room.options_snapshot().visible;++i) step();
+        Require(!room.options_snapshot().visible && values==room.options_snapshot().values &&
+                !Visible(vram,((frame-1)%2)*surface).visible,"Expected black Options handoff");
+        unsigned events=0, offers=0;
+        for(unsigned tick=1;tick<=2500 && !offers;++tick) {
+            step();
+            if(tick<=4) {
+                const auto pixels=Visible(vram,((frame-1)%2)*surface);
+                Require((pixels.visible!=0)==(tick==4),"Options reveal timing changed");
+                if(tick==4) *first_light=pixels.hash;
+            }
+            for(const auto& e:room.departure_events()) {
+                const std::string_view name=e.name;
+                if(name=="scheduled-room-event") ++events;
+                if(name=="scheduled-navigation" && e.values.at(0).second) ++offers;
+            }
+        }
+        const auto talk=room.conversation_snapshot();
+        Require(events==1 && offers==1 && talk.serial==serial && talk.argument==6 && !talk.boundary_pc,
+                "Options lost the due invitation while the clock advanced");
+        return;
     }
     // Toro posts his first command on the final menu update. For actor 2,
     // pass the 120-minute deadline during the menu's ownership of a pause.
@@ -3281,8 +3319,13 @@ int main(int argc, char **argv) try {
     NaturalRoomLamp(game, false);
     NaturalRoomLamp(game, true);
     NaturalRoomLamp(game, false, true);
-    CheckNotebookReturn(game,false);
-    CheckNotebookReturn(game,true);
+    CheckRoomPanelReturn(game,false);
+    CheckRoomPanelReturn(game,true);
+    std::uint64_t before_dusk=0, at_dusk=0;
+    CheckRoomPanelReturn(game,true,1089,&before_dusk);
+    CheckRoomPanelReturn(game,true,1090,&at_dusk);
+    Require(before_dusk && at_dusk && before_dusk!=at_dusk,
+            "The first room frame after Options kept the earlier sunlight across dusk");
     FirstConversation(game, calendar, 168, false);  // F6 common-list selection
     FirstConversation(game, calendar, 1431, true);  // same-session teaching and the converter after the ordinary return
     Require(actor_frames.size() == 5, "Character selections produced indistinguishable room frames");
