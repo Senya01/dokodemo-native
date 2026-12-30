@@ -2230,6 +2230,48 @@ def focus_fields(rows):
     return result
 
 
+# Owner-specific probes are validated even when their traces add no new
+# direction. Actual branch and return totals come only from the VM masks.
+RATING_PROBES = {
+    "game-toro-lesson-categories": (
+        ("Starting preference actor 0 opinions 12 final 1 fallback 17",
+         {"choice_opinions": 12, "choice_fallback": 17}),
+        ("Toro starting ratings 30 rank 914 last 1 retry 1",
+         {"choice_starting": 30, "choice_rank": 914, "choice_retry": 1}),
+    ),
+    "game-robo-lesson-categories": (
+        ("Starting preference actor 1 opinions 3 final 1 fallback 3",
+         {"choice_opinions": 3, "choice_fallback": 3}),
+    ),
+    "game-toro-invitation-answers": (
+        ("Toro title replies 10 notes 8 early 2 cancelled 1 declined 1",
+         {"choice_title": 10, "choice_notes": 8, "choice_early": 2,
+          "choice_cancel": 1, "choice_decline": 1}),
+    ),
+}
+
+
+def rating_fields(name):
+    return {k: v for _, counts in RATING_PROBES.get(name, ()) for k, v in counts.items()}
+
+
+def checked_ratings(tests, *, current=True):
+    verified = {}
+    for name, row in tests.items():
+        fields = {k: v for k, v in row.get("observations", {}).items() if k.startswith("choice_")}
+        if name not in RATING_PROBES:
+            require(not fields, f"Unexpected rating measurements for {name}")
+            continue
+        if row.get("state") != "passed" or (not current and not fields):
+            continue
+        require(row.get("programs") == ["room-talk-state-tests.exe"] and
+                row.get("scripts") == ["test_room_text.py"], f"Wrong rating test for {name}")
+        require(fields == rating_fields(name) and all(type(v) is int for v in fields.values()),
+                f"Incorrect rating results for {name}")
+        verified[name] = fields
+    return verified
+
+
 def selection_focus(tests, *, current=True):
     paths = []
     for name, (program, script, expected) in FOCUS_ROUTES.items():
@@ -4022,6 +4064,7 @@ def validate_record(run, *, archived=False):
     title_replacement(run["tests"], current=False)
     hall_camera(run["tests"], current=False)
     selection_focus(run["tests"], current=False)
+    checked_ratings(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -4103,6 +4146,7 @@ def verification(root, features, plan, run=None, local=None):
         title_replacement(results)
         hall_camera(results)
         selection_focus(results)
+        checked_ratings(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)

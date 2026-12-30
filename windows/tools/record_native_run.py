@@ -4629,6 +4629,15 @@ def read_selection_focus(name, output):
     return focus_fields(rows)
 
 
+def read_ratings(name, output):
+    from native_verification import RATING_PROBES, rating_fields
+    prefixes = ("Starting preference", "Toro starting ratings", "Toro title replies")
+    controls = tuple(line for line in output.splitlines() if line.startswith(prefixes))
+    expected = tuple(key for key, _ in RATING_PROBES.get(name, ()))
+    require(controls == expected, f"Missing or misplaced rating control in {name}")
+    return rating_fields(name), prefixes
+
+
 def measured_run(name, output, command):
     # Validate the focus lines before separating them from the original
     # per-test protocol. Some protocols require an exact transcript.
@@ -4637,7 +4646,11 @@ def measured_run(name, output, command):
     if focus:
         trace = "".join(line for line in trace.splitlines(keepends=True)
                         if not line.startswith("Visible focus "))
-    return measurements(name, trace) | read_first_moves(name, output) | focus
+    choices, prefixes = read_ratings(name, output)
+    if choices:
+        trace = "".join(line for line in trace.splitlines(keepends=True)
+                        if not line.startswith(prefixes))
+    return measurements(name, trace) | read_first_moves(name, output) | focus | choices
 
 
 def read_hall_path(output):

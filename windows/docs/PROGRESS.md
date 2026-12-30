@@ -4591,3 +4591,7 @@ Each of the 30 protected matches can receive a different opinion in an ordinary 
 ## Fallback words after the last preferred match
 
 The preference tests change 12 opinions for Toro and three for Robo. Each checks the last preferred word, then draws every eligible fallback after the last change. The two primary groups still contain 17 and three words respectively. This is separate from the empty primary lookup for Toro topic 914.
+
+## Checks for word ratings and title replies
+
+The recorder accepts the rating and reply transcripts only from the corresponding resident and test program. It checks the count, order and contents of their lines and validates the stored fields again when reading a current run. Direction counts continue to come from execution traces. Earlier runs without the new observations get no extra results.

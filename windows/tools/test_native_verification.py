@@ -1168,6 +1168,31 @@ class JournalTests(unittest.TestCase):
             "Hall actor 4 samples 1485 commands 63 doors 204 entry 182 held 934 release 1192 requests 1",
         ]
 
+    def test_rating_probes_belong_to_one_scenario(self):
+        from native_verification import RATING_PROBES, checked_ratings
+        from record_native_run import read_ratings
+
+        for name, spec in RATING_PROBES.items():
+            output = "\n".join(line for line, _ in spec)
+            fields, _ = read_ratings(name, output)
+            row = dict(state="passed", observations=fields,
+                       programs=["room-talk-state-tests.exe"], scripts=["test_room_text.py"])
+            self.assertEqual(checked_ratings({name: row}), {name: fields})
+            self.assertEqual(checked_ratings({name: dict(row, state="failed")}), {})
+            self.assertEqual(checked_ratings({name: dict(row, observations={})}, current=False), {})
+            for broken in ("", output+"\n"+output, output+"9"):
+                with self.assertRaises(ValueError):
+                    read_ratings(name, broken)
+            for attr in ("scripts", "programs"):
+                with self.assertRaises(ValueError):
+                    checked_ratings({name: dict(row, **{attr: []})})
+            with self.assertRaises(ValueError):
+                checked_ratings({"game-roster-history": row})
+            for k, v in fields.items():
+                for bad in (v+1, float(v)):
+                    with self.assertRaises(ValueError):
+                        checked_ratings({name: dict(row, observations={**fields, k: bad})})
+
     def test_selected_rows_require_their_own_input_and_render_checks(self):
         from native_verification import FOCUS_ROUTES, selection_focus
         from record_native_run import read_selection_focus
