@@ -4575,3 +4575,7 @@ A two-kana query can now reuse a spelling learned from one kana even outside the
 ## Conditional paths through the loaded scripts
 
 The script index now verifies guard inputs, alternate incoming links and the read-only history helper in the mounted Inu procedures. Eight marks can reject topics when carried in a saved table. The restored tests check all six words and both helper returns in 24 contacts. The table check covers the mounted Windows scripts. It does not award either direction just because a branch exists.
+
+## Two declines at the history wrap
+
+The selector test reaches draw 599 through the existing first-day history driver. It checks all 412 remaining positions after the two available refusals, in both orders. These 824 independent trials must choose and accept a third topic. Choosing the old position again does not restore the excluded topic. This evidence is limited to this state with clear marks and the specified replies.

@@ -326,6 +326,57 @@ struct SeenBeforeQuestion {
     }
 };
 
+// Fork between contacts after one complete pass and 87 further draws.
+// The oldest two topics (499, 500) replace the two refused topics in the
+// candidate list as the selector writes slot 99 and then slot 0.
+void InuAtWrap(const recovered::PackageView& font,const History& history,
+               const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& body) {
+    const auto clear=[](const gameplay::RoomTalkState& t) {
+        return !(t.ContactHistoryTables().at(1).children.at(0).children.at(0).word & 0xffu);
+    };
+    Check(history.draws==599 && history.entries.size()==512 && clear(talk),
+          "Unexpected Inu history after visiting every topic");
+    for(unsigned relation:{1u,3u}) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{talk,body});
+        const Answers path{1,0,relation,0,0,0};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,2,&path);
+        const bool partner_first=relation==3;
+        Check(clear(state->talk) &&
+              state->talk.vocabulary().FieldInt(163,8)==(partner_first ? 34 : 14),
+              "Inu's lesson changed the flags or missed the partner");
+        const auto& roster=state->talk.fallback_list();
+        history.CheckState(roster);
+        // Original indices 87..498 are eligible. Taking 261 first shifts
+        // 479 down one place because the newly eligible 499 follows both.
+        const unsigned first=partner_first ? 174u : 392u;
+        const unsigned second=partner_first ? 391u : 174u;
+        auto remaining=roster;
+        const auto root=remaining.Consume(first);
+        Check(root==(partner_first ? 0x3244eu : 0x18073u) &&
+              remaining.Consume(second)==(partner_first ? 0x18073u : 0x3244eu) &&
+              HistoryCursor(remaining)==1 && remaining.CandidateCount()==412,
+              "Wrong Inu refusal pair across the history wrap");
+
+        roster_sweep::Counts calls;
+        calls.dispatch.enabled=true;
+        for(unsigned slot=0;slot<412;++slot) {
+            // The complete third list is 87..500 except 261 and 479.
+            // Reusing a numeric rank must still select a different topic.
+            const unsigned index=87+slot+unsigned(slot>=174)+unsigned(slot>=391);
+            auto copy=remaining;
+            Check((copy.Consume(slot)|0x70000000u)==history.entries.at(index),
+                  "Wrong Inu third candidate after the two exclusions");
+            roster_sweep::Plan plan{root};
+            roster_sweep::Trial(font,3,first,state->talk,state->body,roster,plan,{},calls,
+                                nullptr,0,{second,slot});
+            const auto& d=calls.dispatch;
+            Check(!calls.errors && calls.retried==slot+1 && d.accepted==slot+1 &&
+                  d.reselected==2*(slot+1) && d.declined==d.reselected && !d.last_resort,
+                  "Inu failed to accept a third topic after the history wrap");
+        }
+    }
+}
+
 void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned actor,
             gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,const List& roster,Revisit* revisit=nullptr,
             bool first_pass=false) {
@@ -343,9 +394,14 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
     unsigned after_limit=0,delayed=0,post_delay=0;
     SeenBeforeQuestion flags;
     const bool check_flags=revisit && revisit->returning==Profile::alternate;
+    bool need_inu_wrap=actor==3 && !revisit && !first_pass;
     try {
         while (history.draws<(first_pass ? count : count*2)) {
             const auto start=history.draws;
+            if(need_inu_wrap && start==599) {
+                InuAtWrap(font,history,talk,body);
+                need_inu_wrap=false;
+            }
             if(revisit) revisit->Probe(font,actor,history,talk,body,rng);
             Check(actor>=2 ? talk.BeginNamedContact() : talk.BeginOrdinaryTopic(talk.named_contact_entry()),
                   "Cannot open the next ordinary contact");
@@ -423,6 +479,7 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
                  <<std::dec<<" reason="<<e.what()<<std::endl;
         throw;
     }
+    Check(!need_inu_wrap,"Missing Inu history wrap between contacts");
     if(check_flags) flags.Finish();
     if(revisit) revisit->Finish(actor);
     Check(history.draws==conversations+retries && history.expired+100==history.draws &&
