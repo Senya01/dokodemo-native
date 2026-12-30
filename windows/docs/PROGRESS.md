@@ -5215,3 +5215,7 @@ Two additional lessons enable the longer path in procedure 1218. The comparison 
 ## Kaeru’s food preference
 
 Kaeru’s selector reaches row 1 in day group 1. The test compares two ratings of the same food. It checks the clarification and refusal with no qualifying food and the three substitutions after a positive rating. The cases reach all 92 commands of procedure 1206.
+
+## Usagi’s first-day food question
+
+Food and animal lessons open the longer path at row 7. The test verifies the three responses, both randomized endings and the words used. Together with the early return this reaches all 98 commands of procedure 1184.

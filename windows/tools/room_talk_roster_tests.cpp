@@ -2220,6 +2220,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckLessonChoices(base,base_actor,font,species,species==2?&types:nullptr,
                            species==2?&ratings:nullptr,nullptr,&seen);
         if(species==2) known_word::UsagiDislikes(dir,base,base_actor,font,ratings,seen);
+        if(species==2) known_word::UsagiFoodQuestion(dir,base,base_actor,font,seen);
         CheckRepeatedTrait(base,base_actor,font,species,*rooms.back());
         if(species<2) known_word::StartingPreference(base,base_actor,font,species,seen);
         if(species==1) {

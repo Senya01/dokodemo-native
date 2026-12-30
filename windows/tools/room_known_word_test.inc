@@ -373,6 +373,86 @@ void ToroBonus(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
     std::cout<<"Toro bonus groups 4 returned "<<shown<<'\n';
 }
 
+// Day group 1, row 7. A liked food skips the short teaching exit.
+// The second reply can use a separate living thing or its fallback.
+void UsagiFoodQuestion(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                       const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                       ObservedProgram& seen) {
+    constexpr unsigned topic=0x4f919;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::usagi)) throw std::runtime_error(error);
+    calendar.SetStayDay(1,14,original.progress_flags());
+    recovered::RngNativeOwner draws;
+    // The day threshold rolls 22, then index 6 selects row 7 from rows 1 through 8.
+    draws.ApplyInitializerTimeT32(116,1,"Usagi first day food question");
+    const auto choice=calendar.SelectDayGroup(draws);
+    Check(choice.topic_pc==topic && choice.selected_row==7 && !choice.queued && !choice.progress_on_success,
+          "Usagi did not select day-group row 7");
+
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& words=state->talk.vocabulary();
+    const auto& pool=talk_sweep::ReadSpeech(original).pool;
+    const std::vector<std::string> menu{pool.at(0xf1bc),pool.at(0xf1c1),pool.at(0xf1c6)};
+    std::set<unsigned> commands;
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,8);
+    const auto ask=[&](unsigned answer,unsigned variant,bool animal) {
+        auto talk=std::make_unique<gameplay::RoomTalkState>(state->talk);
+        const auto trace=talk_sweep::Track(*talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,true};
+        TopicProbe probe;
+        probe.draws[0x9379]={1,0,0,talk_sweep::Kind::lookup};
+        if(animal) probe.draws[0x124e]={1,0,0,talk_sweep::Kind::lookup};
+        if(answer<2) probe.draws[answer?0x4fa65:0x4f9f0]={2,variant};
+        RunPath(std::move(*talk),state->body,font,2,0,7,topic,path,{answer},totals,&choice,nullptr,&probe);
+        Check(totals.direct==1 && totals.accepted==1 && probe.options.size()==1 &&
+              probe.options.front()==menu && probe.messages.count(0x4f98d) &&
+              PromptReturns(*trace,2,1,false)==Answers{0x4f967} &&
+              std::all_of(probe.draws.begin(),probe.draws.end(),[](const auto& d){return d.second.used==1;}) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x4fb24 && step.opcode==0x31;
+              }),"Usagi stopped at the editor or skipped the food question");
+        if(answer==2) {
+            probe.Expect(0x4faca,"Nana");
+            Check(probe.messages.count(0x4faeb),"Missing Usagi's third reply");
+        } else {
+            const unsigned lines[][2]{{0x4f9f9,0x4fa1b},{0x4fa6e,0x4fa8e}};
+            const auto site=lines[answer][variant];
+            Check(probe.messages.count(answer?0x4fa49:0x4f9d4) && !probe.messages.count(lines[answer][1-variant]),
+                  "Wrong variation of Usagi's reply");
+            const auto& uses=probe.operands.at(site);
+            if(answer && !animal) {
+                probe.Expect(site,pool.at(0xf1b3));
+                Check(uses.empty(),"Usagi attached a learned row to the fallback");
+            } else {
+                const auto row=163+answer;
+                const auto form=words.ResolveDisplayName(row);
+                Check(uses.size()==1 && uses[0].row==int(row) && uses[0].local==answer+1 &&
+                      uses[0].field==form.field &&
+                      probe.messages.at(site).substr(uses[0].offset,uses[0].length)==form.text,
+                      "Usagi's reply displayed the wrong taught word");
+            }
+        }
+        for(const auto& step:trace->program)
+            if(step.site>=topic && step.site<=0x4fb24) commands.insert(step.site);
+        RecordProgram(seen,*trace);
+    };
+    words.BeginConversation();
+    Check(words.CountMatches(0x835b)==1 && words.MatchesPredicate(163,0x835b) && !words.CountMatches(0x836d),
+          "Wrong food or premature living thing in Usagi's dictionary");
+    for(unsigned answer=0;answer<3;++answer)
+        for(unsigned variant=0;variant<(answer==2?1u:2u);++variant) ask(answer,variant,false);
+    capacity_test::Lesson(state->talk,state->body,font,1,164,false,9);
+    words.BeginConversation();
+    Check(words.CountMatches(0x835b)==1 && words.CountMatches(0x836d)==1 && words.MatchesPredicate(164,0x836d),
+          "The second lesson did not supply Usagi's optional word");
+    ask(1,0,true);
+    ask(1,1,true);
+    // The remaining three instructions are the early return at 4F96B.
+    Check(commands.size()==95,"Usagi's known-food routes missed a command");
+}
+
 // Row 17 asks separately for a disliked place and a disliked activity.
 // Once both are known, a third lookup can replace a starting occupation.
 void UsagiDislikes(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
