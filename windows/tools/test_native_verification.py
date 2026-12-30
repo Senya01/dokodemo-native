@@ -6617,6 +6617,34 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 store_greeting_measurements(malformed)
 
+    def test_near_walk_counters(self):
+        from native_verification import near_walks
+        from record_native_run import near_walk_measurements
+
+        lines = ["Near walk 4 43 547 3 1562 535 858 408 5 2124",
+                 "Near walk 10 61 732 12 4360 563 942 408 14 4922",
+                 "2/2 near walks returned home"]
+        obs = near_walk_measurements("\n".join(reversed(lines)))
+
+        def run(values):
+            return {"game-out-and-back": {"state": "passed", "observations": values}}
+
+        self.assertEqual(len(obs), 18)
+        self.assertEqual(near_walks(run(obs))[10]["follow_height"], 563)
+        self.assertEqual(near_walks(run({}), current=False), {})
+        for key in obs:
+            with self.assertRaises(ValueError):
+                near_walks(run({**obs, key: False}))
+            with self.assertRaises(ValueError):
+                near_walks(run({k: v for k, v in obs.items() if k != key}))
+        for key, n in (("4_follow_height", 600), ("10_wide_height", 980), ("10_home_frame", 4372),
+                       ("4_serial", 5), ("10_command", 547), ("4_extra", 7)):
+            with self.assertRaises(ValueError):
+                near_walks(run({**obs, f"near_walk_{key}": n}))
+        for bad in (lines[1:], lines[:-1], lines + lines[:1], lines + ["Near walk 4"]):
+            with self.assertRaises(ValueError):
+                near_walk_measurements("\n".join(bad))
+
     def test_store_camera_requires_two_visits_and_both_lenses(self):
         from native_verification import store_camera
         from record_native_run import store_camera_measurements
@@ -6665,6 +6693,9 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                         "activity serials 3 -> 6 -> 7 at update 4100, automatic return, deadline 5 minutes from departure")
             rows.append(line)
         rows.extend(("Wide roof travel updates 1650 left 568 right 524 west -1800 east 1781",
+                     "Near walk 4 43 547 3 1562 535 858 408 5 2124",
+                     "Near walk 10 61 732 12 4360 563 942 408 14 4922",
+                     "2/2 near walks returned home",
                      "Store camera model 82 serial 12 frame 3687 wide 2658 follow 3406 back 2658 RGB 129411 home 408 update 4249",
                      "Store greeting call 3691 shown 3707 ink 156 wide 345 follow 275 messages 5 answers 1 "
                      "editors 1 reset 4380 finish 4380 activity 953 at 4441 home 444 at 4991",

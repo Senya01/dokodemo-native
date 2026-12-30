@@ -1278,6 +1278,33 @@ def store_greeting(tests, *, current=True):
     return data
 
 
+NEAR_WALK_FIELDS = ("model", "command", "serial", "frame", "follow_height",
+                    "wide_height", "home", "home_serial", "home_frame")
+
+
+def near_walks(tests, *, current=True):
+    """Two separate visits, each with a return to the original room."""
+    row = tests.get("game-out-and-back")
+    if not row or row.get("state") != "passed":
+        return {}
+    values = {k: v for k, v in row["observations"].items() if k.startswith("near_walk_")}
+    if not current and not values:
+        return {}
+    require(all(type(v) is int for v in values.values()), "Invalid close walk counter")
+    visits = {}
+    for scene, command, heights in ((4, 547, (535, 858)), (10, 732, (563, 942))):
+        data = {k: values.pop(f"near_walk_{scene}_{k}", -1) for k in NEAR_WALK_FIELDS}
+        require(data["model"] == 31+3*scene and data["command"] == command and
+                1 < data["serial"] < data["home_serial"] and 0 < data["home"] <= 1294 and
+                0 < data["frame"] < data["home_frame"]-12,
+                "Invalid near walk or missing home activity")
+        require((data["follow_height"], data["wide_height"]) == heights,
+                "Unexpected close walk camera heights")
+        visits[scene] = data
+    require(not values, "Unexpected close walk measurement")
+    return visits
+
+
 def roof_conversations(tests, *, current=True):
     """Two independent trips check framing between the approach and the next roof activity."""
     row = tests.get("game-out-and-back")
@@ -3533,6 +3560,7 @@ def validate_record(run, *, archived=False):
     roof_conversations(run["tests"], current=False)
     store_camera(run["tests"], current=False)
     store_greeting(run["tests"], current=False)
+    near_walks(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
@@ -3608,6 +3636,7 @@ def verification(root, features, plan, run=None, local=None):
         roof_conversations(results)
         store_camera(results)
         store_greeting(results)
+        near_walks(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])

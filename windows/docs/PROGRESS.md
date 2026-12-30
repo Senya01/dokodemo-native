@@ -4255,3 +4255,7 @@ Each view records the command, update, ground depth, occupied rows and pixels. T
 ## Two visits to the front of a scene
 
 Two additional controlled visits in game-out-and-back reach Toro near the viewer. In scene 4 the actor stops at X 700 during command 547. In scene 10 the actor is still moving left during command 732. Each visit uses the in-game R control twice with the previous companion recorded in the test profile. The test checks the actual view heights and follows the return to a home activity with the input save unchanged. The two visits leave the original fifteen trips and the store and roof tests independent.
+
+## What the two returns verify
+
+Scene 4 uses background 43. The camera reports heights 535 and 858 on the way into and out of follow mode. Scene 10 uses background 61, with heights 563 and 942. These are the integer readings on the two switch updates. Each visit needs its own model, command, activity serial, switch frame and later activity at home. No extra visit is added to the main destination count.
