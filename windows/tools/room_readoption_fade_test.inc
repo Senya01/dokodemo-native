@@ -71,16 +71,56 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
     };
     const auto wait = [&](unsigned n) { while (n--) step(); };
     const auto press = [&](unsigned button) { step(button); step(); };
-    for (unsigned i = 0; i < 670 && boot->Title().menu_variant() != 2; ++i) step();
+    std::uint64_t title_start = 0;
+    for (unsigned i = 0; i < 670 && boot->Title().menu_variant() != 2; ++i) {
+        step();
+        if (boot->RequestedMusic() == 0) {
+            Require(!title_start && inspect().generation == 1, "Duplicate title intro before Continue");
+            title_start = clock.Microseconds();
+        }
+    }
     Require(boot->Title().interactive() && boot->Title().menu_variant() == 2, "Missing Continue command");
     wait(12);
-    press(0x2000);
-    for (unsigned i = 0; i < 200 && boot->RequestedMusic() < 0; ++i) step();
+    Require(title_start && music.Playing() && inspect().generation == 1, "Missing title before Continue");
+    step(0x2000);
+    const auto title_cursor = (clock.Microseconds() - title_start) * 44100 / 1000000;
+    const auto outgoing = inspect();
+    Require(boot->RequestedEffects() == (1u << 4) && boot->Title().bgm_fade_requested() &&
+            !boot->SceneMusicFade() && boot->PreloadMusic() == -1 && boot->RequestedMusic() == -1 &&
+            outgoing.generation == 2, "Continue did not confirm and fade the title together");
+    int announced = -1;
+    // The first room update coincides with the end of the title wipe.
+    for (unsigned i = 1; i <= 71; ++i) {
+        step();
+        if (i == 36) {
+            announced = boot->PreloadMusic();
+            Require(announced >= 9 && announced <= 13 && music.PreparedClip(announced),
+                    "Continue did not prepare a midday song");
+        }
+        Require(boot->Title().title_complete() == (i >= 36) &&
+                !boot->Title().bgm_fade_requested() && !boot->SceneMusicFade() &&
+                boot->PreloadMusic() == (i == 36 ? announced : -1) &&
+                boot->RequestedMusic() == (i == 71 ? announced : -1), "Mistimed Continue music");
+        if (i < 71) {
+            const auto state = inspect();
+            Require(state.generation == outgoing.generation && state.clip == outgoing.clip &&
+                    state.playing == (i <= 27), "Continue replaced or prolonged the title fade");
+        }
+    }
     const int bank = boot->RequestedMusic();
     const auto started = clock.Microseconds();
     room = inspect();
     Require(boot->Title().title_complete() && bank >= 9 && bank <= 13 && boot->Options().values[2] == 3 &&
             room.clip && room.loop && room.playing && !room.elapsed_frames, "Missing midday room music");
+    constexpr std::uint64_t loop_starts[]{778, 21677, 1647, 2210, 711};
+    const auto* dry = music.PreparedClip(bank);
+    Require(room.generation == outgoing.generation + 1 && dry && dry->channels == 2 &&
+            room.clip->channels == 2 && room.clip->sample_rate == 44100 &&
+            room.loop->begin_frame == loop_starts[bank - 9] && room.loop->end_frame == dry->FrameCount() &&
+            room.clip->samples.size() == dry->samples.size(), "Wrong Continue room loop or queue");
+    for (std::size_t n = 0; n < dry->samples.size(); ++n)
+        Require(room.clip->samples[n] == int(dry->samples[n]) * 105 / 128,
+                "Continue lost the first room bank or its gain");
     wait(4);
     const auto system = [&] {
         press(0x20); wait(14); press(0x10);
@@ -132,6 +172,7 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
     Require(!boot->Title().title_complete() && boot->Title().panel() == 0 && boot->RequestedMusic() == -1 &&
             tail.generation == room.generation + 1 && boot->SceneMusicFade() &&
             !boot->Title().bgm_fade_requested(), "System exit did not request one fade");
+    check_fade(outgoing, 0, title_cursor);
     Require(check_fade(tail, bank, first), "Missing audible room fade");
     ++calendar[2];
     boot->SetUpdateCalendar(calendar);

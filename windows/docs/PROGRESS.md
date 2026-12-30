@@ -5115,3 +5115,7 @@ The two local players alternate confirmation and cancellation after the result. 
 ## Returning from a replacement draft
 
 The player edits a name, cancels and declines the full form. The settled form must match its earlier image. Holding Back through the nickname and carousel restores the original four characters and the existing profile. Moving to Continue while holding confirmation must wait for a fresh press.
+
+## Music when continuing a stay
+
+The loaded title starts its fade from the current sample. The test checks the final sample in memory at update 27, checks silence at 28, then checks one preload at 36 and playback at 71. It compares the new stereo queue at gain 105 and follows its loop. The separate cold start checks only the requests.

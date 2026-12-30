@@ -121,9 +121,20 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
                 boot.MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") && boot.PrepareTitle(),
                 boot.SaveReadBoundary()?boot.SaveReadBoundary():"Replacement slot could not start");
     };
-    const auto step=[](BootToDisplay& boot,unsigned buttons=0) {
+    // Observe both real Robo entries without tying the wipe to the first ASC.
+    int room_update=-1, entry_bank=-1;
+    const auto step=[&](BootToDisplay& boot,unsigned buttons=0) {
         if (!boot.AdvanceTitle(buttons))
             throw std::runtime_error(boot.SaveReadBoundary()?boot.SaveReadBoundary():"Replacement update failed");
+        if (room_update>=0) {
+            if (!room_update) entry_bank=boot.PreloadMusic();
+            Require(boot.Title().title_complete() && entry_bank>=9 && entry_bank<=13 &&
+                    !boot.Title().bgm_fade_requested() && !boot.SceneMusicFade() &&
+                    boot.PreloadMusic()==(room_update==0 ? entry_bank : -1) &&
+                    boot.RequestedMusic()==(room_update==35 ? entry_bank : -1),
+                    "Robo room music did not follow its first wipe");
+            if (++room_update==37) room_update=-1;
+        }
     };
     // The title reads the mounted slot again, independently of the initial probe.
     {
@@ -377,7 +388,17 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     Require(form.profile_present_mask()==127 && ReadRetailSlot(slot)==prior,
             "Review changed the old slot before adoption");
     rest(24); key(circle);
-    until([&]{return boot.Title().title_complete();},"New profile did not enter the room");
+    until([&]{return form.bgm_fade_requested();},"Missing fade on accepting the new actor");
+    Require(form.replacing_slot() && form.selected_actor()==1 && !form.title_complete() &&
+            !boot.SceneMusicFade() && boot.PreloadMusic()==-1 && boot.RequestedMusic()==-1,
+            "Replacement did not close the active profile before loading Robo");
+    for (unsigned i=1;i<36;++i) {
+        step(boot);
+        Require(!form.title_complete() && !form.bgm_fade_requested() && !boot.SceneMusicFade() &&
+                boot.PreloadMusic()==-1 && boot.RequestedMusic()==-1, "Early replacement room music");
+    }
+    room_update=0;
+    step(boot);
     Require(boot.Options().values==inherited,"Replacement did not inherit the live options");
     report("replacement",boot);
     unsigned pressed=0;
@@ -394,6 +415,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     }
     Require(contacted && closed_bag && boot.RoomActivity().started_command && ReadRetailSlot(slot)==prior,
             "New Robo did not finish its introduction or it saved without a request");
+    Require(room_update<0,"Replacement did not complete its music handoff");
     const auto open_home_menu=[&](BootToDisplay& current) {
         for (unsigned i=0;i<90 && !current.RoomTeaching().menu_open;++i) {
             step(current,right);
@@ -468,6 +490,10 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     prepare(cold);
     Require(cold.Title().title_complete() && cold.Options().values==inherited,
             "Replacement save did not select a cold room with the saved options");
+    Require(cold.PreloadMusic()==-1 && cold.RequestedMusic()==-1 &&
+            !cold.SceneMusicFade() && !cold.Title().bgm_fade_requested(),
+            "Cold Robo queued title audio before its first draw");
+    room_update=0; // 1916C goes straight to the saved room without a title fade.
     unsigned restarts=0;
     for (unsigned i=0;i<1800 && !cold.RoomActivity().started_command;++i) {
         step(cold);
@@ -551,6 +577,7 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
                  <<" revealed "<<int(current.detail)<<'\n';
     }
     open_notebook(cold,true);
+    Require(room_update<0,"Cold Robo did not complete its music handoff");
     cold_key(0x80);
     const auto cold_word=cold.Notebook();
     Require(cold_word.row==163 && cold_word.written==word.at(1).text && cold_word.reading==word.at(2).text,
