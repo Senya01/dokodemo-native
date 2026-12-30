@@ -7,6 +7,7 @@
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_word_entry.h"
+#include "gameplay/nickname_owner.h"
 #include "gameplay/room_learned_word.h"
 
 #include <algorithm>

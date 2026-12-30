@@ -5091,3 +5091,7 @@ The first actor spans a row only in the two dialogue grids that group the five c
 ## The first room frame after Options
 
 While Options owns the display, the room no longer draws frames. When the home clock advances on that screen, its solar animation now follows the new time, including the closing transition. With Usagi and a pending invitation, a return at 18:09 and one at 18:10 used to reveal the same earlier sunlight. The regression checks the first visible frame on update four, distinct pixels at dusk and one invitation in each case. The daylight control matched both the first and the open frames.
+
+## Long names in the card interview
+
+With a four-character name and a long custom suffix, the text engine grouped eleven characters into one 175-pixel run. Inu’s confirmation has 144 pixels per line. A group that cannot fit on a line now breaks before the next glyph would clip. The four lines measure 143, 137, 143 and 138 pixels. An independent draw with and without the right clip lost 96 pixels before the fix and none afterwards. The disclosed card still exercises the shorter name.

@@ -5458,6 +5458,10 @@ void RoomTalkState::AppendUnit(std::string_view unit,const recovered::PackageVie
         group_end_=BreakGroupEnd();
         const auto group=message_.substr(text_cursor_,group_end_-text_cursor_);
         wrap=!lines_.back().empty() && TextWidth(lines_.back()+group,font)>columns_*16;
+    } else if(!lines_.back().empty()) {
+        // Windows: a custom name and suffix can form a group wider than
+        // the entire balloon. Split only when the next glyph would clip.
+        wrap=TextWidth(lines_.back(),font)+2+TextWidth(unit,font)>columns_*16;
     }
     if(new_line_ || wrap) {
         lines_.emplace_back(); new_line_=false;

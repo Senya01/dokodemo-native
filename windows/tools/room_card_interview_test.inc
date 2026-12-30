@@ -2,7 +2,7 @@
 // another initialized vocabulary. Both questionnaires and the nickname
 // keyboard use their normal input handlers.
 std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::PackageView& font,
-                           gameplay::RoomTalkState& talk,bool cancel,bool with_draft) {
+                           gameplay::RoomTalkState& talk,bool cancel,bool with_draft,bool long_name) {
     using Editor=gameplay::RoomWordEntry;
     Check(talk.word_entry_requested() && !talk.keyboard_initial_reading() && !talk.visitor_phone_requested(),
           "Wrong card suffix keyboard mode");
@@ -43,6 +43,18 @@ std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::Pac
             tap(cross|circle); // Only Circle is fresh on CANCEL.
         } else tap(circle);
     } else {
+        if(long_name) {
+            // Seven full-width waves from group 9, then the center kana.
+            constexpr unsigned up=0x10,right=0x20,down=0x40,left=0x80,circle=0x2000;
+            for(unsigned key:{down,down,left}) tap(key);
+            std::string marks;
+            for(unsigned i=0;i<7;++i) {
+                for(unsigned key:{circle,right,right,right,circle}) tap(key);
+                marks+="\x81\x60";
+            }
+            Check(editor.composition()==marks,"Missing card suffix marks");
+            for(unsigned key:{up,up,right}) tap(key);
+        }
         tap(0x2000);
         Check(editor.picking(),"Missing card suffix kana picker");
         tap(0x2000);
@@ -77,7 +89,10 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
     const unsigned counts[]{5,2,5,7,2}, choices[]{0,actor%2,close_friend ? 0u : actor,route.address-1,0};
     const unsigned expected_asks=manual?5:4;
     gameplay::ProfileText nick,name,phone;
-    Check(nick.Assign("KUMA") && name.Assign("MINA"),"Cannot name the incoming card");
+    const bool long_name=manual && !disclose;
+    bool preview=false;
+    const auto partner=long_name?"\x82\xc8\x81\x60\x81\x60\x81\x60":"MINA";
+    Check(nick.Assign("KUMA") && name.Assign(partner),"Cannot name the incoming card");
     if(disclose) Check(phone.Assign("123-4567"),"Cannot enter a phone number");
     const auto profile=gameplay::AdoptProfile((actor+1)%5,nick,name,2,1980,1,1,1,phone,{0,0,0,12,19,11,2026});
     gameplay::RoomVocabulary peer;
@@ -117,9 +132,24 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
         }
         if(talk.word_entry_requested()) {
             Check(asks==4 && !edited && route.address==7,"Unexpected card suffix editor");
-            const auto suffix=EditCardSuffix(dir,font,talk,cancel,cancel && !disclose);
+            const auto suffix=EditCardSuffix(dir,font,talk,cancel,cancel && !disclose,long_name);
             address=cancel?default_address:std::string(name.text())+suffix;
             edited=true;
+        }
+        // INU 4AAF calls 42BF. The two adjacent substitutions at 42C7
+        // form one group of eleven glyphs before the last kana.
+        if(long_name && edited && !preview && talk.message_pc()==0x42c7 && talk.message_revealed()) {
+            const float width=16.f*talk.cols();
+            Check(width==144.f && address.size()==24 && talk.text().find(address)==0 &&
+                  gameplay::MeasureUiText(address.substr(0,22),font)>width,
+                  "Missing oversized partner name in the confirmation");
+            std::string visible;
+            for(const auto& line:talk.lines()) {
+                Check(gameplay::MeasureUiText(line,font)<=width,"Partner name clipped by the balloon");
+                visible+=line;
+            }
+            Check(visible.find(address)!=std::string::npos,"Partner name lost glyphs while wrapping");
+            preview=true;
         }
         unsigned keys=0;
         if(talk.answer_interactive()) {
@@ -137,7 +167,8 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
                     Check(address.find(name.text())==0 && address.size()>name.text().size(),"Missing offered suffix");
                 }
             }
-            if(asks==4) Check(manual && edited && !words.HasField(row,13),"Unexpected suffix confirmation");
+            if(asks==4) Check(manual && edited && (!long_name || preview) && !words.HasField(row,13),
+                              "Unexpected suffix confirmation");
             if(!pressed) keys=talk.answer_cursor()==choices[asks]?0x2000:0x40;
         }
         talk.Step(keys,true,body.command_ready(),&font,false,{},&rng);
