@@ -4485,3 +4485,7 @@ The map labels 25 controlled companion pairs, four draft lengths and the seven d
 An outing gift exposed an interaction between the new Windows panel margin and the tracking camera. On Usagi's first shared frame the tracking origin was 732, while the drawn frame started at 1105.36. Passing the second value to the tracking filter left the camera two units off center at sample 26. The original failure and the same result on an isolated replay are retained locally.
 
 The shared approach now carries the visual offset separately, reducing it with the existing curve. Tracking continues from its own position. The gift test checks both trajectories on all twenty approach samples, their equality on all six subsequent samples and exact centering by the last one. Both Usagi responses reached zero on sample 26. The first matched 480 by 272 frames were identical. The Windows visual adjustment is independent of the question, inventory, timing and gift logic.
+
+## Shared views at the end of each activity
+
+The five scene suites exercise each of the 5,927 distinct activity endpoints in the 100 character and location combinations. Each starts from the same settled solo view, with and without the dialogue margin. The first shared frame retains the last visible pose. All 154,102 samples compare position, zoom, interpolation and camera mode against the control, as well as the visible horizontal and vertical displacement. The last six samples must coincide exactly. These controlled poses supplement the ordinary outing gift tests.

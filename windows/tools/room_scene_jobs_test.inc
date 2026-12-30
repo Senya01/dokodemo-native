@@ -538,9 +538,26 @@ struct ConversationView {
         auto inactive=shot, pair=shot;
         Check(actor.FrameCamera(inactive) && inactive.ViewX()==raw.ViewX() && inactive.ViewZ()==raw.ViewZ(),
               "Inactive dialogue changed the close camera");
-        pair.Move(point,false,false,true,away);
-        Check(actor.FrameCamera(pair,true) && pair.paired && !pair.speaker_x && !pair.speaker_z &&
-              pair.ViewX()==shot.ViewX() && pair.ViewZ()==shot.ViewZ(),"Discontinuous pair handoff");
+        auto tracking=raw;
+        for(unsigned sample=0;sample<26;++sample) {
+            pair.Move(point,false,false,sample==0,away);
+            tracking.Move(point,false,false,sample==0,away);
+            if(!sample) {
+                Check(actor.FrameCamera(pair,true) && pair.paired && !pair.speaker_x && !pair.speaker_z &&
+                      pair.ViewX()==shot.ViewX() && pair.ViewZ()==shot.ViewZ(),"Discontinuous pair handoff");
+            }
+            Check(pair.x==tracking.x && pair.z==tracking.z && pair.fov==tracking.fov &&
+                  pair.ratio==tracking.ratio && pair.mode==tracking.mode,
+                  "Solo framing affected shared tracking");
+            const auto time=std::min(1.f,sample/20.f);
+            const auto remain=1.f-time*time*(3.f-2.f*time);
+            Check(std::abs(pair.ViewX()-tracking.ViewX()-remain*shot.speaker_x)<.005f &&
+                  std::abs(pair.ViewZ()-tracking.ViewZ()-remain*shot.speaker_z)<.005f,
+                  "Paired approach lost the Windows view offset");
+            if(sample>=20)
+                Check(pair.ViewX()==tracking.ViewX() && pair.ViewZ()==tracking.ViewZ(),
+                      "Solo framing outlived the shared approach");
+        }
         for(unsigned i=0;i<28;++i) update(false,i==0);
         Check(shot.mode==RoomCameraState::Mode::wide && !shot.speaker_x && !shot.speaker_z &&
               !shot.reserve && !shot.shot_lift,"Dialogue framing leaked into wide view");
