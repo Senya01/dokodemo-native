@@ -4519,3 +4519,7 @@ The teaching menu has 19 choices and space for 11 lines. On Windows the panel sc
 ## Kana and alphabet labels follow their own key groups
 
 Choosing katakana used to turn the Latin keys lowercase while the picker still started with uppercase A. Each board now uses its own active group. The mixed keyboard test enters and erases real characters, reopens each page and compares its pixels with the matching board. The prior frames disagreed at 2,281 pixels on the Latin page and 1,201 on the kana page.
+
+## Show the selected gift before accepting it
+
+An immediate Up on a five-item offer used to leave the last item below the 186-pixel viewport. The offer now brings the selected item into view if the normal easing falls behind. Tests wrap both ways, keep the short scroll animated and confirm the item from storage slot 9. Confirmation leaves that item in storage for the owner of the transfer.

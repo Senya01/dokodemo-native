@@ -414,6 +414,10 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
             // of the 186-pixel scissor. A wrapped selection moves to an end.
             const float y=float(62*selection_);
             gift_target_=std::clamp(gift_target_,y-62.f,y);
+            // Windows offers accept Circle on the next sample. Reveal the
+            // entire item first if wrapping or repeats outran the viewport.
+            if (offering() && (y<gift_scroll_ || y+62.f>gift_scroll_+186.f))
+                gift_scroll_=gift_target_;
         }
     } else if (phase_==Phase::action_open || phase_==Phase::action_close) {
         if (++action_frame_<10) return;

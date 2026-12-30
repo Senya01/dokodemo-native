@@ -146,6 +146,36 @@ void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& 
     key(bag,0x10);
     check(bag.selection()==2 && bag.scroll_offset()>124.f && bag.scroll_offset()<186.f &&
           draw()!=scrolled && !bag.requested_action(),"Read-only inventory did not scroll");
+
+    // Reuse the five gifts and the gap before slot 9. An offer can be
+    // selected immediately after wrapping in either direction.
+    key(bag,cross);
+    const auto receipt=bag.TakeGiftEvent();
+    check(bag.closed() && receipt && receipt->argument==-1,"Missing receipt close");
+    bag.OpenGift(-1,0);
+    bag.Step(0);
+    key(bag,0x80); // Marked -> stored
+    check(bag.filter()==3 && bag.count()==5 && !bag.selection(),"Missing stored offers");
+    const auto top=draw();
+    bag.Step(0x10);
+    check(bag.selection()==4 && bag.selected_item()->slot==9 && bag.scroll_offset()==186.f &&
+          draw()!=top,"Wrapped offer was hidden below the viewport");
+    key(bag,down);
+    check(!bag.selection() && bag.scroll_offset()==0.f && draw()==top,
+          "Wrapped offer was hidden above the viewport");
+    key(bag,down);
+    key(bag,down);
+    check(bag.selection()==2 && bag.scroll_offset()>0.f && bag.scroll_offset()<62.f,
+          "An already visible offer lost its scrolling animation");
+    for (unsigned i=0;i<3;++i) key(bag,0x10);
+    select(bag,0);
+    wait(bag,[&]{return bag.active_confirmation()==0;});
+    key(bag,circle);
+    wait(bag,[&]{return bag.closing();});
+    const auto offered=bag.TakeGiftEvent();
+    check(offered && offered->id==35 && offered->argument==9 && bag.slot_item(9),
+          "Confirmed the wrong wrapped offer or removed it early");
+    std::cout<<"Visible focus gift rows 5 selected "<<offered->argument<<" retained "<<bool(bag.slot_item(9))<<std::endl;
 }
 #include "room_inventory_away_test.inc"
 }
