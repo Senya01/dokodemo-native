@@ -4879,3 +4879,7 @@ The recorder once assigned rows 19 and 50 to the preceding places. These two man
 ## Dawn through the home window
 
 The lamp now adds indoor lights while the seasonal track still controls the window. In matched June room frames with Toro walking past the television, 03:20 and 04:50 used to be identical. The change between those times now covers 2,091 pixels in the window. The separate 05:20 control was byte-identical across builds. These Windows frames use an in-memory calendar and the ordinary actor and camera.
+
+## The final character in a long reading
+
+The reading editor now keeps the last cell in view while the field scrolls. A prefilled sixteen-character reading used to open with its final kana completely hidden. Fast typing could also clip a new kana. The checks compare the visible strokes, exercise the limit, erase one character and cancel from the editor and from a conversation.

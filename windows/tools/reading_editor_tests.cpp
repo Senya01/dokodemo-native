@@ -1,4 +1,5 @@
 #include "gameplay/room_word_entry.h"
+#include "gameplay/nickname_owner.h"
 #include "gameplay/title_renderer.h"
 #include "test_font.h"
 
@@ -188,6 +189,34 @@ int main(int argc, char** argv) try {
     group(editor,0,4,0);
     group(editor,0,4,0);
     check(editor.written()==std::string(15,'A')+na, "Wrong 16-unit reading limit");
+    // Two full readings with a common prefix. On the first editable frame
+    // SOFTKEY node 42 starts at (28,97), with the last cell at (140,97).
+    for(const auto& tail:{na,std::string("\x82\xc9")}) {
+        const std::string prefix(15,'A');
+        editor.OpenReading(prefix+tail,0);
+        for(unsigned n=0;n<9;++n) {
+            draw();
+            editor.Step(0);
+        }
+        check(editor.phase()==Phase::editing,"Reading input did not open");
+        const auto frame=draw();
+        std::vector<std::uint8_t> mask(frame.size());
+        dokodemo::gameplay::DrawUiText(tail,140,97,font,mask,0,{255,255,255});
+        unsigned strokes=0;
+        for(int y=97;y<113;++y) for(int x=140;x<156;++x) {
+            const auto p=4*(512*y+x);
+            if(mask[p]!=255) continue;
+            ++strokes;
+            check(frame[p]==85 && frame[p+1]==47 && frame[p+2]==13,"Last editable kana is clipped");
+        }
+        check(strokes>0,"Expected a final kana glyph");
+        editor.Step(cross);
+        check(editor.written()==prefix,"Cross did not remove the visible kana");
+        advance(editor,5);
+        for(auto k:{square,left,left,circle}) tap(editor,k);
+        advance(editor);
+        check(editor.phase()==Phase::closed_empty,"A cancelled suffix edit escaped");
+    }
     editor.OpenReading(original,0,true);
     advance(editor,10000);
     check(editor.phase()==Phase::timed_out, "Script editing did not time out");

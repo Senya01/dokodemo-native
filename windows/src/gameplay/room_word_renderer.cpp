@@ -105,6 +105,10 @@ bool RoomWordEntry::Draw(const TitleRenderer& renderer,Bytes& vram,std::size_t o
                 const int edge=committed==limit || pending==limit?8:7;
                 const int target=count>7?16*(edge-count):0;
                 text_scroll_+=(float(target)-text_scroll_)*.125f;
+                // Cross erases the last reading unit immediately. Keep its
+                // entire cell inside the eight-cell field while input is live.
+                if (is_reading_edit() && phase_==Phase::editing && count)
+                    text_scroll_=std::clamp(text_scroll_,16.f*(1-count),16.f*(8-count));
                 // A closing reading editor samples +120 at 22500. CANCEL
                 // already cleared it at 21838, while +172 still drives scrolling.
                 if (is_reading_edit() && phase_==Phase::closing && cancelled_) return;

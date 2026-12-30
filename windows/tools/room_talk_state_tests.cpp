@@ -2153,7 +2153,8 @@ void MemoLesson(const std::filesystem::path& dir,const recovered::PackageView& f
 enum class ReadingAnswer { confirm, defer, cancel_edit, retry_edit, append_kana };
 void AnswerReading(gameplay::RoomTalkState& talk,const recovered::PackageView& font,int row,
                    const std::string& spelling,const std::string& reading,ReadingAnswer answer,
-                   gameplay::RoomWordEntry* keyboard,unsigned actor,gameplay::ColdRoomActor* body) {
+                   gameplay::RoomWordEntry* keyboard,unsigned actor,gameplay::ColdRoomActor* body,
+                   const gameplay::TitleRenderer* ui=nullptr) {
     struct Sites { unsigned select, written, reading, correct, preview, proposed, echo; };
     static constexpr Sites sites[]{
         {0x4e27,0x41fd,0x4212,0x4230,0x4287,0x429e,0xc266},
@@ -2198,6 +2199,38 @@ void AnswerReading(gameplay::RoomTalkState& talk,const recovered::PackageView& f
                 for(int i=0;i<30 && keyboard->phase()!=gameplay::RoomWordEntry::Phase::closed_word;++i)
                     keyboard->Step(0,&font);
                 Check(keyboard->phase()==gameplay::RoomWordEntry::Phase::closed_word,"Type-2 keyboard did not return");
+                talk.FinishWordEntry(keyboard->written(),keyboard->reading());
+            } else if(answer==ReadingAnswer::cancel_edit && keyboard && ui) {
+                keyboard->OpenReading(*talk.keyboard_initial_reading(),0,true);
+                std::vector<std::uint8_t> frame(4*512*272);
+                const auto step=[&](unsigned button) {
+                    keyboard->Step(button,&font);
+                    std::fill(frame.begin(),frame.end(),0);
+                    Check(keyboard->Draw(*ui,frame,0,&font),"Could not render the reading correction");
+                };
+                for(int n=0;n<9;++n) step(0);
+                Check(keyboard->written()==reading && reading.size()==4,"Lost the two-kana prefill");
+                auto draft=reading;
+                // Reopen the center key as soon as the preceding kana is committed.
+                for(unsigned n=2;n<16;++n) {
+                    step(0x2000); step(0); step(0); step(0x2000);
+                    draft+="\x82\xc8";
+                    Check(keyboard->written()==draft,"Reading was truncated before the 16th kana");
+                    if(n<15) step(0);
+                }
+                const auto full=frame;
+                for(int n=0;n<24;++n) step(0);
+                Check(frame==full,"Final reading cell was clipped on entry");
+                step(0x2000);
+                Check(!keyboard->picking() && keyboard->se_mask()==(1u<<9) && keyboard->written()==draft,
+                      "Full reading accepted another key");
+                for(unsigned button:{0u,0u,0u,0x4000u,0u,0u,0u,0u}) step(button);
+                Check(frame!=full && keyboard->written()==draft.substr(0,draft.size()-2),
+                      "Erasing the final kana did not remove one visible glyph");
+                for(unsigned button:{0x8000u,0u,0x80u,0u,0x80u,0u,0x2000u}) step(button);
+                for(int n=0;n<9;++n) step(0);
+                Check(keyboard->phase()==gameplay::RoomWordEntry::Phase::closed_empty &&
+                      keyboard->written().empty() && keyboard->reading().empty(),"Cancel returned a draft");
                 talk.FinishWordEntry(keyboard->written(),keyboard->reading());
             } else if(answer==ReadingAnswer::cancel_edit) talk.FinishWordEntry({},{});
             else {
@@ -2279,9 +2312,9 @@ void AnswerReading(gameplay::RoomTalkState& talk,const recovered::PackageView& f
 void ReadingQuestion(gameplay::RoomTalkState talk,const recovered::PackageView& font,
                      const std::string& spelling,const std::string& reading,ReadingAnswer answer,
                      gameplay::RoomWordEntry* keyboard=nullptr,unsigned actor=0,
-                     gameplay::ColdRoomActor* body=nullptr) {
+                     gameplay::ColdRoomActor* body=nullptr,const gameplay::TitleRenderer* ui=nullptr) {
     const int row=int(*talk.learned_word_row());
-    AnswerReading(talk,font,row,spelling,reading,answer,keyboard,actor,body);
+    AnswerReading(talk,font,row,spelling,reading,answer,keyboard,actor,body,ui);
     talk.vocabulary().BeginConversation();
     Check(talk.BeginOrdinaryTopic(talk.reading_entry()),"Recheck confirmed or edited row");
     talk.Step(0,true,true,&font);
@@ -5332,12 +5365,14 @@ void CheckReadingRoutes(gameplay::RoomTalkState& talk, const gameplay::ColdRoomA
           "Missing fresh word with distinct spelling and reading");
     gameplay::RoomWordEntry keyboard;
     std::string error;
-    if(!keyboard.Load(game/"assets/game/title",error)) throw std::runtime_error(error);
+    gameplay::TitleRenderer ui;
+    if(!keyboard.Load(game/"assets/game/title",error) || !ui.LoadSoftkey(game/"assets/game/title",error))
+        throw std::runtime_error(error);
     unsigned completed=0;
     for (auto answer:{ReadingAnswer::confirm,ReadingAnswer::defer,ReadingAnswer::cancel_edit,
                       ReadingAnswer::retry_edit,ReadingAnswer::append_kana}) {
         auto body=actor;
-        ReadingQuestion(talk,font,written,reading,answer,&keyboard,species,&body);
+        ReadingQuestion(talk,font,written,reading,answer,&keyboard,species,&body,&ui);
         ++completed;
     }
     std::cout<<"Actor "<<species<<" reading paths "<<completed<<" from learned row 163\n";

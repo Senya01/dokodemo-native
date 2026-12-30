@@ -60,7 +60,14 @@ void CheckMemoFocus(gameplay::RoomVocabulary words,const recovered::PackageView&
         Check(words.FieldText(163+i,2)==std::to_string(i),"Memo edit changed the wrong word");
         visible(11,8,i,163+i);
     }
+    // The numeric reading is still selectable at its old ABC index.
+    edit(std::nullopt);
+    visible(11,8,6,169);
     press(0x40);
+    visible(11,8,7,170);
+    press(0x40);
+    visible(11,8,0,163);
+    press(0x10);
     visible(11,8,7,170);
     actions();
     press(0x40);
