@@ -4715,3 +4715,7 @@ On the daytime Toro trip to scene 11 the check rebuilds the scene at the observe
 ## Lamp range and destination spotlights
 
 The point and spot setters at 8EBBC and 8ED30 use the reciprocal of the range or of its square. Windows applies the corresponding term to the light and uses the cone for spots. The tests compare the three scene 7 variants and the construction site with the beam muted, require unchanged depth and check a pair of distance terms at the counter. Pixel equivalence to the original hardware remains open.
+
+## Direction and width of authored beams
+
+The test obtains the axis from the scene transforms independently of the shader and uses the stored full angle to test half power. It covers the two television beams and four destination beams.

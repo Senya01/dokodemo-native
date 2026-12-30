@@ -130,10 +130,69 @@ void CheckSample(const std::filesystem::path& path,const Sample& sample) {
     }
     Require(nonblack && emitted==bool(word&0xffffffu),"Empty reference or wrong emission state");
 }
+
+// Check authored axes and half-intensity cones without using NodeWorld or
+// the shader's own direction as the probe. The coefficients follow 8EBBC and 8ED30.
+// This does not compare the final raster with hardware output.
+void CheckSpotCones(const std::filesystem::path& media,unsigned resource,unsigned expected) {
+    const auto path=media/("destination-"+std::to_string(resource)+".bin");
+    const auto raw=ReadAsset(path);
+    const auto size=Number(raw,8,4);
+    Require(Number(raw,0,4)==0x314d5352 && size<=raw.size()-12,"Expected destination mesh");
+    const dokodemo::model::Bytes bytes(raw.begin()+12,raw.begin()+12+size);
+    const auto dvs=dokodemo::model::parseDvs(bytes);
+    RoomMesh mesh;
+    std::string error;
+    if (!mesh.Load(path,error)) throw std::runtime_error(error);
+    const auto rig=mesh.Lighting({});
+    const auto scalar=[&](size_t at) {
+        const auto bits=Number(bytes,at,4);
+        float value;
+        std::memcpy(&value,&bits,sizeof(value));
+        return value;
+    };
+    unsigned seen=0;
+    for (const auto& node:dvs.nodes) {
+        if (node.type!=5) continue;
+        const auto at=node.commonSource.offset+node.commonSource.bytes;
+        if (Number(bytes,at,2)!=2) continue;
+        const bool quadratic=resource==42;
+        Require(Number(bytes,at+2,2)==(quadratic ? 0x20u : 0x10u) &&
+                node.commonShorts[1]<0 && scalar(at+8)>0,"Unexpected spotlight fixture");
+        const auto& p=node.commonVectors[0];
+        const auto lamp=std::find_if(rig.points.begin(),rig.points.end(),[&](const auto& light) {
+            return std::equal(light.position.begin(),light.position.end(),p.begin());
+        });
+        Require(lamp!=rig.points.end(),"Missing active destination spotlight");
+        // DVS conjugate rotation of local +Z, normalized independently.
+        const auto [x,y,z,w]=node.commonVectors[1];
+        const Point axis=Unit({2*(x*z-w*y),2*(y*z+w*x),w*w+z*z-x*x-y*y});
+        const Point side=Unit(Cross(axis,std::abs(axis[2])>.9f ? Point{1,0,0} : Point{0,0,1}));
+        const float range=scalar(at+12),half=std::cos(.5f*scalar(at+16));
+        const auto factor=[&](float cosine,float distance) {
+            Point ray{};
+            const float sine=std::sqrt(1.f-cosine*cosine);
+            for (unsigned c=0;c<3;++c) ray[c]=cosine*axis[c]+sine*side[c];
+            return lamp->SpotFactor(ray,distance*distance);
+        };
+        // At cos^2(half angle), a power-law cone still has quarter strength.
+        Require(std::abs(factor(1,range*.5f)-1)<.001f &&
+                std::abs(factor(half,range)-.5f)<.001f &&
+                std::abs(factor(half*half,range)-.25f)<.001f &&
+                std::abs(factor(half,2*range)-(quadratic ? .125f : .25f))<.001f &&
+                std::abs(factor(0,range))<.00001f && factor(-1,range)==0,
+                "Incorrect beam direction, cone width, cutoff or attenuation");
+        ++seen;
+    }
+    Require(seen==expected,"Incomplete spotlight comparison");
+}
 } // namespace room_emission_checks
 
 int CheckRoomEmission(const std::filesystem::path& game) {
     using namespace room_emission_checks;
+    const auto media=game/"assets/game/post-profile";
+    CheckSpotCones(media,42,2);
+    for (unsigned resource:{51u,52u,53u,87u}) CheckSpotCones(media,resource,1);
     constexpr Sample samples[]{
         {"gift-20",2,0,1,0x80313131,false},
         {"gift-46",4,42,3,0x80808080,true},
