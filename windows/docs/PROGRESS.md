@@ -4779,3 +4779,7 @@ Moving six readings to another tab and deleting the last word used to leave the 
 ## The outing deadline while a menu is open
 
 On an automatic return the room keeps the pending timer until the player closes the active menu or text editor and the scene has faded back in. Toro retains control of the next input poll for the scripted return. The tests cover the roof and Robo's outing through Word memo. There must be a single home arrival.
+
+## The return command in the outing menu
+
+The trip tests follow the posted command through the menu closing, the return script and the first activity in the home room. They check which update posted the selection and which update consumed it. A retry or a stale outdoor location fails the test.

@@ -642,7 +642,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         return fallback;
     };
     bool arrived=false,handed_off=false,returned=false,home_control=false;
-    unsigned model=0,away=0,away_serial=0;
+    unsigned model=0,away=0,away_serial=0,return_serial=0;
     int arrival_minute=-1,deadline=-1,late_overlays=-1;
     std::vector<int> motions,arrival_motions;
     unsigned near_command=0,near_serial=0,near_frame=0;
@@ -680,7 +680,10 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
             }
             if (name=="view" && field(event,"scene")==int(scene)) late_overlays=field(event,"late_overlays");
             if (name=="control" && field(event,"scene")==int(scene)) handed_off=true;
-            if (name=="consumed" && field(event,"scene")==0) returned=true;
+            if (name=="consumed" && field(event,"scene")==0) {
+                returned=true;
+                return_serial=run.room.activity_snapshot().serial;
+            }
             if (name=="return" && field(event,"scene")==0) home_control=true;
             if (name=="task" && !handed_off)
                 (arrived?arrival_motions:motions).push_back(field(event,"command"));
@@ -956,7 +959,22 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
             for(unsigned i=0;i<30;++i) step();
             key(0x40);
             Require(run.room.teaching_snapshot().menu_cursor==2,"The away menu did not select return home");
-            key(0x2000);
+            // Keep key()'s neutral, press and 16 releases. Closing takes ten
+            // updates, 23A18 posts (0,4) on the next, then the script sees it.
+            step();
+            const auto prior=run.room.conversation_snapshot().serial;
+            for(unsigned tick=0;tick<=16;++tick) {
+                step(tick==0 ? 0x2000 : 0);
+                if(tick>12) continue;
+                const auto menu=run.room.teaching_snapshot();
+                const auto flow=run.room.conversation_snapshot();
+                Require(menu.menu_open==(tick<10) && menu.menu_result==(tick<10 ? -1 : 1),
+                        "Return home closed or published its result on the wrong update");
+                Require(!returned && !home_control && (tick<12 ?
+                        !flow.running && flow.serial==prior :
+                        flow.running && flow.serial==prior+1 && flow.argument==4),
+                        "Return home bypassed the posted menu action or failed to start");
+            }
         }
         until([&]{return home_control;},"No source return from destination");
         until([&]{
@@ -966,6 +984,12 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         Require(returned && ReadRetailSlot(input)==original && !std::filesystem::exists(install/"savedata"),
                 "No home scene adoption or the outing modified save data");
         const auto active=run.room.activity_snapshot();
+        // 13563 consumes the first-turn flag even for an empty list. A
+        // later random location reset must not conceal a failed first pick.
+        Require(active.serial==return_serial+1 && active.inputs.first_after_cleanup &&
+                active.inputs.actor_field58==0 && active.effective_field58==0 &&
+                active.selected_command==active.started_command,
+                "First home activity inherited an away location or needed a retry");
         if(greeting) {
             greeting->Report(scene,model,*active.started_command,run.frames);
             return 0;
