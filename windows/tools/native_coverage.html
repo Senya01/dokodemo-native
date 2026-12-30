@@ -515,6 +515,20 @@ dialog #close {display:block}
 #track-compare i {display:block;height:5px;background:var(--line)}
 #track-compare i b {display:block;height:100%;background:var(--blue)}
 #track-compare .active {color:var(--blue);font-weight:bold}
+#greeting-cells button:hover,#greeting-cells button:focus-visible {outline:2px solid white;outline-offset:1px;z-index:1}
+#track-inspector:has(#greeting-panel:not([hidden])) #track-details {grid-template-columns:minmax(0,1fr)}
+#track-inspector:has(#greeting-panel:not([hidden])) .question-actions {grid-row:1;justify-content:flex-start}
+@container (min-width:741px) {
+  #track-inspector:has(#greeting-panel:not([hidden])) {
+    display:grid;grid-template-columns:minmax(306px,2fr) minmax(0,3fr);gap:22px;align-items:start;
+    padding-top:12px;border-top:1px solid var(--line)}
+  #greeting-panel {padding:0;margin:0;border:0}
+  #greeting-panel .description {margin:8px 0}
+  #greeting-cells {gap:4px 3px;grid-template-columns:52px repeat(4,minmax(0,1fr))}
+  #greeting-cells small {font-size:12px}
+  #track-frames figcaption {line-height:1.55}
+}
+
 @container (max-width:740px) {
   #track-grid > div {grid-template-columns:repeat(10,minmax(0,1fr))}
   #track-grid {gap:9px}
@@ -1147,28 +1161,32 @@ dialog #close {display:block}
       <div class="legend" id="track-key" aria-label="Limits passed"></div>
     </div>
     <div id="track-grid" role="group" aria-labelledby="track-heading" aria-describedby="track-guide"></div>
-    <div id="track-details">
-      <div role="status" aria-atomic="true">
-        <strong id="track-name"></strong>
-        <p id="track-range"></p>
-        <div id="track-compare"></div>
-        <div id="track-frames" hidden></div>
+    <div id="track-inspector">
+      <div>
+        <div id="greeting-panel" hidden>
+          <b id="greeting-title">Greeting clearance · <span id="greeting-count"></span></b>
+          <div class="legend">
+            <span><i class="swatch" data-edge="none"></i>Already clear</span>
+            <span><i class="swatch" data-edge="east"></i>Overlap fixed</span>
+            <span><i class="swatch" data-edge="west"></i>Restored</span>
+          </div>
+          <div id="greeting-cells" role="group" aria-labelledby="greeting-title"></div>
+          <p class="description">Select a gap to inspect the actor and greeting. Colours compare the two placements at the end of each walk.</p>
+        </div>
+        <div id="track-walks" hidden></div>
       </div>
-      <div class="question-actions">
-        <button id="track-filter" type="button" class="link">Show these activities</button>
-        <a id="track-test">Test details</a>
+      <div id="track-details">
+        <div role="status" aria-atomic="true">
+          <strong id="track-name"></strong>
+          <p id="track-range"></p>
+          <div id="track-compare"></div>
+          <div id="track-frames" hidden></div>
+        </div>
+        <div class="question-actions">
+          <button id="track-filter" type="button" class="link">Show these activities</button>
+          <a id="track-test">Test details</a>
+        </div>
       </div>
-    </div>
-    <div id="track-walks" hidden></div>
-    <div id="greeting-panel" hidden>
-      <b id="greeting-title">Greeting clearance · <span id="greeting-count"></span></b>
-      <div class="legend">
-        <span><i class="swatch" data-edge="none"></i>Already clear</span>
-        <span><i class="swatch" data-edge="east"></i>Overlap fixed</span>
-        <span><i class="swatch" data-edge="west"></i>Restored</span>
-      </div>
-      <div id="greeting-cells" role="group" aria-labelledby="greeting-title"></div>
-      <p class="description">Select a gap to inspect the actor and greeting above. Colours compare the two placements at the end of each walk.</p>
     </div>
     <p id="track-note" class="description">Bars show the share of updates beyond either limit. The test samples each movement until the actor is ready, then for 30 more updates. It runs both camera modes independently. A limit applies to the camera target, so the actor can still be visible.</p>
   </div>

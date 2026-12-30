@@ -4229,3 +4229,7 @@ The README plots the four attention views for each companion in scene order, wit
 ## The two calls on the scene page
 
 Select Toro in scene 17 under Windows framing. The camera comparison and the contact from that same point show different return activities. The second entry reports the text pixels, the outer edge of the gold border and the timeline from the end of the dialogue through the first new activity. The link opens the original out-and-back test record.
+
+## Stable controls on the scene page
+
+The greeting grid stays beside the diagrams when space permits. On narrower screens it stays above them. Toggling the visit details leaves the same buttons under the pointer. The page also highlights the selected gap on keyboard focus.
