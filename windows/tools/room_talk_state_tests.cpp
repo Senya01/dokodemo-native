@@ -2515,6 +2515,109 @@ void PromptedLookup(gameplay::RoomTalkState talk,const recovered::PackageView& f
     }
 }
 
+void CheckWrappedNameReplies(const std::filesystem::path& dir,const recovered::PackageView& font,
+                             gameplay::RoomTalkState talk) {
+    // Toro 780C, second category. 42E7 leads to ASK 4A89, where five
+    // different endings share the exact same eight-kana prefix.
+    std::string error;
+    gameplay::RoomWordEntry keyboard;
+    gameplay::RoomAnswerRenderer gui;
+    if(!keyboard.Load(dir.parent_path()/"title",error) || !gui.Load(dir.parent_path(),error))
+        throw std::runtime_error(error);
+    const auto tap=[&](unsigned button) {
+        keyboard.Step(button,&font);
+        for(unsigned i=0;i<10;++i) keyboard.Step(0,&font);
+    };
+    Check(talk.BeginTeaching(),"Cannot open the long name lesson");
+    for(unsigned tick=0;tick<8000 && !talk.finished();++tick) {
+        if(talk.random_requested()) talk.SupplyRandom(0);
+        if(talk.word_entry_requested()) {
+            keyboard.Open(0);
+            tap(0);
+            for(unsigned i=0;i<8;++i) { tap(0x2000); tap(0x2000); }
+            tap(0x8000); tap(0x8000); tap(0x8000);
+            Check(keyboard.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+                  keyboard.written().size()==16,"Cannot commit eight kana");
+            talk.FinishWordEntry(keyboard.written(),keyboard.reading());
+        }
+        if(talk.answer_interactive()) {
+            if(talk.message_pc()==0x42e7) break;
+            Check(talk.message_pc()==0x780c && talk.answer_options().size()==19,"Missing lesson categories");
+            for(unsigned key:{0x40,0,0x2000}) talk.Step(key,true,true,&font);
+        }
+        talk.Step(0,true,true,&font);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+    }
+    const auto& options=talk.answer_options();
+    Check(talk.answer_interactive() && talk.message_pc()==0x42e7 && options.size()==8 &&
+          !talk.answer_cursor(),"Missing form-of-address question");
+    std::vector<std::vector<std::string_view>> rows(8);
+    unsigned total=0;
+    for(unsigned i=0;i<8;++i) {
+        if(i>=1 && i<=5) Check(options[i].find(keyboard.written())==0,"Missing name in an address choice");
+        // This ASK has only double-byte glyphs. Fit each line from the right.
+        for(std::string_view rest=options[i];!rest.empty();) {
+            auto n=rest.size();
+            Check(n%2==0,"Unexpected single-byte address glyph");
+            while(n && gameplay::MeasureUiText(rest.substr(0,n),font)>160.f) n-=2;
+            Check(n>0,"Cannot fit an address glyph");
+            rows[i].push_back(rest.substr(0,n));
+            rest.remove_prefix(n);
+            ++total;
+        }
+    }
+    Check(total>11,"Name choices no longer exercise SELECT scrolling");
+    std::vector<std::uint8_t> frame(4*512*272),expected(frame.size());
+    const auto draw=[&] {
+        std::fill(frame.begin(),frame.end(),0);
+        Check(talk.answer_interactive() &&
+              gui.Draw(options,talk.answer_cursor(),talk.answer_frame(),false,font,frame,0,talk.answer_ticks()),
+              "Missing active name reply");
+    };
+    for(unsigned target:{0,7,0,1,2,3,4,5,6,7}) {
+        if(target!=talk.answer_cursor()) {
+            const bool wrap=!talk.answer_cursor() && target==7;
+            talk.Step(0,true,true,&font);
+            draw();
+            talk.Step(wrap?0x10:0x40,true,true,&font);
+        }
+        Check(talk.answer_cursor()==target,"Wrong name choice after moving");
+        draw();
+        // SELECT node 34, clip 0 frame 14. Locate the solid scanline
+        // below the last glyph row before checking every selected pixel.
+        int bottom=24+11*21;
+        for(;bottom>24;--bottom) {
+            int x=308;
+            for(;x<468;++x) {
+                const auto p=4*((bottom-1)*512+x);
+                if(frame[p]!=234 || frame[p+1]!=125 || frame[p+2]!=126) break;
+            }
+            if(x==468) break;
+        }
+        const int top=bottom-21*int(rows[target].size())+4;
+        Check(top>=24 && top<bottom && (target!=0 || top==24) && (target!=7 || bottom==251),
+              "Clipped name choice or incorrect scroll position");
+        for(int y=top;y<bottom;++y) for(int x=308;x<468;++x) {
+            auto* p=expected.data()+4*(y*512+x);
+            p[0]=234; p[1]=125; p[2]=126;
+        }
+        int y=top;
+        for(auto line:rows[target]) {
+            gameplay::DrawUiText(line,308,y,font,expected,0,{253,253,253});
+            y+=21;
+        }
+        for(int py=top;py<bottom;++py) for(int x=308;x<468;++x) {
+            const auto p=4*(py*512+x);
+            Check(std::equal(expected.data()+p,expected.data()+p+3,frame.data()+p),
+                  "Wrapped address lost its highlight, name or distinguishing ending");
+        }
+        auto choice=std::make_unique<gameplay::RoomTalkState>(talk);
+        choice->Step(0x2000,true,true,&font);
+        Check(choice->answer_closing() && choice->last_answer()==int(target+1),
+              "Circle accepted a different name reply");
+    }
+}
+
 void CheckWrappedObjectReply(const std::filesystem::path& dir,const recovered::PackageView& font,
                              gameplay::RoomTalkState talk) {
     // Rank 832, CT5CF4 draw 6. The second answer starts with an emphasized
@@ -4852,6 +4955,7 @@ void DuplicateLesson(const std::filesystem::path& dir,const recovered::PackageVi
     if(change_reading) {
         const auto game=dir.parent_path().parent_path().parent_path();
         CheckWrappedObjectReply(dir,font,talk);
+        CheckWrappedNameReplies(dir,font,talk);
         OutingWithLearnedWord(talk,font,game);
         FreeSeasonalClothing(talk,font,game);
         FreeActionLesson(talk,font,game);

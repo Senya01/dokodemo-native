@@ -5175,3 +5175,7 @@ The sound map separates motions that have no ASC name from named motions absent 
 ## Robo’s September conversation
 
 The test follows the greeting with two people, including an eight-kana name that wraps across lines. It checks the replies at ages 41 and 59, plus the neighboring ages 40 and 60. The cases add 32 commands in procedure 1295, covering all 88. The measurements use the game’s text layout and dictionary.
+
+## Eight choices in a scrolling question
+
+Toro’s eight choices at 0x4A89 require more than eleven physical lines when wrapped. The test crosses the first and last choices, compares the focused text region and confirms each displayed answer. The comparison includes the final characters that distinguish similar choices.
