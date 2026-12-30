@@ -4489,3 +4489,9 @@ The shared approach now carries the visual offset separately, reducing it with t
 ## Shared views at the end of each activity
 
 The five scene suites exercise each of the 5,927 distinct activity endpoints in the 100 character and location combinations. Each starts from the same settled solo view, with and without the dialogue margin. The first shared frame retains the last visible pose. All 154,102 samples compare position, zoom, interpolation and camera mode against the control, as well as the visible horizontal and vertical displacement. The last six samples must coincide exactly. These controlled poses supplement the ordinary outing gift tests.
+
+## The second doorway in the home room
+
+The old camera waited for the actor to pass 3700 before moving away from the table. The original 82A8 selects the hall when home X exceeds 2500. The near limit of its 3700–4500 rail serves another purpose. In the wide view 7D68 holds the camera at 3700 once the previous position reaches that end. Leaving the hall releases the hold. The following view has its own padded limits, and destinations keep their own track.
+
+Four timed home visits from saved games exercised ASC 162 on the ignored invitation path with Robo, Usagi, Inu and Kaeru. Of 11,074 matched samples through the next activity, 5,841 belonged to the long action. All actor positions, mode flags, commands and frame numbers matched across builds. The hall held for 799, 916, 872 and 934 updates respectively. Peak horizontal travel per update dropped from 150–157 units to 138. In 414 matched 480 by 272 snapshots, 212 frames changed. These local Windows comparisons preserve the disappearance of a companion behind a closed door. They do not measure pixel parity with PSP output.

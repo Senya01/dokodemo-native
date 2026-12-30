@@ -188,10 +188,13 @@ struct RoomCameraState {
         z = active ? 600.f : 980.f;
     }
 
-    static float HorizontalTarget(float position, bool away, float padding) {
-        // 82A8 and 8650 select DATA+D30, D38 or D40.
+    // The entrance hall has its own rail (DATA+D38). 82A8 chooses
+    // the rail from the actor's position. Its near end also serves
+    // as the stopping point for a wide shot (7D68..7D90).
+    bool hall_stop = false;
+    static float HorizontalTarget(float position, bool away, bool hall, float padding) {
         if (away) return std::clamp(position,-2500.f-padding,2500.f+padding);
-        if (position>3700.f) return std::clamp(position,3700.f-padding,4500.f+padding);
+        if (hall) return std::clamp(position,3700.f-padding,4500.f+padding);
         return std::clamp(position,-950.f-padding,950.f+padding);
     }
 
@@ -223,6 +226,7 @@ struct RoomCameraState {
 
     void Move(const std::array<float, 2> &point, bool request, bool return_wide,
               bool pair_request, bool away) {
+        const bool hall = !away && point[0] > 2500.f;
         const bool snap = first_sample;
         first_sample = false;
         if (return_wide && (mode == Mode::approaching || mode == Mode::close)) {
@@ -235,7 +239,7 @@ struct RoomCameraState {
             from_x = x;
             from_z = z;
             // 78B8 uses the same scene limits as the moving wide view.
-            wide_target_x = HorizontalTarget(x, away, 0.f);
+            wide_target_x = HorizontalTarget(x, away, hall, 0.f);
             ratio = 1.f;
             mode = Mode::retreating;
         }
@@ -269,13 +273,15 @@ struct RoomCameraState {
             constexpr float pi = 3.14159265358979323846f;
             const float padding = .1f*std::floor(10.f*(4400.f*std::sqrt(pi/12.f) -
                                                         4400.f*std::sqrt(fov*pi/180.f*.5f)));
-            const float target = HorizontalTarget(point[0],away,padding);
+            const float target = HorizontalTarget(point[0],away,hall,padding);
             x = std::floor(snap ? target : .95f*x + .05f*target); // 8578..8624
         } else if (mode == Mode::wide) {
-            // 80F0 -> 7CB8 -> 7C3C selects the scene limits on every
-            // update, including the ones after the first full-weight sample.
-            const float target = HorizontalTarget(point[0], away, 0.f);
-            x = std::floor(snap ? target : .95f*x + .05f*target);
+            // Once the previous camera position reaches the door, stay
+            // there until a wide frame selects a different rail. The
+            // follow camera uses the expanded interval without this stop.
+            hall_stop = hall && (hall_stop || x >= 3700.f);
+            const float target = HorizontalTarget(point[0], away, hall, 0.f);
+            x = hall_stop ? 3700.f : std::floor(snap ? target : .95f*x + .05f*target);
         } else if (mode == Mode::approaching) {
             // 7FCC samples 4308 with zero endpoint tangents, then advances
             // by 1/(D98D0 * (60 / source tick scalar 2)).
