@@ -2187,6 +2187,34 @@ def check_replacement_form(counts):
             "fields": {k: counts[f"replace_{k}"] for k in PROFILE_FIELDS}}
 
 
+# The entrance finishes in a fixed pose for each character. These are
+# update counts on the controlled ASC 162 request, not elapsed times.
+HALL_FIELDS = ("samples", "commands", "doors", "entry", "held", "release", "requests")
+HALL_PATHS = (
+    (1485, 63, 204, 182, 934, 1192, 1),
+    (1226, 63, 204, 138, 790, 979, 1),
+    (1397, 63, 204, 159, 876, 1105, 1),
+    (1366, 63, 204, 164, 872, 1101, 1),
+    (1485, 63, 204, 182, 934, 1192, 1),
+)
+
+
+def hall_camera(tests, *, current=True):
+    test = tests.get("game-room-actor")
+    if not test or test["state"] != "passed":
+        return []
+    found = {k: v for k, v in test.get("observations", {}).items() if k.startswith("hall_")}
+    if not found and not current:
+        return []
+    require(test["programs"] == ["cold-room-actor-tests.exe"] and test["scripts"] == [],
+            "Unexpected home camera runner")
+    expected = {f"hall_{i}_{key}": value for i, row in enumerate(HALL_PATHS)
+                for key, value in zip(HALL_FIELDS, row, strict=True)}
+    require(found == expected and all(type(v) is int for v in found.values()),
+            "Invalid home camera update counts")
+    return [{key: found[f"hall_{i}_{key}"] for key in HALL_FIELDS} for i in range(len(HALL_PATHS))]
+
+
 def title_replacement(tests, *, current=True):
     rows = {}
     for name, program, scripts, validate in (
@@ -3937,6 +3965,7 @@ def validate_record(run, *, archived=False):
     title_storage(run["tests"], current=False)
     title_changes(run["tests"], current=False)
     title_replacement(run["tests"], current=False)
+    hall_camera(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -4016,6 +4045,7 @@ def verification(root, features, plan, run=None, local=None):
         title_storage(results)
         title_changes(results)
         title_replacement(results)
+        hall_camera(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)

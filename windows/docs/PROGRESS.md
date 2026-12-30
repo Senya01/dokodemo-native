@@ -4499,3 +4499,7 @@ Four timed home visits from saved games exercised ASC 162 on the ignored invitat
 ## The long household action on all five characters
 
 The actor test requests ASC 162 once per character after the entrance. The actor advances the sequence through 167, opening and closing both doors before the next ready signal. A separate per-update calculation checks the room rail, its change at the threshold, the stop and its release. Additional inputs check an actor on either side of 2500, a pair returning from a conversation, a follow camera and an outdoor location. These are command-level tests. The four saved-room journeys used the next timed action chosen by the game instead.
+
+## Door and camera measurements in the test result
+
+The actor test records seven values per character, covering the elapsed updates, commands 162 through 167, actions on both doors, first hall update, hold duration, release and request count. A successful current actor run must supply all five ordered records. Missing measurements on older reports leave this section empty. Failure of the actor test cannot supply a camera result.

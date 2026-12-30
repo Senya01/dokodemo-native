@@ -22,7 +22,7 @@ from native_verification import (
     OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
-    TITLE_ACTION_KEYS, title_button_rows,
+    TITLE_ACTION_KEYS, title_button_rows, HALL_FIELDS, HALL_PATHS,
     PROFILE_FIELDS, REPLACEMENT_KEYS, check_replacement_form, check_returning_players,
     TITLE_CLOCK_FIELDS, TITLE_MOUNT_FIELDS, TITLE_REACHED, TITLE_TIMES, check_title_changes,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
@@ -4619,6 +4619,19 @@ def read_replacement_form(output):
     return counts
 
 
+def read_hall_path(output):
+    rows = [line for line in output.splitlines() if line.startswith("Hall actor")]
+    require(len(rows) == len(HALL_PATHS), "Missing entrance hall activity")
+    result = {}
+    for i, line in enumerate(rows):
+        words = line.split()
+        require(words[:3] == ["Hall", "actor", str(i)] and tuple(words[3::2]) == HALL_FIELDS and
+                words[4::2] == [str(n) for n in HALL_PATHS[i]], "Wrong hall camera path")
+        for key, value in zip(HALL_FIELDS, words[4::2], strict=True):
+            result[f"hall_{i}_{key}"] = int(value)
+    return result
+
+
 def read_title_capacity(output):
     rows = [s for s in output.splitlines() if s.startswith(("Title capacity", "Title storage"))]
     require(len(rows) == len(TITLE_CAPACITIES) + 1, "Missing or duplicate title storage line")
@@ -4655,7 +4668,7 @@ def measurements(name, output):
         require(rows == [*corner, done, *corner, "Command 539 stopped at 2600,2300", done],
                 "Missing obstacle detour at the corner or after the following activity")
         return {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539,
-                **cue_pose_measurements(output)}
+                **read_hall_path(output), **cue_pose_measurements(output)}
     if name == "game-topic-conditions":
         return topic_conditions(output) | lookup_measurements(output)
     if match := re.fullmatch(r"game-(toro|robo|usagi|inu|kaeru)-midnight-contact", name):

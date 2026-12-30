@@ -1158,6 +1158,44 @@ class JournalTests(unittest.TestCase):
             with self.subTest(field=old), self.assertRaises(ValueError):
                 cue_commands(valid.replace(old, new, 1))
 
+    @staticmethod
+    def hall_lines():
+        return [
+            "Hall actor 0 samples 1485 commands 63 doors 204 entry 182 held 934 release 1192 requests 1",
+            "Hall actor 1 samples 1226 commands 63 doors 204 entry 138 held 790 release 979 requests 1",
+            "Hall actor 2 samples 1397 commands 63 doors 204 entry 159 held 876 release 1105 requests 1",
+            "Hall actor 3 samples 1366 commands 63 doors 204 entry 164 held 872 release 1101 requests 1",
+            "Hall actor 4 samples 1485 commands 63 doors 204 entry 182 held 934 release 1192 requests 1",
+        ]
+
+    def test_hall_tracking_uses_each_character_and_both_doors(self):
+        from native_verification import hall_camera
+        from record_native_run import read_hall_path
+        lines = self.hall_lines()
+        full = "\n".join(lines)
+        actual = read_hall_path(full)
+        trial = dict(state="passed", observations=actual, programs=["cold-room-actor-tests.exe"], scripts=[])
+
+        def rows(**changes):
+            return hall_camera({"game-room-actor": {**trial, **changes}})
+
+        self.assertEqual(len(actual), 35)
+        self.assertEqual([r["held"] for r in rows()], [934, 790, 876, 872, 934])
+        self.assertEqual(rows(state="failed"), [])
+        self.assertEqual(hall_camera({"game-room-actor": {**trial, "observations": {}}}, current=False), [])
+        for bad in (lines[1:], lines[::-1], lines + lines[:1], [lines[0].replace("doors 204", "doors 200"), *lines[1:]]):
+            with self.assertRaises(ValueError):
+                read_hall_path("\n".join(bad))
+        for key in actual:
+            for bad in ({k: n for k, n in actual.items() if k != key}, {**actual, key: actual[key] + 1}):
+                with self.assertRaises(ValueError):
+                    rows(observations=bad)
+        for changes in (dict(programs=[]), dict(scripts=["test.py"]), dict(observations={}),
+                        dict(observations={**actual, "hall_3_requests": True}),
+                        dict(observations={**actual, "hall_5_entry": 182})):
+            with self.assertRaises(ValueError):
+                rows(**changes)
+
     def test_corner_needs_both_activity_sequences(self):
         corner = ["Command 533 stopped at 1800,1500", "Command 538 stopped at 2600,2300"]
         done = "Kaeru approach completed in 89 moving updates"
@@ -1166,9 +1204,9 @@ class JournalTests(unittest.TestCase):
                  for a in range(5) for r in range(2)
                  for cmd, end, at in [(37, 18, 13), (44, 26, ["10 26", "15", "10 26", "10 26", "10 26"][a]),
                                       (49, 22, [13, 13, 13, 17, 13][a])]]
-        text = "\n".join([*corner, done, *corner, followup, done, *poses, "First-pass poses 30 events 38 wrong 0"])
+        text = "\n".join([*self.hall_lines(), *corner, done, *corner, followup, done, *poses, "First-pass poses 30 events 38 wrong 0"])
         result = measurements("game-room-actor", text)
-        self.assertEqual(result, {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539,
+        self.assertEqual({k: v for k, v in result.items() if not k.startswith("hall_")}, {"corner_approaches": 2, "corner_steps": 178, "followup_command": 539,
                                   "cue_poses": 30, "cue_pose_events": 38})
         for bad in (text.replace("10 26", "10", 1), text.replace("17", "13", 1), text.replace(poses[0], "", 1),
                     text.replace("539", "538"), text.replace("2600", "1800", 1),
