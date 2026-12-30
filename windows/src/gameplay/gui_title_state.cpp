@@ -191,7 +191,17 @@ void GuiTitleState::FinishClockNotice() {
 void GuiTitleState::SubmitFreeBytes(std::uintmax_t available) {
     if (media_request_ != GuiTitleMediaRequest::free_space) return;
     media_request_ = GuiTitleMediaRequest::none;
-    media_phase_ = available>=800u*1024u ? MediaPhase::finish : MediaPhase::blocked;
+    // 34194..341A8 keeps status 4 for the menu, then completes mode 5.
+    low_space_ = available < 800u * 1024u;
+    media_phase_ = MediaPhase::finish;
+}
+
+void GuiTitleState::FinishSpaceNotice() {
+    if (!space_notice_requested()) return;
+    slot_prompt_ = SlotPrompt::none;
+    // 3173C confirms the only option. No existing save is being replaced.
+    se_mask_ |= 1u;
+    BeginSwitch(2,1);
 }
 
 void GuiTitleState::AdvanceColdMedia() {
@@ -508,7 +518,12 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
             }
             // No saved profile: 315E4 enforces F4=1 even on vertical navigation.
             if (menu_input_enabled && (pressed & circle)) {
-                se_mask_ = (1u<<4) | 1u; // 31408 confirm and 31210 transition.
+                se_mask_ = 1u<<4;
+                if (low_space_) {
+                    slot_prompt_ = SlotPrompt::space_notice; // 3143C -> 31470
+                    return;
+                }
+                se_mask_ |= 1u;
                 BeginSwitch(2,1);
             }
         } else if (panel_ == 2 && actors_[selected_].x == target_[selected_]) {

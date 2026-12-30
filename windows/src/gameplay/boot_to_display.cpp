@@ -211,6 +211,14 @@ bool BootToDisplay::LoadSavedRoomRequest(bool title_query) try {
     return false;
 }
 
+std::uintmax_t BootToDisplay::AvailableSaveBytes() const {
+    const auto root = assets_.parent_path();
+    if (space_query_) return space_query_(root);
+    std::error_code ec;
+    const auto space = std::filesystem::space(root,ec);
+    return ec ? 0 : space.available;
+}
+
 bool BootToDisplay::PrepareTitle() {
     if (title_ready_) return true;
     if (!archive_.is_open()) return false;
@@ -229,13 +237,10 @@ bool BootToDisplay::PrepareTitle() {
         // The first probe belongs to the boot owner. A protected file requires
         // an authenticated utility payload before 190DC can adopt its header.
         frontier_ = 0x190bc;
-        std::error_code ec;
-        const auto package_root = assets_.parent_path();
         if (!LoadSavedRoomRequest(false)) return false;
         if (!saved_room_) {
             frontier_ = 0x191e4;
-            const auto space = std::filesystem::space(package_root, ec);
-            if (ec || space.available < 800u * 1024u) return false;
+            if (AvailableSaveBytes() < 800u * 1024u) return false;
         }
 
         // 1914C selects the title; 1916C selects the saved room. The port
@@ -320,7 +325,6 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
     }
     // The later menu query observes the mounted package at request time.
     // A slot may have appeared since the boot owner's earlier probe.
-    std::error_code media_error;
     switch (title_.media_request()) {
     case GuiTitleMediaRequest::slot: {
         frontier_ = 0x3409c;
@@ -334,9 +338,7 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
         break;
     case GuiTitleMediaRequest::free_space: {
         frontier_ = 0x34130;
-        const auto space = std::filesystem::space(assets_.parent_path(), media_error);
-        if (media_error) return false;
-        title_.SubmitFreeBytes(space.available);
+        title_.SubmitFreeBytes(AvailableSaveBytes());
         break;
     }
     case GuiTitleMediaRequest::none:
@@ -422,13 +424,14 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
 
 bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
     editor_sounds_ = 0;
-    const bool notice = title_.clock_notice_requested();
+    const bool space = title_.space_notice_requested();
+    const bool notice = space || title_.clock_notice_requested();
     if ((notice || title_.overwrite_requested()) && editor_ != Editor::slot_prompt) {
-        if (!saved_room_) return false;
-        auto& prompt = notice ? clock_prompt_ : replacement_prompt_;
+        if (space ? saved_room_.has_value() : !saved_room_) return false;
+        auto& prompt = space ? space_prompt_ : notice ? clock_prompt_ : replacement_prompt_;
         if (prompt.empty()) {
-            std::ifstream text(assets_ / (notice ? "game/title/clock-prompt.txt" :
-                                                   "game/title/replacement-prompt.txt"), std::ios::binary);
+            const char* name = space ? "space-prompt.txt" : notice ? "clock-prompt.txt" : "replacement-prompt.txt";
+            std::ifstream text(assets_ / "game/title" / name,std::ios::binary);
             const unsigned rows = notice ? 5u : 7u;
             std::vector<std::string> lines;
             for (std::string line; std::getline(text,line);) {
@@ -436,7 +439,8 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
                 lines.push_back(std::move(line));
             }
             if (lines.size()!=rows || !text.eof()) {
-                slot_error_ = notice ? "Cannot read the saved game clock notice" :
+                slot_error_ = space ? "Cannot read the free space notice" :
+                              notice ? "Cannot read the saved game clock notice" :
                                        "Cannot read the replacement Pokepi confirmation";
                 return false;
             }
@@ -479,7 +483,8 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
         confirmation_.Step(buttons);
         editor_sounds_ = confirmation_.se_mask();
         if (const auto& result = confirmation_.result()) {
-            if (notice) title_.FinishClockNotice();
+            if (space) title_.FinishSpaceNotice();
+            else if (notice) title_.FinishClockNotice();
             else if (editor_ == Editor::slot_prompt) title_.FinishOverwrite(*result == 1);
             else title_.FinishConfirmation(*result == 1);
             editor_ = Editor::none;
@@ -586,10 +591,11 @@ bool BootToDisplay::DrawTitleScene() {
                 })) return false;
     } else if ((editor_ == Editor::confirmation || editor_ == Editor::slot_prompt) && confirmation_.visible()) {
         const bool slot = editor_ == Editor::slot_prompt;
-        const auto& prompt = title_.clock_notice_requested() ? clock_prompt_ : replacement_prompt_;
+        const auto& prompt = title_.space_notice_requested() ? space_prompt_ :
+                             title_.clock_notice_requested() ? clock_prompt_ : replacement_prompt_;
         const unsigned rows = slot ? unsigned(prompt.size()) + unsigned(confirmation_.choices()) : 2u;
         using Prompt = TitleRenderer::Prompt;
-        const auto layout = !slot ? Prompt::profile : confirmation_.choices() ? Prompt::replacement : Prompt::clock_notice;
+        const auto layout = !slot ? Prompt::profile : confirmation_.choices() ? Prompt::replacement : Prompt::notice;
         if (!title_renderer_.RenderConfirmation(confirmation_.progress(),confirmation_.cursor(),*vram_,draw_offset_,
                 [&](int x,int y,float scale){
                     if (slot) {

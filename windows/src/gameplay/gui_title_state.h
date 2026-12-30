@@ -31,6 +31,8 @@ public:
     bool replacing_slot() const { return replacing_slot_; }
     void FinishOverwrite(bool yes);
     void FinishClockNotice();
+    bool space_notice_requested() const { return slot_prompt_ == SlotPrompt::space_notice; }
+    void FinishSpaceNotice();
     void SubmitFreeBytes(std::uintmax_t available);
     void FinishNickname(bool confirmed_nonempty);
     void FinishPlayerName(bool confirmed_nonempty);
@@ -107,9 +109,9 @@ private:
     Phase phase_ = Phase::active;
     Wipe wipe_ = Wipe::closed;
     unsigned menu_variant_ = 1;
-    enum class SlotPrompt { none, overwrite, clock_notice };
+    enum class SlotPrompt { none, overwrite, clock_notice, space_notice };
     SlotPrompt slot_prompt_ = SlotPrompt::none;
-    bool clock_notice_required_ = false, replacing_slot_ = false;
+    bool clock_notice_required_ = false, low_space_ = false, replacing_slot_ = false;
     unsigned panel_ = 5, next_ = 5, frame_ = 0, selected_ = 0;
     float radius_ = -50;
     int pending_bank_ = -1, queued_bank_ = -1, submitted_bank_ = -1;

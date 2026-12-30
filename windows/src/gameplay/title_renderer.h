@@ -32,7 +32,7 @@ public:
     bool RenderSelect(unsigned mode, unsigned frame, bool closing, unsigned cursor,
                       unsigned count, float scroll_rows, std::vector<std::uint8_t>& vram,
                       std::size_t offset, const DrawSelectItem& draw_item) const;
-    enum class Prompt { profile, replacement, clock_notice };
+    enum class Prompt { profile, replacement, notice };
     bool RenderConfirmation(float progress, unsigned cursor, std::vector<std::uint8_t>& vram,
                             std::size_t offset, const std::function<void(int,int,float)>& draw_question,
                             unsigned columns = 11, unsigned rows = 2, Prompt prompt = Prompt::profile) const;

@@ -481,12 +481,12 @@ bool TitleRenderer::RenderConfirmation(float progress,unsigned cursor,Bytes& vra
     // 482E0/48554 lay out the text and the Yes/No row on a 16x23 grid.
     const unsigned frame=columns+20*(rows-1);
     const float width=float(columns*16), height=float(rows*23);
-    const bool choices=prompt!=Prompt::clock_notice;
+    const bool choices=prompt!=Prompt::notice;
     std::vector<Pose> poses(trc_->nodes.size());
     trc_->Apply(poses,0,frame,false);
     if (choices) trc_->Apply(poses,1,cursor+1,false);
     auto& panel=poses[0];
-    // Both slot prompts reach 31548 with (0,0). Only 32094 supplies the
+    // Storage prompts are centered at (0,0). Only 32094 supplies the
     // profile panel offset. 47F30..47FAC applies the half-size and margin.
     panel.x=(prompt==Prompt::profile ? 128.f : 0.f)-width*progress*.5f-14;
     panel.y=(prompt==Prompt::profile ? 24.f : 0.f)-height*progress*.5f-14;

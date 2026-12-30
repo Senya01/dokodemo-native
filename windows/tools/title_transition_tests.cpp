@@ -1,4 +1,5 @@
 #include "gameplay/boot_to_display.h"
+#include "core_hash.h"
 #include "gameplay/title_bgm.h"
 #include "gameplay/title_effects.h"
 #include "platform/audio_ffmpeg_win32.h"
@@ -19,6 +20,89 @@ using Path = std::filesystem::path;
 
 void check(bool valid, const char* message) {
     if (!valid) throw std::runtime_error(message);
+}
+
+// The menu uses the last space reading, independently of the boot probe.
+// Only the free-byte count changes. Use an empty, mounted installation.
+void check_space_text(const BootToDisplay& boot) {
+    std::vector<std::uint32_t> screen;
+    check(boot.Screen().CopyPixels(screen) && screen.size()==480u*272u,"Storage notice scanout");
+    // Opaque FONT.XFT strokes in the five 320x16 bands. Each comes from
+    // the source glyph indices and their variable advances, before blending.
+    std::vector<std::uint8_t> ink;
+    for (unsigned row=0; row<5; ++row) {
+        const unsigned y=78+23*row;
+        for (unsigned r=0; r<16; ++r)
+            for (unsigned x=80; x<400; ++x)
+                ink.push_back(screen[480*(y+r)+x]==0xff552f0du);
+    }
+    check(std::count(ink.begin(),ink.end(),1)==2369 &&
+          core::hex_digest(core::sha256(ink.data(),ink.size()))==
+          "abdfdc1eaec13cf7c16018906ed91e6a4f875d0682d2f813c63be2ffb94e5321",
+          "Title space notice text, placement or button hint changed");
+}
+
+void check_empty_slot_space(const Path& root) {
+    constexpr std::uintmax_t enough=800u*1024u;
+    constexpr unsigned circle=0x2000, cross=0x4000, right=0x20, down=0x40;
+    constexpr unsigned confirm=1u<<4, open=1u<<10, close=1u<<11;
+    unsigned prompts=0, arrivals=0;
+    for (const auto bytes : {enough-1,enough,enough+1,std::uintmax_t{0},std::uintmax_t{1}<<32}) {
+        unsigned probes=0;
+        auto instance=std::make_unique<BootToDisplay>([&](const Path& location) {
+            check(location==root && probes<2,"Wrong storage probe");
+            return ++probes==1 ? enough : bytes;
+        });
+        auto& boot=*instance;
+        const std::array<std::uint8_t,16> date{0xea,7,11,0,20,0,12};
+        check(boot.Initialize() && boot.InitializeClock(date,168) &&
+              boot.MountDataArchive(root/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
+              boot.PrepareTitle() && probes==1,"Free space stopped boot");
+        const auto& title=boot.Title();
+        const auto step=[&](unsigned buttons=0) {
+            check(boot.AdvanceTitle(buttons) && !boot.SaveReadBoundary(),"Free space stopped the title");
+        };
+        const auto settle=[&](unsigned panel) {
+            for (unsigned i=0;i<620 && !(title.panel()==panel && title.interactive());++i) step();
+            check(title.panel()==panel && title.interactive(),"Storage route did not reach the requested panel");
+            for (unsigned i=0;i<24;++i) step();
+        };
+        settle(0);
+        check(probes==2 && !title.space_notice_requested(),"Missed the independent menu read");
+        step(down);
+        step();
+        check(title.menu_variant()==1 && !boot.RequestedEffects(),"Continue appeared in an empty installation");
+        step(circle);
+        if (bytes<enough) {
+            check(boot.RequestedEffects()==confirm && title.space_notice_requested() &&
+                  !title.bgm_fade_requested(),"Missing storage notice or early exit");
+            step(circle);
+            check(boot.RequestedEffects()==open,"Notice opening sound");
+            for (unsigned i=0;i<16;++i) step(circle);
+            check(title.space_notice_requested() && title.panel()==0,"Held confirm dismissed the notice");
+            check_space_text(boot);
+            ++prompts;
+            step(cross);
+            step(right|circle);
+            check(title.space_notice_requested() && !boot.RequestedEffects(),"Hidden choice accepted input");
+            step();
+            step(circle);
+            check(boot.RequestedEffects()==(confirm|close),"Storage notice did not accept fresh confirm");
+            for (unsigned i=0;i<20 && title.space_notice_requested();++i) step();
+            check(!title.space_notice_requested() && boot.RequestedEffects()==1u &&
+                  title.bgm_fade_requested(),"Storage notice did not return to selection");
+        } else {
+            check(!title.space_notice_requested() && boot.RequestedEffects()==(confirm|1u) &&
+                  title.bgm_fade_requested(),"At least 800 KiB must allow direct selection");
+        }
+        settle(2);
+        check(!title.replacing_slot() && !title.overwrite_requested() && !title.clock_notice_requested() &&
+              !title.title_complete() && probes==2 && !std::filesystem::exists(root/"savedata"),
+              "New selection used a slot operation");
+        ++arrivals;
+    }
+    check(prompts==2 && arrivals==5,"Incomplete title space cases");
+    std::cout << "Title storage menu 5 notices " << prompts << " strokes 2369 selections " << arrivals << '\n';
 }
 
 void check_editor_input(const Path& root) {
@@ -200,6 +284,7 @@ int wmain(int argc, wchar_t** argv) try {
           "Need the null audio backend and game directory");
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
+    if (argc==2) check_empty_slot_space(root);
     if (argc==2) check_editor_input(root);
     if (voices) {
         CheckNullQueue();

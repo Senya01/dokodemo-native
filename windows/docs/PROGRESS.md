@@ -4393,3 +4393,7 @@ The Robo, Usagi, Inu and Kaeru introduction tests check the first full panel in 
 ## The title warning for an empty save volume
 
 The media builder now reads the three low-space strings used at 31470 from the player's BOOT. The first two wrap after 21 and 22 characters. Their first lines occupy 316 and 318 pixels of the 320-pixel text box. The confirmation hint shares its source with the clock notice. Building both from the same disc preserved all 634 existing assets and added one 146-byte file. This check covers the media only.
+
+## The second space check at Select Menu
+
+A slot can still be absent when the menu reads the volume again at 34130. A result below 800 KiB now keeps the New Pokepi command enabled. Choosing it opens a single confirmation at 31470. Holding Circle through the opening, pressing Cross or combining a direction with Circle leaves it open. A fresh confirmation starts character selection through 3173C. With the boot query reporting 800 KiB, five menu readings exercise zero, one byte below the threshold, the threshold itself, one byte above and 4 GiB. Both notices match the positions of all 2,369 fully opaque font pixels. These tests substitute the reported byte count on an empty installation. They create no save.

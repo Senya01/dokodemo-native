@@ -20,6 +20,8 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <utility>
 
 namespace dokodemo::gameplay {
 
@@ -27,7 +29,9 @@ namespace dokodemo::gameplay {
 // drawn anything. Only the caller that actually renders a scene may publish it.
 class BootToDisplay {
 public:
+    using SpaceQuery = std::function<std::uintmax_t(const std::filesystem::path&)>;
     BootToDisplay() = default;
+    explicit BootToDisplay(SpaceQuery query) : space_query_(std::move(query)) {}
     BootToDisplay(const BootToDisplay&) = delete;
     BootToDisplay& operator=(const BootToDisplay&) = delete;
     bool Initialize();
@@ -105,6 +109,8 @@ private:
     int sampling_mode_ = -1, sampling_cycle_ = -1;
     std::uint32_t frontier_ = 0x1004;
     bool LoadSavedRoomRequest(bool title_query);
+    std::uintmax_t AvailableSaveBytes() const;
+    SpaceQuery space_query_;
     std::optional<RetailUtilityContents> saved_room_;
     RoomOptionsSnapshot title_options_;
     std::string slot_error_;
@@ -132,7 +138,7 @@ private:
     std::optional<unsigned> nickname_actor_;
     ProfileDateEditor date_editor_;
     ProfileConfirmation confirmation_;
-    std::vector<std::string> replacement_prompt_, clock_prompt_;
+    std::vector<std::string> replacement_prompt_, clock_prompt_, space_prompt_;
     std::optional<AcceptedProfile> profile_;
     PostProfile next_scene_;
     OpenRoomMeeting open_meeting_;
