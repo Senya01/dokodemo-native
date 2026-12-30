@@ -2221,14 +2221,15 @@ def audio_frame_measurements(output):
             "Missing or inconsistent music, effect or closing sequence")
     bank = re.fullmatch(r"Audio arrival banks (9|1[0-3]) 2 \1 starts 3 music_queues 9 editor_voices (\d+) "
                         r"room_voices (\d+) silent_keys (\d+)", rows[2])
-    require(bank and int(bank[2]) > 0 and int(bank[3]) >= 9, "Missing room or profile audio")
-    require(rows[3] == "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1",
+    require(bank and int(bank[2]) > 0 and int(bank[3]) >= 30, "Missing room or profile audio")
+    require(rows[3] == "Audio gift confirm_gain 96 menu_gain 70 cues "
+            "12 10 4 6 6 4 11 10 4 6 4 11 10 4 6 6 6 4 11 10 6 4 11 10 6 4 11 5 12 first_activity 1",
             "Gift menu did not return to the first activity with the expected cues")
     return {"silent_frames": 356, "music_start": 393, "confirm": 512, "menu_effects": 2, "fade_ticks": 27,
             "guide_start": 585, "voice_start": 621, "pose_ticks": 62, "gain": 105, "duck_gain": 52,
             "gain_recovery": 14, "voice_ends": 1, "music_queues": 5, "stress_channels": 6,
             "stress_paused": 6, "stress_ends": 5, "stress_wraps": 2, "stress_unavailable": 1,
-            "room_bank": int(bank[1]), "arrival_starts": 3, "arrival_queues": 9, "gift_cues": 8,
+            "room_bank": int(bank[1]), "arrival_starts": 3, "arrival_queues": 9, "gift_cues": 29,
             "closing_levels": 5, "closing_ramps": 4, "closing_muted": 1, "fade_lead": 40,
             "staff_tracks": 5, "staff_frames": 9416482, "staff_loops": 0,
             "delivery_music_overlaps": 5, "delivery_frames": 50416, "delivery_tail": 1192,

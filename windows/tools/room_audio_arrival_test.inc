@@ -27,7 +27,8 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
         const auto& note = reference.room_notes_.at({5, 0, seq}).value();
         slots.push_back({1, Time(512), Time(512) + Due(note.samples.size(), note.rate)});
     }
-    unsigned editor = 0, room_voices = 0, silent_keys = 0, invite = 0, confirms = 0, bag_cues = 0;
+    unsigned editor = 0, room_voices = 0, silent_keys = 0, invite = 0, confirms = 0;
+    std::vector<unsigned> bag_cues;
     unsigned contact_press = 0, contact_at = 0, contact_confirms = 0, contact_gain = 0;
     const auto arrival_music = [&](bool entering, bool was_bag, U64 now) {
         const bool room = title.title_complete();
@@ -122,7 +123,7 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
                     const auto& cue = cues[i++];
                     check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled && cue.volume == 128,
                           "Wrong inventory or diary effect order or gain law");
-                    if (!diary_trace) ++bag_cues;
+                    if (!diary_trace) bag_cues.push_back(cue.sequence);
                 }
             };
             if (!diary_trace && !was_bag) expect({12});
@@ -205,7 +206,41 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             check(starts == 2 && bag.count == 1 && bag.slot == 0 && bag.id >= 0, "Missing first gift");
             tap(circle, {10, 4});
             await([&] { return boot.RoomBag().actions_ready; }, "Missing gift actions");
-            tap(0x10, {6});
+            if (rotation == RotationCase::none) {
+                // In SELECT, Down and Circle can post three notes together.
+                const auto choose = [&](unsigned row) {
+                    for (unsigned i = 1; i < row; ++i) tap(0x40, {6});
+                    tap(0x40 | circle, {6, 4, 11});
+                    check(boot.RoomBag().action_cursor == row, "Wrong selected gift command");
+                };
+                const auto mark = [&](unsigned row, int category) {
+                    choose(row);
+                    await([&] { return boot.RoomBag().list_ready; }, "Gift mark did not settle");
+                    const auto item = boot.RoomBag();
+                    check(item.id == bag.id && item.slot == bag.slot && item.category == category,
+                          "Wrong gift state after marking or storing");
+                    tap(circle, {10, 4});
+                    await([&] { return boot.RoomBag().actions_ready; }, "Cannot reopen gift actions");
+                };
+                mark(2, 2); // event 15
+                mark(1, 1); // event 14
+                choose(3);
+                rest(9); // tap already consumed one of ten SELECT close updates
+                frame(0, {10}); // TRC prepare
+                rest(10);
+                check(boot.RoomBag().discard_choice == 0, "Discard did not open on Yes");
+                tap(0x4000); // Cross is disabled
+                tap(0x20 | circle, {6}); // TRC consumes Right before Circle
+                check(boot.RoomBag().discard_choice == 1, "Discard did not move to No");
+                tap(circle, {4, 11});
+                rest(8);
+                frame(0, {10}); // No reopens SELECT on TRC close update ten
+                await([&] { return boot.RoomBag().actions_ready; }, "Missing declined gift menu");
+                const auto kept = boot.RoomBag();
+                check(kept.action_cursor == 3 && kept.count == 1 && kept.id == bag.id &&
+                      kept.slot == bag.slot && kept.category == 1, "Discard No lost the stored gift");
+                tap(0x40, {6});
+            } else tap(0x10, {6}); // preserve rotation deadlines
             check(boot.RoomBag().action_cursor == 4, "Missing return action");
             tap(circle, {4, 11});
             await([&] { return boot.RoomBag().list_ready; }, "Missing gift after returning");
@@ -216,7 +251,8 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
         if (activity.serial == 1 && activity.pause_ticks) {
             check(visited && !boot.RoomBag().visible && !boot.RoomConversation().running &&
                   activity.actor_wait_released && starts == 3 && preloads == 3 && generation == 9 &&
-                  confirms == 1 && bag_cues == 8 && music.Playing(), "Incomplete room audio return");
+                  confirms == 1 && bag_cues.size() == (rotation == RotationCase::none ? 29u : 8u) &&
+                  music.Playing(), "Incomplete room audio return");
             if (rotation == RotationCase::expiry) {
                 // Same seed as the busy deadline. Toro's ASC 344 releases
                 // the caller but clip 110 keeps looping (24 updates + seek).
@@ -327,7 +363,9 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             std::cout << prefix << "Audio arrival banks " << day << " 2 " << day << " starts " << starts
                       << " music_queues " << generation << " editor_voices " << editor
                       << " room_voices " << room_voices << " silent_keys " << silent_keys << '\n'
-                      << prefix << "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1\n";
+                      << prefix << "Audio gift confirm_gain 96 menu_gain 70 cues";
+            for (const auto seq : bag_cues) std::cout << ' ' << seq;
+            std::cout << " first_activity 1\n";
 
             if (rotation!=RotationCase::none)
                 return Rotation(boot, music, effects, clock, display, day, music_since, rotation, reference);

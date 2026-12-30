@@ -5283,3 +5283,7 @@ Two menu submissions overlap the outgoing music. The silent player checks their 
 ## Page turns at the end of a stay
 
 The room opens the final entry and turns back to the first day. The test compares six requests to reference samples while the song continues. The page sound follows the arrow by 35 updates. Two presses at a limit produce no voice. The run recorder now checks these observations.
+
+## Inventory sound sequence
+
+The recorder follows all 29 cues in the bag session. The regression covers moving and accepting together, marking and unmarking, declining disposal and reopening the action prompt. It checks simultaneous voice order and the menu gain without discarding the gift.

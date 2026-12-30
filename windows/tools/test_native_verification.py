@@ -5438,7 +5438,7 @@ Archive installations 3 transferred 6 preserved 6"""
         log = """Audio title silence 356 title 393 confirm 512 cues 4 0 fade 27 guide 585 voice 621 pose 62
 Audio title gains 105 52 105 recovery 14 voice_ends 1 music_queues 5
 Audio arrival banks 9 2 9 starts 3 music_queues 9 editor_voices 35 room_voices 46 silent_keys 0
-Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
+Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 6 4 11 10 4 6 4 11 10 4 6 6 6 4 11 10 6 4 11 10 6 4 11 5 12 first_activity 1
 Contact Circle serial 1 delay 1 confirms 1 gain 96 music_queues 9
 Audio stress channels 6 music 1 menu 4 character 1 paused 6 ended 5 loop_wraps 2 unavailable 1
 Audio delivery controlled_overlap ports 59 57 frames 50416 tail 1192 settings 5 muted 1 ended 5 reused 4 bgm 1
@@ -5467,7 +5467,7 @@ Motion absent 4 audible 1 bgm_queues 1"""
                          (393, 621, 14))
         self.assertEqual((result["stress_channels"], result["stress_ends"], result["stress_wraps"]),
                          (6, 5, 2))
-        self.assertEqual((result["arrival_starts"], result["arrival_queues"], result["gift_cues"]), (3, 9, 8))
+        self.assertEqual((result["arrival_starts"], result["arrival_queues"], result["gift_cues"]), (3, 9, 29))
         self.assertEqual((result["delivery_music_overlaps"], result["delivery_frames"], result["delivery_tail"]),
                          (5, 50416, 1192))
         self.assertEqual((result["closing_levels"], result["closing_ramps"], result["closing_muted"],
@@ -5485,6 +5485,7 @@ Motion absent 4 audible 1 bgm_queues 1"""
         for before, after in (("9 2 9", "9 2 10"), ("9 2 9", "14 2 14"), ("96 menu_gain 70", "70 menu_gain 96"),
                               ("editor_voices 35", "editor_voices 0"), ("room_voices 46", "room_voices 8"),
                               ("first_activity 1", "first_activity 0"), ("10 4 6", "6 4 10"),
+                              ("6 6 4 11", "6 6 11 4"), ("11 10 6 4 11 5", "11 6 4 11 5"),
                               ("silence 356", "silence 355"), ("393", "394"), ("cues 4 0", "cues 0 4"),
                               ("voice 621", "voice 622"), ("52 105", "52 52"), ("recovery 14", "recovery 0"),
                               ("paused 6", "paused 5"), ("ended 5", "ended 4"), ("loop_wraps 2", "loop_wraps 1"),
