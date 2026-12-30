@@ -68,6 +68,66 @@ void CheckUnfinishedWord(const ReturnedVisit& before,const recovered::PackageVie
     }
 }
 
+// Rank 38 asks about two words. Keep the first lesson from the missing-word
+// case and teach exactly one match for the second lookup. Both categories
+// set field 7 to 8192, but only category 14 takes the subtype test at 52BEB.
+void CheckRoboCountedWord(const ReturnedVisit& before,const recovered::PackageView& font,
+                          ObservedProgram& seen) {
+    const auto& pool=talk_sweep::ReadSpeech(before.talk).pool;
+    const std::vector<std::string> menu{pool.at(0xdbc6),pool.at(0xdbcf),pool.at(0x98d7)};
+    for(unsigned category:{13u,14u}) {
+        auto learned=std::make_unique<ReturnedVisit>(before);
+        capacity_test::Lesson(learned->talk,learned->body,font,1,164,false,category);
+        const auto& words=learned->talk.vocabulary();
+        Check(words.MatchesPredicate(163,0xad17) && words.MatchesPredicate(164,0xad29) &&
+              words.CountMatches(0xad29)==1 && words.FieldInt(164,7)==8192 &&
+              words.FieldInt(164,8)==(category==13?2:8),"Wrong pair for Robo's counting question");
+        const auto ask=[&](unsigned reply,unsigned roll) {
+            auto talk=learned->talk;
+            const auto trace=talk_sweep::Track(talk,true);
+            const auto count=talk.fallback_list().CandidateCount();
+            TopicProbe visit;
+            visit.draws[0x53a75]={2,roll};
+            Paths path{Draws::zero,false,false};
+            Counts totals;
+            auto next=std::make_unique<ReturnedVisit>();
+            RunPath(std::move(talk),learned->body,font,1,count,38,0x5388b,path,{reply},
+                    totals,nullptr,next.get(),&visit);
+            Check(totals.direct==1 && totals.accepted==1 && next->talk.learned_word_serial()==2 &&
+                  PromptReturns(*trace,1,2,false)==Answers{0x538e5,0x5394f} &&
+                  visit.options.size()==1 && visit.options.front()==menu,
+                  "Robo skipped a word or changed the three answers");
+            visit.Expect(0x5398f,words.DisplayName(163));
+            visit.Expect(0x539cd,words.DisplayName(164));
+            const bool counted=reply!=2 && roll==0;
+            const auto returned=[&](unsigned site) {
+                return std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                    return step.site==site && step.opcode==0x31;
+                });
+            };
+            Check(returned(reply==2?0x53a28:0x53af5) &&
+                  returned(0x52c2b)==(counted && category==13) &&
+                  returned(0x52bfb)==(counted && category==14) &&
+                  visit.draws.at(0x53a75).used==unsigned(reply!=2) &&
+                  visit.messages.count(0x53a2f)==(reply!=2) &&
+                  visit.messages.count(0x53a91)==counted &&
+                  visit.messages.count(0x53ac2)==(reply!=2 && roll==1),
+                  "The final reply ignored the answer or the draw");
+            if(counted) {
+                visit.Expect(0x53a91,words.DisplayName(164));
+                visit.Expect(0x53a91,pool.at(category==13?0xdaeb:0xdaf9));
+            }
+            RecordProgram(seen,*trace);
+        };
+        ask(0,0);
+        if(category==14) {
+            ask(0,1);
+            ask(1,0);
+            ask(2,0);
+        }
+    }
+}
+
 void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                      const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     // Zero-based menu answers and initial roster ranks. Each visit uses
@@ -132,6 +192,7 @@ void CheckSecondWord(const gameplay::RoomTalkState& base,const gameplay::ColdRoo
             Check(selected.insert(rank).second,"Repeated second word case");
             try {
                 CheckUnfinishedWord(*learned,font,species,rank,1,seen);
+                if(species==1 && rank==38) CheckRoboCountedWord(*learned,font,seen);
             } catch(const std::exception& e) {
                 throw std::runtime_error("Word question at rank "+std::to_string(rank)+": "+e.what());
             }

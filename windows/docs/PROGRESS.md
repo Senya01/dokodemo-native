@@ -5223,3 +5223,7 @@ Food and animal lessons open the longer path at row 7. The test verifies the thr
 ## Suzuki’s second souvenir
 
 The first trip opens the kana keyboard and conversion list. A second lookup reuses the saved word in the same game state. Both directions at 0x8510 now appear in the trip record. These paths add 22 commands to procedure 304, bringing the observed total to 111 of 161.
+
+## Suzuki’s paired replies
+
+Five rank-38 visits check the two named words, the counter shown for each subtype, the three choices and the two possible last lines. The third reply returns immediately. The measured command total is unchanged.
