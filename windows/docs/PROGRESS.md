@@ -4699,3 +4699,7 @@ The title model now takes the viewing direction from the third row of the view m
 ## Foreground foliage during travel
 
 The scene replaces the lighting rig before drawing. The room now binds its shared queue after that replacement, keeping the final foliage layer above character shadows. The outing checks the four late submissions in scene 11 after the earlier layer is drawn.
+
+## Home lighting across changes of decoration
+
+The home test switches daylight, a moving child and the evening decoration at fixed camera positions. Twenty comparisons check the visible image and pending fragments, including a return to the initial daylight on each page.

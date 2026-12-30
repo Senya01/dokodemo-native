@@ -197,6 +197,61 @@ void CheckHomeBackground(RoomMesh& room, const std::vector<std::pair<unsigned,ui
         Require(deferred.Draw(actual,page,nullptr) && actual==expected,"Cached late geometry changed");
         rig.queue=nullptr;
     }
+    // Repeat each state across both pages. On the x64 cache path this
+    // establishes the key, fills the cache and then replays it twice.
+    camera[12]=-950*x;
+    const auto queued=[&](unsigned minute,unsigned steps) {
+        RoomObjectMotions objects;
+        objects.Select(6); // Clip 16 moves node 25 and its translucent child.
+        for (unsigned i=0;i<steps;++i) objects.Advance(room);
+        active={{4+RoomSolarSeason(11,18),minute*3600u}};
+        objects.Append(active);
+        auto light=room.Lighting(active);
+        std::vector<std::array<float,4>> positions;
+        uint64_t image=0;
+        for (unsigned sample=0;sample<4;++sample) {
+            const auto page=sample%2 ? surface : 0;
+            auto expected=input,actual=input;
+            RoomDrawQueue direct,deferred;
+            light.queue=&direct;
+            Require(room.Draw(active,shadow_identity,camera,expected,page,&light) &&
+                    !direct.batches.empty(),"Missing reference room layers");
+            // Decorations may have queued geometry before the background.
+            // Use one real batch as a guard, removing it before compositing.
+            const auto prefix=sample%2;
+            if (prefix) deferred.batches.push_back(direct.batches.back());
+            light.queue=&deferred;
+            Require(room.DrawBackground(active,camera,actual,page,light,cache) && actual==expected &&
+                    deferred.batches.size()==direct.batches.size()+prefix,"Stale opaque page or queued batch count");
+            if (prefix) {
+                Require(deferred.batches.front().texture==direct.batches.back().texture &&
+                        deferred.batches.front().faces==direct.batches.back().faces,"Lost earlier room batch");
+                deferred.batches.erase(deferred.batches.begin());
+            }
+            for (size_t i=0;i<direct.batches.size();++i) {
+                const auto& a=direct.batches[i];
+                const auto& b=deferred.batches[i];
+                Require(a.layer==b.layer && a.texture==b.texture &&
+                        std::equal(a.vertices.begin(),a.vertices.end(),b.vertices.begin(),b.vertices.end(),
+                        [](const auto& u,const auto& v) {
+                            return u.clip==v.clip && u.color==v.color && u.specular==v.specular;
+                        }),"Cached room geometry or lighting is stale");
+                if (!sample) positions.push_back(a.vertices.at(0).clip);
+            }
+            Require(direct.Draw(expected,page,nullptr,4) && deferred.Draw(actual,page,nullptr,4) &&
+                    direct.batches.empty() && deferred.batches.empty() && actual==expected,
+                    "Cached home layers changed the composite");
+            if (!sample) image=Visible(actual,page).hash;
+        }
+        return std::make_pair(image,positions);
+    };
+    const auto morning=queued(600,0),noon=queued(720,0),slid=queued(720,70),dusk=queued(990,70);
+    Require(morning.first!=noon.first && morning.second==noon.second,
+            "The daylight comparison must change RGB at a fixed pose");
+    Require(slid.second!=noon.second && dusk.second.size()>slid.second.size(),
+            "Missing moving child or dusk layer");
+    Require(queued(600,0)==morning,"Revisiting daylight retained the previous layers");
+    std::cout<<"Queued home comparisons=20 states=5 pages=2\n";
     std::cout<<"Background frames="<<frames<<" pages=2 bytes="<<input.size()<<"\n";
 }
 int RoomShadowTests(const std::filesystem::path& game) {
