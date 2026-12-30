@@ -5387,3 +5387,7 @@ Toro can hear a direct refusal or explain the prompt before the player declines.
 ## Three places for one question
 
 From a fresh roster the three filters in rank 527 require distinct kinds of place. Each successful lesson queues the next contact. The last request branches into refusal, cancellation or acceptance. Both final replies use the intended rows. The test controls choices and advances the queue directly.
+
+## A fresh direction on the gamepad
+
+A keyboard tap can finish between two controller samples. When the following sample brings a new opposite direction, Windows now keeps the fresh direction. Real simultaneous holds, face buttons and bumpers remain available. Synthetic samples check all four directions and menu cancellation. XInput does not report the physical order between polls.

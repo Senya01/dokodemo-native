@@ -65,10 +65,11 @@ bool WindowsKeyboard::Release(std::uintptr_t key, std::intptr_t flags) {
     return button != 0;
 }
 
-std::uint32_t WindowsKeyboard::Read() {
-    // A quick tap can start and end between game updates.
-    // Only retire the earlier tap if the later arrow is still down.
-    const auto superseded = OppositeDirections(reversals_ & held_);
+std::uint32_t WindowsKeyboard::Read(std::uint32_t fresh_pad_buttons) {
+    // The D-pad is sampled after the keyboard messages. Give a newly
+    // observed direction priority over a completed opposite tap only.
+    // A physically down keyboard arrow remains in held_ for the game tie.
+    const auto superseded = OppositeDirections((reversals_ & held_) | fresh_pad_buttons);
     const auto sample = held_ | (taps_ & ~superseded);
     taps_ = reversals_ = 0;
     return sample;
@@ -77,13 +78,16 @@ std::uint32_t WindowsKeyboard::Read() {
 void WindowsButtonLatch::Reset(WindowsKeyboard& keyboard) {
     keyboard.Reset();
     pad_.Reset();
+    previous_pad_ = 0;
     before_reset_ = last_;
     pending_.reset();
 }
 
 std::uint32_t WindowsButtonLatch::Read(WindowsKeyboard& keyboard,
                                        std::optional<std::uint32_t> pad_buttons) {
-    auto sample = keyboard.Read() | pad_.Read(pad_buttons);
+    const auto pad = pad_.Read(pad_buttons);
+    auto sample = keyboard.Read(pad & ~previous_pad_) | pad;
+    previous_pad_ = pad;
     if (pending_) {
         // Preserve the next observation separately, including releases.
         // Combining two updates could make a direction consume a later Back.

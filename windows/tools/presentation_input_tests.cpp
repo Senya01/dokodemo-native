@@ -4,6 +4,7 @@
 #include "gameplay/nickname_owner.h"
 #include "gameplay/room_options.h"
 #include "gameplay/room_notebook_diary.h"
+#include "gameplay/room_menu.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -185,6 +186,58 @@ void CheckPhoneHandoff() {
     Require(phone.se_mask()==((1u<<4)|(1u<<7)),"Mixed phone edits lost an effect");
     phone.Step(buttons(0));
     Require(phone.se_mask()==0,"Typed phone effects persisted into another update");
+}
+
+void CheckMixedReversal() {
+    constexpr int extended = 1 << 24;
+    struct Pair { unsigned key, tap, pad, direction; };
+    constexpr Pair pairs[]{
+        {VK_RIGHT,0x20,XINPUT_GAMEPAD_DPAD_LEFT,0x80},
+        {VK_LEFT,0x80,XINPUT_GAMEPAD_DPAD_RIGHT,0x20},
+        {VK_DOWN,0x40,XINPUT_GAMEPAD_DPAD_UP,0x10},
+        {VK_UP,0x10,XINPUT_GAMEPAD_DPAD_DOWN,0x40}
+    };
+    for (const auto& pair : pairs) {
+        const auto pad = MapXInputGamepad(std::uint16_t(pair.pad | XINPUT_GAMEPAD_A |
+                                                       XINPUT_GAMEPAD_RIGHT_SHOULDER),0,0).buttons;
+        for (bool tap : {false,true}) {
+            WindowsKeyboard keys;
+            WindowsButtonLatch input;
+            keys.Press(pair.key,extended);
+            // Roll Control through the arrow release. It has no game bit.
+            keys.Press(VK_CONTROL,0);
+            if (tap) keys.Release(pair.key,extended);
+            keys.Release(VK_CONTROL,0);
+            const auto expected = 0x4200u | pair.direction | (tap ? 0u : pair.tap);
+            Require(input.Read(keys,pad)==expected,"Wrong mixed reversal or lost face/shoulder");
+            if (!tap) keys.Release(pair.key,extended);
+            Require(!input.Read(keys,0),"Mixed direction leaked into the next sample");
+        }
+        // An older pad direction cannot erase a newly completed keyboard tap.
+        WindowsKeyboard keys;
+        WindowsButtonLatch input;
+        Require(input.Read(keys,pad)==pad,"Initial pad chord");
+        keys.Press(pair.key,extended);
+        keys.Release(pair.key,extended);
+        Require(input.Read(keys,pad)==(pad | pair.tap),"Older pad direction suppressed a fresh tap");
+    }
+
+    // At root row zero Right is checked before either Left or Cross.
+    for (bool cross : {false,true}) {
+        WindowsKeyboard keys;
+        WindowsButtonLatch input;
+        RoomMenu menu;
+        menu.Open(0);
+        for (unsigned i=0;i<10;++i) menu.Step(input.Read(keys,0));
+        keys.Press(VK_RIGHT,extended);
+        keys.Release(VK_RIGHT,extended);
+        const auto pad = MapXInputGamepad(std::uint16_t(XINPUT_GAMEPAD_DPAD_LEFT |
+                                                       (cross ? XINPUT_GAMEPAD_A : 0)),0,0);
+        menu.Step(input.Read(keys,pad.buttons));
+        Require(menu.effects()==std::vector<unsigned>{5,14},"Earlier Right swallowed menu cancellation");
+        for (unsigned i=0;i<9;++i) Require(!menu.Step(input.Read(keys,0)),"Menu closed early");
+        Require(menu.Step(input.Read(keys,0))==-1 && !menu.active(),"Wrong menu cancellation result");
+    }
 }
 
 void CheckOptionsReversal() {
@@ -526,6 +579,7 @@ void Run() {
 
 int main() {
     try {
+        CheckMixedReversal();
         Run();
         CheckWindowsPad();
         CheckKeyPairs();

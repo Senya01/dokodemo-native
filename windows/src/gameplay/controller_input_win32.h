@@ -20,7 +20,7 @@ public:
     // Keep both physical key variants, button holds and pending taps intact.
     void BeginTextEntry() { repeatable_ = {}; }
     void Reset() { *this = {}; }
-    std::uint32_t Read();
+    std::uint32_t Read(std::uint32_t fresh_pad_buttons = 0);
 private:
     std::array<std::bitset<256>,2> down_{}, repeatable_{};
     std::uint32_t held_ = 0, taps_ = 0, reversals_ = 0;
@@ -34,7 +34,7 @@ public:
     std::uint32_t Read(WindowsKeyboard& keyboard, std::optional<std::uint32_t> pad_buttons);
 private:
     ControllerButtonLatch pad_;
-    std::uint32_t last_ = 0, before_reset_ = 0;
+    std::uint32_t last_ = 0, before_reset_ = 0, previous_pad_ = 0;
     std::optional<std::uint32_t> pending_; // A deferred neutral sample separates two taps.
 };
 
