@@ -2177,9 +2177,14 @@ def diary_measurements(output):
 
 def archive_measurements(output):
     rows = [line for line in output.splitlines() if line.startswith("Archive ")]
-    require(len(rows) == 4 and
+    # At home with a previous diary and mounted media, the full notebook
+    # offers all four columns. Both diary commands share the notebook gate.
+    notebook = [slot["result"] for slot in menu_slots()
+                if slot["flags"] == 6 and slot["row"] == 3 and not slot["skip"]]
+    require(len(notebook) == 4 and len(rows) == 4 and
             rows[0] == "Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1" and
-            rows[2] == "Archive replacement actor 1 owner 0 retained 10 bytes 61960 slot 1 photo 12 writes 0" and
+            rows[2] == ("Archive replacement actor 1 owner 0 retained 10 bytes 61960 slot 1 photo 12 writes 0"
+                        f" archive {notebook[3]}/13 current {notebook[2]}/12 recorded 1 revealed 0") and
             rows[3] == "Archive installations 3 transferred 6 preserved 6",
             "Missing diary write, replacement or slot transfer")
     cold = re.fullmatch(r"Archive cold menus 2 slots 1 10 pages ([1-9][0-9]?) retained 2 copies 0 saves 0", rows[1])

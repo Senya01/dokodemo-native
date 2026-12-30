@@ -614,7 +614,7 @@
           "tiles": [
             "words-memories"
           ],
-          "expect": "Open the empty archive after departure. Copy the diary into slots 1 and 10. Decline an overwrite, then confirm one. Save only on close and preserve the other eight slots. Check both copies after a six-file transfer and reopen the first diary from the new resident's menu.",
+          "expect": "Open the empty archive after departure. Copy the diary into slots 1 and 10. Decline an overwrite, then confirm one. Save only on close and preserve the other eight slots. Check both copies after a six-file transfer. From Robo's menu, read Toro's first archived page. Close the archive, open Robo's diary and verify that the recorded first page is still hidden in the afternoon.",
           "tests": [
             "game-room-memories"
           ],

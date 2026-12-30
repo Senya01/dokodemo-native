@@ -5354,7 +5354,7 @@ Verified ROBO 35023 after shared and withheld local phone replies in eight proce
         name = "game-room-memories"
         log = """Archive write menus 2 copies 3 slots 1 10 refused 1 accepted 1 unchanged 8 bytes 12392 event 9 saves 1
 Archive cold menus 2 slots 1 10 pages 2 retained 2 copies 0 saves 0
-Archive replacement actor 1 owner 0 retained 10 bytes 61960 slot 1 photo 12 writes 0
+Archive replacement actor 1 owner 0 retained 10 bytes 61960 slot 1 photo 12 writes 0 archive 7/13 current 6/12 recorded 1 revealed 0
 Archive installations 3 transferred 6 preserved 6"""
         result = measurements(name, log)
         self.assertEqual((result["copied_banks"], result["saves"], result["cold_pages"],
@@ -5364,6 +5364,9 @@ Archive installations 3 transferred 6 preserved 6"""
                               ("unchanged 8", "unchanged 7"), ("event 9", "event 8"), ("pages 2", "pages 0"),
                               ("pages 2", "pages 3"), ("pages 2", "pages 58"), ("saves 0", "saves 1"),
                               ("owner 0", "owner 1"), ("retained 10", "retained 9"), ("61960", "61959"),
+                              ("archive 7/13", "archive 16/13"), ("current 6/12", "current 7/13"),
+                              ("current 6/12", "current 6/13"), ("recorded 1", "recorded 0"),
+                              ("revealed 0", "revealed 1"), (" archive 7/13 current 6/12 recorded 1 revealed 0", ""),
                               ("transferred 6", "transferred 5"), ("preserved 6", "preserved 0"),
                               (log, log+"\n"+log), (log, log.partition("\n")[2])):
             with self.subTest(field=before), self.assertRaises(ValueError):

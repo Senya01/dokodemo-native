@@ -447,14 +447,19 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     if (RoomMemories::HasArchive(original.profile)) {
         // This is the ordinary, occupied room. The fourth notebook entry
         // belongs to the previous resident even after a new local adoption.
-        open_home_menu(cold);
-        cold_key(down); cold_key(down);
-        Require(cold.RoomTeaching().menu_cursor==3,"Missing full notebook");
-        cold_key(circle);
-        for (unsigned j=0;j<30;++j) step(cold);
-        cold_key(0x10);
-        Require(cold.Notebook().menu_column==3,"Full notebook hid the archived diary");
-        cold_key(circle);
+        const auto choose_book=[&](int column) {
+            open_home_menu(cold);
+            cold_key(down); cold_key(down);
+            Require(cold.RoomTeaching().menu_cursor==3,"Missing full notebook");
+            cold_key(circle);
+            for (unsigned j=0;j<30;++j) step(cold);
+            cold_key(0x10);
+            Require(cold.Notebook().menu_column==3,"Full notebook hid the archived diary");
+            if (column==2) cold_key(0x10);
+            Require(cold.Notebook().menu_column==column,"Wrong notebook row after replacement");
+            cold_key(circle);
+        };
+        choose_book(3);
         const auto ready=[&]{return cold.Notebook().resource==13 && cold.Notebook().list_ready;};
         const auto wait_for_page=[&] {
             for (unsigned j=0;j<150 && !ready();++j) step(cold);
@@ -466,8 +471,10 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
                 cold.Notebook().written==old_profile.nickname.text(),"Archive changed owners");
         cold_key(circle);
         wait_for_page();
-        Require(cold.Notebook().detail && cold.Notebook().archive_photo==12 &&
-                cold.Notebook().written==original.profile.FirstDayDiary()->text,
+        const auto previous=cold.Notebook();
+        const int archive_result=cold.RoomTeaching().menu_result;
+        Require(archive_result==7 && previous.detail && previous.archive_photo==12 &&
+                previous.written==original.profile.FirstDayDiary()->text,
                 "The old diary did not survive the new resident");
         cold_key(cross);
         wait_for_page();
@@ -476,8 +483,33 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         for (unsigned j=0;j<80;++j) step(cold);
         Require(!cold.Notebook().visible && ReadRetailSlot(slot)==replacement_bytes,
                 "Reading the previous diary rewrote the new save");
+        // BOOT D8410 row 3. After the archive closes, select the adjacent
+        // live diary. Robo has a recorded page, still hidden before 19:00.
+        choose_book(2);
+        unsigned recorded=0;
+        for (unsigned j=0;j<150 && !cold.Notebook().list_ready;++j) {
+            step(cold);
+            for (const auto& event:cold.DepartureEvents()) if (std::string_view(event.name)=="diary-page") {
+                Require(std::any_of(event.values.begin(),event.values.end(),[](const auto& field) {
+                    return std::string_view(field.first)=="recorded" && field.second==1;
+                }),"Robo lost the first diary page after reading Toro's archive");
+                ++recorded;
+            }
+        }
+        const auto current=cold.Notebook();
+        const int diary_result=cold.RoomTeaching().menu_result;
+        Require(diary_result==6 && current.resource==12 && current.visible && current.list_ready &&
+                recorded==1 && current.count==1 && current.selection==0 && !current.detail &&
+                current.archive_slot==-1 && current.archive_actor==-1 && current.archive_photo==-1 &&
+                current.written.empty(),"The current diary exposed the archive or revealed the page too early");
+        cold_key(cross);
+        for (unsigned j=0;j<80;++j) step(cold);
+        Require(cold.Title().title_complete() && !cold.Notebook().visible && !cold.RoomTeaching().menu_open,
+                "Robo's diary did not return to the occupied room");
         std::cout<<"Archive replacement actor 1 owner 0 retained 10 bytes "<<(10*0x1834)
-                 <<" slot 1 photo 12 writes 0\n";
+                 <<" slot 1 photo 12 writes 0 archive "<<archive_result<<'/'<<previous.resource
+                 <<" current "<<diary_result<<'/'<<current.resource<<" recorded "<<recorded
+                 <<" revealed "<<int(current.detail)<<'\n';
     }
     open_notebook(cold,true);
     cold_key(0x80);
