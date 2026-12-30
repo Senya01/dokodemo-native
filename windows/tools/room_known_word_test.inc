@@ -128,6 +128,95 @@ void StartingPreference(const gameplay::RoomTalkState& original,const gameplay::
              <<" final 1 fallback "<<all.size()<<'\n';
 }
 
+// Partner rank 3 can draw Toro's last match for Robo rank 186 even
+// after its reading is confirmed. Compare two draws on the same card.
+void InheritedPartner(const std::filesystem::path& dir,const recovered::PackageView& font,
+                      const ReturnedVisit& corrected,unsigned minute,ObservedProgram& seen) {
+    auto met=std::make_unique<ReturnedVisit>(corrected);
+    gameplay::RoomInventory inventory;
+    PrepareDisclosedCard(dir,font,1,met->talk,met->body,inventory);
+    constexpr unsigned primary=0x8bbf, row=141, partner=0x679a1, topic=0x5a09f;
+    for(unsigned pick:{0u,3u}) {
+        auto run=std::make_unique<ReturnedVisit>(*met);
+        auto& talk=run->talk;
+        auto& body=run->body;
+        auto& words=talk.vocabulary();
+        gameplay::RoomActivityEvent events;
+        std::string error;
+        if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::robo)) throw std::runtime_error(error);
+        events.StartActorScript(minute);
+        events.FinishIntroduction(minute);
+        events.BindPartnerTopic([&talk] {return talk.PartnerTopic();});
+        words.BeginConversation();
+        const auto choice=events.SelectPartnerTopic();
+        Check(choice.topic_pc==partner && words.CountMatches(primary)==1 && words.MatchesPredicate(row,primary) &&
+              (words.FieldInt(row,0)&0x2000) && !words.MatchesPredicate(row,0x29e5) &&
+              words.MatchesPredicate(134,0xb839,0) && words.MatchesPredicate(row,0xb839,1) &&
+              talk.BeginOrdinaryTopic(choice),"Missing Robo's inherited partner question");
+        const auto trace=talk_sweep::Track(talk,true);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,2,"Robo partner reading");
+        const unsigned expected=pick?row:134;
+        bool selected=false,drawn=false,shown=false;
+        unsigned answers=0;
+        for(unsigned tick=0;tick<16000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Unexpected empty partner request");
+                const auto pause=talk_sweep::Observe(talk);
+                if(!selected) {
+                    Check(pause.resume==0x679cc && *bound==40,"Missing mode-3 partner selection");
+                    talk.SupplyRandom(3);
+                    selected=true;
+                } else if(!drawn) {
+                    Check(pause.topic==topic && pause.resume==0x124e && *bound==4,
+                          "Wrong union of partner words");
+                    talk.SupplyRandom(pick);
+                    Check((words.FieldInt(expected,11)&2) && (words.FieldInt(row,0)&0x2000) &&
+                          words.CountMatches(primary)==unsigned(!pick),"Partner drew the wrong word");
+                    drawn=true;
+                } else talk.SupplyRandom(rng.NextC3234()%*bound);
+            }
+            const unsigned button=talk.answer_interactive() && !answers?0x2000:0;
+            talk.Step(button,true,body.command_ready(),&font,false,{},&rng);
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto command=talk.actor_command()) Check(body.Request(*command),"Missing partner motion");
+            body.SetMood(talk.mood());
+            Check(!talk.ordinary_frontier(),"Unsupported Robo partner procedure");
+            if(button) {
+                Check(talk.answer_closing() && talk.last_answer()==1,"Partner answer ignored");
+                ++answers;
+            }
+            if(!shown && talk.message_pc()==0x5a0fc && talk.message_indirect_topic()==topic) {
+                const auto& uses=talk.message_word_operands();
+                Check(drawn && !uses.empty() && uses.back().row==int(expected) && uses.back().field==1 &&
+                      uses.back().local==3 && talk.text().substr(uses.back().offset,uses.back().length)==
+                      words.FieldText(expected,1),"Wrong inherited partner substitution");
+                shown=true;
+            }
+        }
+        Check(shown && answers==1 && talk.finished() && talk.ordinary_source_return() &&
+              !talk.ordinary_rejected() && !events.SelectPartnerTopic().topic_pc &&
+              talk.fallback_list().PartnerCandidateCount()==39 && !HistoryCursor(talk.fallback_list()) &&
+              words.CountMatches(primary)==1 && (words.FieldInt(row,0)&0x2000) &&
+              !events.FinishExternalContact(minute,true,&rng),"Partner marks survived the successful return");
+        Check(std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+            return step.site==0x5a184 && step.opcode==0x31;
+        }),"Missing the successful partner return");
+        RecordProgram(seen,*trace);
+
+        // Only a new contact can now select the ordinary dispatcher.
+        words.BeginConversation();
+        TopicProbe next;
+        next.draws[0x41a5b]={1,0,0,talk_sweep::Kind::lookup};
+        timed_question::Visit(talk,body,font,1,186,0x41a4a,false,{0,0},next,seen);
+        const auto& uses=next.operands.at(0x41af7);
+        Check(next.draws.at(0x41a5b).used==1 && !uses.empty() && uses.front().row==int(row) &&
+              uses.front().field==1,"New contact lost the confirmed word");
+    }
+    std::cout<<"Robo partner rank 3 confirmed reading picks 0 3 remaining 1 0 next rank 186 direct 2\n";
+}
+
 // A fresh Robo has three matches for rank 186. Replacement preserves
 // the previous companion's dictionary, including Toro's single match.
 void InheritedReading(const std::filesystem::path& dir,gameplay::AcceptedProfile profile,
@@ -193,6 +282,7 @@ void InheritedReading(const std::filesystem::path& dir,gameplay::AcceptedProfile
     edit.Expect(0x4242,spelling);
     edit.Expect(0x425f,kana);
     edit.Expect(0xcd78,corrected);
+    InheritedPartner(dir,font,*state,minute,seen);
 
     // Start the next contact. On rejection ChooseNamedTopic resumes at
     // fallback, with no second BeginConversation between these two roots.

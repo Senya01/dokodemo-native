@@ -2295,6 +2295,9 @@ RATING_PROBES = {
     "game-robo-lesson-categories": (
         ("Starting preference actor 1 opinions 3 final 1 fallback 3",
          {"choice_opinions": 3, "choice_fallback": 3}),
+        ("Robo partner rank 3 confirmed reading picks 0 3 remaining 1 0 next rank 186 direct 2",
+         {"choice_partner_rank": 3, "choice_partner_lo": 0, "choice_partner_hi": 3,
+          "choice_partner_before": 1, "choice_partner_after": 0, "choice_partner_reused": 2}),
         ("Robo inherited reading rank 186 during draw 0 after rejection 1 direct 1",
          {"choice_inherited_during": 0, "choice_inherited_after": 1, "choice_inherited_direct": 1}),
     ),

@@ -4652,7 +4652,8 @@ def read_selection_focus(name, output):
 
 def read_ratings(name, output):
     from native_verification import RATING_PROBES, rating_fields
-    prefixes = ("Starting preference", "Toro starting ratings", "Toro title replies", "Robo inherited reading")
+    prefixes = ("Starting preference", "Toro starting ratings", "Toro title replies",
+                "Robo partner rank", "Robo inherited reading")
     controls = tuple(line for line in output.splitlines() if line.startswith(prefixes))
     expected = tuple(key for key, _ in RATING_PROBES.get(name, ()))
     require(controls == expected, f"Missing or misplaced rating control in {name}")
@@ -5649,7 +5650,8 @@ def measurements(name, output):
             *(f"Trait lessons actor {actor} subtypes 1 groups 1 positive {yes} negative {19-yes} serial 1"
               for yes in (0, 19, 0, 19)),
             f"Repeated traits actor {actor} pools 2 initial 2 draws 88 answers 528 returned 352",
-            *(["Robo greetings first 7 interval 700 repeat 7 returns 14",
+            *(["Actor 1 first card interview row 601 answer 2 relation 66 address 3 keyboard none asks 4 returns 1",
+               "Robo greetings first 7 interval 700 repeat 7 returns 14",
                "Robo series cold 3 taught 1 replay 2 opened 6",
                *(["Actor 1 first card interview row 601 answer 2 relation 66 address 3 keyboard none asks 4 returns 1"] * 2),
                "Robo birthdays both 2 player 2 visitor 2 neither 2",
