@@ -23,6 +23,7 @@ from native_verification import (
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
     TITLE_ACTION_KEYS, title_button_rows, HALL_FIELDS, HALL_PATHS,
+    FOCUS_ROUTES, focus_fields,
     PROFILE_FIELDS, REPLACEMENT_KEYS, check_replacement_form, check_returning_players,
     TITLE_CLOCK_FIELDS, TITLE_MOUNT_FIELDS, TITLE_REACHED, TITLE_TIMES, check_title_changes,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
@@ -4619,6 +4620,26 @@ def read_replacement_form(output):
     return counts
 
 
+def read_selection_focus(name, output):
+    if name not in FOCUS_ROUTES:
+        return {}
+    rows = [line.removeprefix("Visible focus ") for line in output.splitlines()
+            if line.startswith("Visible focus")]
+    require(tuple(rows) == FOCUS_ROUTES[name][2], f"Missing or invalid focus trace for {name}")
+    return focus_fields(rows)
+
+
+def measured_run(name, output, command):
+    # Validate the focus lines before separating them from the original
+    # per-test protocol. Some protocols require an exact transcript.
+    focus = read_selection_focus(name, output)
+    trace = checked_trace(name, output, command)
+    if focus:
+        trace = "".join(line for line in trace.splitlines(keepends=True)
+                        if not line.startswith("Visible focus "))
+    return measurements(name, trace) | read_first_moves(name, output) | focus
+
+
 def read_hall_path(output):
     rows = [line for line in output.splitlines() if line.startswith("Hall actor")]
     require(len(rows) == len(HALL_PATHS), "Missing entrance hall activity")
@@ -6305,8 +6326,7 @@ def read_logs(xml_bytes, verbose_bytes, commands, coverage=None):
             "state": "passed" if state == "run" else "failed",
             "duration_ms": elapsed_ms(case.get("time")),
             "output_sha256": hashlib.sha256(output.encode()).hexdigest(),
-            "observations": (measurements(name, checked_trace(name, output, commands[name])) |
-                             read_first_moves(name, output)) if state == "run" else {},
+            "observations": measured_run(name, output, commands[name]) if state == "run" else {},
         }
     require(sum(c["state"] == "failed" for c in results.values()) == int(suite.get("failures"))
             and not any(int(suite.get(k, "0")) for k in ("skipped", "errors", "disabled")),

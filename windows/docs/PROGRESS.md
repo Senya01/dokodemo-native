@@ -4539,3 +4539,7 @@ Leaving replacement via Select Menu discarded the text draft but remembered the 
 ## Carry held directions into the Options prompt
 
 Options samples the horizontal keys while the prompt opens. Apply now starts from that same key age. Two adjacent starting ages exercise the different first repeat frames. Both use No to retain the preview and Cross to restore the previous settings.
+
+## Selection checks across eleven test runs
+
+The recorder reads thirteen observations from eleven test cases. The archive test includes a second draft check. Records bind to the program and launcher of each test. A missing row, a changed counter or a value of the wrong type fails verification. Older reports without these observations leave the selection panel empty.

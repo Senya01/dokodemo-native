@@ -9,6 +9,7 @@ import re
 from native_code_inventory import ACTORS, CPP_TEXT, collect_code
 from native_verification import (ROOT, activity_tables, actor_command_summary, calendar_decisions, calendar_inputs, calendar_selections,
                                  hall_camera, title_buttons, title_changes, title_replacement, title_storage,
+                                 selection_focus,
                                  CONTROLLER_BUTTONS, KEYBOARD_KEYS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
                                  contact_endings, outing_lessons, near_walks, outing_greetings, program_summary, store_camera, store_greeting, topic_condition_groups, topic_exit_groups, verification)
 from render_native_status_images import (
@@ -383,6 +384,7 @@ def build(boot=None, record=RUN, local=None):
         status["title_changes"] = title_changes(run["tests"])
         status["title_replacement"] = title_replacement(run["tests"])
         status["hall_camera"] = hall_camera(run["tests"])
+        status["selection_focus"] = selection_focus(run["tests"])
     status["menu_dispatch"] = menu_dispatch(run["tests"]) if run and not status["stale"] and status["verified_targets"] else []
     checked_pad = run and not status["stale"] and status["verified_targets"] and controller_input(run["tests"])
     status["controller"] = {

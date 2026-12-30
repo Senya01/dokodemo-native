@@ -1168,6 +1168,56 @@ class JournalTests(unittest.TestCase):
             "Hall actor 4 samples 1485 commands 63 doors 204 entry 182 held 934 release 1192 requests 1",
         ]
 
+    def test_selected_rows_require_their_own_input_and_render_checks(self):
+        from native_verification import FOCUS_ROUTES, selection_focus
+        from record_native_run import read_selection_focus
+
+        self.assertEqual(len(FOCUS_ROUTES), 11)
+        for name, (program, script, lines) in FOCUS_ROUTES.items():
+            text = "\n".join(f"Visible focus {line}" for line in lines)
+            with self.subTest(test=name):
+                row = {"state": "passed", "programs": [program + ".exe"],
+                       "scripts": [script + ".py"] if script else [],
+                       "observations": read_selection_focus(name, text)}
+                paths = selection_focus({name: row})
+                self.assertEqual(paths[0]["name"], name)
+                self.assertEqual(len(paths[0]["rows"]), len(lines))
+                for bad in ("", text + "\n" + text, text + "0", text.replace(" ", "   ", 1)):
+                    with self.assertRaises(ValueError):
+                        read_selection_focus(name, bad)
+                for bad in (dict(row, observations={}), dict(row, programs=[]),
+                            dict(row, scripts=["other.py"])):
+                    with self.assertRaises(ValueError):
+                        selection_focus({name: bad})
+                for k, v in row["observations"].items():
+                    for invalid in (float(v), v + 1):
+                        bad = dict(row, observations={**row["observations"], k: invalid})
+                        with self.assertRaises(ValueError):
+                            selection_focus({name: bad})
+                self.assertEqual(selection_focus({name: dict(row, state="failed")}), [])
+                self.assertEqual(selection_focus({name: dict(row, observations={})}, current=False), [])
+        self.assertEqual(read_selection_focus("other", "Visible focus lesson rows 19"), {})
+
+    def test_apply_timing_leaves_the_room_input_transcript_intact(self):
+        from record_native_run import measured_run
+        test = "room_input_gate"
+        owner = {"programs": ["room_input_gate-tests.exe"], "scripts": []}
+        lines = [
+            "GAME0/3 scheduled handoffs 4 busy polls 68",
+            "GAME78 default 0 enabled 1 held 0 independent 1 retained 1 fallthrough 1 empty 1",
+            "Visible focus options held 2 restored 1",
+            "Visible focus options held 3 restored 1",
+            "Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed",
+        ]
+        data = measured_run(test, "\n".join(lines), owner)
+        self.assertEqual(data["scheduled_handoffs"], 4)
+        self.assertEqual(data["focus_options_1_held"], 3)
+        for index in range(len(lines)):
+            with self.assertRaises(ValueError):
+                measured_run(test, "\n".join(lines[:index] + lines[index + 1:]), owner)
+        with self.assertRaises(ValueError):
+            measured_run(test, "\n".join(lines + ["unrelated"]), owner)
+
     def test_hall_tracking_uses_each_character_and_both_doors(self):
         from native_verification import hall_camera
         from record_native_run import read_hall_path

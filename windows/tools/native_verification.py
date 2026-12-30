@@ -2199,6 +2199,61 @@ HALL_PATHS = (
 )
 
 
+# Program, launcher and expected labels for the real input path in each test.
+# The shared archive runner opens another profile draft during its read check.
+FOCUS_ROUTES = {
+    "game-room-talk-state": ("room-talk-state-tests", "test_room_text",
+                             ("lesson rows 19 probes 48 cursor 18",)),
+    "game-word-long-history": ("room-conversion-history-tests", "test_room_text",
+                               ("keyboard boards 2 bytes 2",)),
+    "game-inventory-actions": ("room-inventory-routes-tests", "test_room_text",
+                               ("gift rows 5 selected 9 retained 1",)),
+    "game-room-memories": ("room-readoption-tests", "test_room_memories",
+                           ("archive slot 10 copies 2", "draft mask 127 down 1")),
+    "game-readoption": ("room-readoption-tests", "test_room_readoption",
+                        ("draft mask 127 down 1",)),
+    "room_input_gate": ("room_input_gate-tests", None,
+                        ("options held 2 restored 1", "options held 3 restored 1")),
+    **{f"game-{actor}-vocabulary-capacity": (
+        "room-talk-state-tests", "test_room_text",
+        (f"memo actor {index} rows 437 probes 1783 row 165",))
+       for index, actor in enumerate(("toro", "robo", "usagi", "inu", "kaeru"))},
+}
+
+
+def focus_fields(rows):
+    result = {}
+    for i, line in enumerate(rows):
+        section, *pairs = line.split()
+        for label, value in zip(pairs[::2], pairs[1::2], strict=True):
+            result[f"focus_{section}_{i}_{label}"] = int(value)
+    return result
+
+
+def selection_focus(tests, *, current=True):
+    paths = []
+    for name, (program, script, expected) in FOCUS_ROUTES.items():
+        test = tests.get(name)
+        if not test or test["state"] != "passed":
+            continue
+        data = {k: v for k, v in test.get("observations", {}).items() if k.startswith("focus_")}
+        if not current and not data:
+            continue
+        require(test["programs"] == [program + ".exe"] and
+                test["scripts"] == ([script + ".py"] if script else []),
+                f"Unexpected input test owner for {name}")
+        require(data == focus_fields(expected) and all(type(v) is int for v in data.values()),
+                f"Incorrect input measurements for {name}")
+        # The primary row identifies the component. Preserve the two
+        # starting ages for Apply and the independent archive read check.
+        path = {"name": name, "kind": expected[0].split()[0], "rows": []}
+        for i, line in enumerate(expected):
+            section, *pairs = line.split()
+            path["rows"].append({key: data[f"focus_{section}_{i}_{key}"] for key in pairs[::2]})
+        paths.append(path)
+    return paths
+
+
 def hall_camera(tests, *, current=True):
     test = tests.get("game-room-actor")
     if not test or test["state"] != "passed":
@@ -3966,6 +4021,7 @@ def validate_record(run, *, archived=False):
     title_changes(run["tests"], current=False)
     title_replacement(run["tests"], current=False)
     hall_camera(run["tests"], current=False)
+    selection_focus(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -4046,6 +4102,7 @@ def verification(root, features, plan, run=None, local=None):
         title_changes(results)
         title_replacement(results)
         hall_camera(results)
+        selection_focus(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)
