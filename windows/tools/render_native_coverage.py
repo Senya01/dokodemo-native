@@ -147,6 +147,25 @@ def owner_line(source, function, expression):
     return 1 + code.count("\n", 0, start + body.index(expression))
 
 
+def effect_reference(status):
+    """The bank comparison can stand on its own without any actor traces."""
+    name = "game-effect-voices"
+    if (not status["run"] or status["stale"] or not status["verified_targets"]
+            or status["tests"].get(name) != "passed"):
+        return None
+    row = status["run"]["tests"].get(name, {})
+    if (row.get("state") != "passed" or row.get("programs") != ["title-transition-tests.exe"]
+            or row.get("scripts") != []):
+        return None
+    obs = row.get("observations", {})
+    fields = {k[10:]: n for k, n in obs.items() if k.startswith("reference_")}
+    if (fields != dict(banks=6, clips=283, frames=3716288, gain=93)
+            or any(type(n) is not int for n in fields.values())
+            or (obs.get("banks"), obs.get("notes")) != (fields["banks"], fields["clips"])):
+        return None
+    return fields
+
+
 def default_slots_verified(status):
     """The isolated default-slot checks are separate from ordinary dispatch."""
     from native_code_inventory import DEFAULT_BYTES
@@ -439,6 +458,7 @@ def build(boot=None, record=RUN, local=None):
     status = verification(ROOT, {"groups": data["groups"]}, plan, run, local)
     status["layout"] = case_layout(status["tests"])
     status["default_slots_verified"] = default_slots_verified(status)
+    status["effect_reference"] = effect_reference(status)
     status["questions"] = conversation_results(status)
     status["programs"] = (program_summary(run["tests"], run.get("script_coverage"))
                           if run and not status["stale"] and status["verified_targets"] else {})

@@ -5307,3 +5307,7 @@ On day 13, Kuro appeared behind the television for three updates. The actor now 
 ## Back after a deferred arrow
 
 A quick Right tap after focus returned could consume a later Escape. The input latch now retains each sample in order, including a neutral sample between taps. Two neutral updates clear the delay. The controller test checks separate and simultaneous inputs in Options and the diary, and two Right presses from different sources. The test uses mapped inputs without a focus change on the desktop.
+
+## Evidence for effects and motion triggers
+
+The open mixing check distinguishes stereo reference samples from aggregate playback and individual motion triggers. There is a keyboard path from the motion sound grid to the check and back to the same position. Neither a triggered motion nor a matched reference proves output on a physical device.

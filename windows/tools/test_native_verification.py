@@ -5527,6 +5527,19 @@ Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
                          (204, 552, 25113340))
         self.assertEqual((result["reference_banks"], result["reference_clips"], result["reference_frames"],
                           result["reference_gain"]), (6, 283, 3716288, 93))
+        from render_native_coverage import effect_reference
+        row = dict(state="passed", programs=["title-transition-tests.exe"], scripts=[], observations=result)
+        status = dict(run={"tests": {name: row}}, tests={name: "passed"}, stale=[],
+                      verified_targets=True, motion_sounds=[])
+        self.assertEqual(effect_reference(status), dict(banks=6, clips=283, frames=3716288, gain=93))
+        for bad in (dict(stale=["old"]), dict(verified_targets=False), dict(tests={name: "failed"})):
+            self.assertIsNone(effect_reference(dict(status, **bad)))
+        for bad in (dict(programs=[]), dict(scripts=["test_room_text.py"]), dict(state="failed"),
+                    dict(observations={k: v for k, v in result.items() if k != "reference_frames"}),
+                    dict(observations=dict(result, reference_gain=92)),
+                    dict(observations=dict(result, reference_clips=283.0)),
+                    dict(observations=dict(result, notes=282))):
+            self.assertIsNone(effect_reference(dict(status, run={"tests": {name: dict(row, **bad)}})))
         self.assertEqual((result["motion_45_completions"], result["motion_45_frames"]), (5, 159880))
         self.assertEqual((result["roulette_cells"], result["roulette_spins"], result["roulette_clicks"],
                           result["roulette_starts"], result["roulette_muted"]), (30, 50, 4250, 4300, 860))
@@ -8650,6 +8663,8 @@ class MapTests(unittest.TestCase):
         payload = page.split('class="coverage-data">', 1)[1].split("</script>", 1)[0]
         view = json.loads(payload)["verification"]
         self.assertFalse(view["has_room_menus"])
+        self.assertIsNone(view["effect_reference"])
+        self.assertFalse(view["motion_sounds"])
         for key in ("programs", "topic_conditions", "calendar_decisions", "initial_calendar"):
             self.assertIsNone(view[key], key)
 

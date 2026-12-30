@@ -1478,6 +1478,7 @@ dialog #close {display:block}
     <a id="cue-actor-link">Actor commands</a>
     <a id="cue-pose-link">Pose timing</a>
     <a id="cue-player-link">Silent playback</a>
+    <a id="cue-gap-link">Mixing and full event catalog</a>
   </div>
 </section>
 <section id="rotation" aria-labelledby="rotation-heading" hidden>
@@ -3901,6 +3902,7 @@ dialog #close {display:block}
     $("#cues").hidden=$("#cues-link").hidden=false;
     const grid=$("#cues-grid");
     $("#cues-help").textContent+=companionKeys;
+    $("#cue-gap-link").href="#"+checkId("sound-matrix");
     for(const [id,test] of [["source","motion-source"],["actor","actor-commands"],
                             ["pose","room-actor"],["player","effect-voices"]]) {
       $("#cue-"+id+"-link").href="#"+testId("game-"+test);
@@ -3985,7 +3987,7 @@ dialog #close {display:block}
     $("#cues-playback").textContent="Across "+fmt(output.cue_runs)+" controlled requests, the silent player started "+
       fmt(output.cue_started)+" clips for "+fmt(output.cue_events)+" sound events. "+
       fmt(output.cue_missing)+" events had no sample. Peak simultaneous voices reached "+fmt(output.cue_peak)+
-      ". The Windows audio device stayed closed.";
+      ". These totals cover all requests. Each square shows a trigger check. The Windows audio device stayed closed.";
     select(all.find(c=>c.type==="7") || all[0]);
   }
   soundMap();
@@ -7222,6 +7224,37 @@ dialog #close {display:block}
     }
     rows("Requirements",item.related);
   }
+  function soundEvidence(gap) {
+    const fmt=n=>n.toLocaleString("en-US"), pcm=v.effect_reference;
+    const scope=el("details");
+    scope.append(el("summary","Test scope and remaining comparisons"),el("p",gap));
+    detail.append(el("p","Other scene triggers and the final Windows mix remain open.","readout"),scope,
+      el("h3","Effect PCM reference"),el("p",pcm?
+        fmt(pcm.clips)+" dry clips and their centered stereo output matched the reference across "+
+        pcm.banks+" banks at gain "+pcm.gain+" · "+fmt(pcm.frames)+" frames.":
+        "No current bank comparison is available."));
+    const actions=el("div",undefined,"question-actions");
+    detail.append(el("h3","Motion playback"));
+    if(v.motion_sounds?.length) {
+      const o=run.tests["game-effect-voices"].observations;
+      detail.append(el("p","The actor and silent player traces agree on "+fmt(o.cue_events)+
+        " events. "+fmt(o.cue_started)+" started clips and "+fmt(o.cue_missing)+
+        " had no sample. These totals do not identify which positions played."));
+      const find=el("button","Inspect motion triggers","link");
+      find.type="button";
+      find.onclick=()=>{
+        if(sheet.open) sheet.close();
+        clearFilters();
+        const field=$('#cues-grid [role=slider][tabindex="0"]');
+        field.focus({preventScroll:true});
+        field.querySelector(".chosen").scrollIntoView({block:"center"});
+        history.replaceState(null,"","#cues");
+      };
+      actions.append(find);
+    } else detail.append(el("p","No current pair of actor and playback traces is available."));
+    actions.append(makeLink(source+"tools/room_effect_voice_test.inc","Effect test source"));
+    detail.append(actions);
+  }
   function inspect(item) {
     const state=el("span",undefined,"status");
     state.dataset[attr(item.state)]=item.state;
@@ -7238,7 +7271,8 @@ dialog #close {display:block}
       rows("Implementation files",related("File"));
     } else if (item.kind==="Requirement") {
       detail.append(el("p",data.expect));
-      if (data.gap) detail.append(el("p",data.gap,"readout"));
+      if (data.gap && data.id==="sound-matrix") soundEvidence(data.gap);
+      else if (data.gap) detail.append(el("p",data.gap,"readout"));
       else if (!fresh) detail.append(el("p",v.stale.join(" "),"readout"));
       else if (!v.verified_targets) detail.append(el("p","The target comparison failed. Results need review.","readout"));
       else {
