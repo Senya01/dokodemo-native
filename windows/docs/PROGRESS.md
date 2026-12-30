@@ -5363,3 +5363,7 @@ Three controlled evening conversations cover cancellation and both replies. The 
 ## Usagi’s favourite show
 
 The test confirms the word before selecting a rating. Two positive ratings show the learned title and a separate starting activity. A negative rating leads to a declined lesson. The three paths use 56 distinct commands, with the first two day selections advanced without dialogue.
+
+## Kaeru’s July activity
+
+An existing July fixture supplies row 56. Both replies use an initial entry on the first pass and the new spelling from row 163 on the second. Four conversations return through the end of procedure 1274.

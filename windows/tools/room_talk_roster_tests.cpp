@@ -1211,6 +1211,55 @@ void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::Packa
     }
 }
 
+// The other July row names the month in the second answer. Its last line
+// prefers a newly taught activity over the 45 starting words.
+void CheckKaeruJulyChoice(const std::filesystem::path& dir,const ReturnedVisit& july,
+                          const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x5a0bd,filter=0x87c1;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::kaeru)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,5,"Kaeru first July row");
+    const auto choice=calendar.SelectCatalogTopic(1u<<(15+7),true,draws);
+    Check(choice.topic_pc==topic && choice.selected_row==56 && !choice.queued && !choice.progress_on_success,
+          "Missing first July conversation");
+
+    auto state=std::make_unique<ReturnedVisit>(july);
+    auto& words=state->talk.vocabulary();
+    const auto& pool=talk_sweep::ReadSpeech(state->talk).pool;
+    std::set<unsigned> commands;
+    for(bool taught:{false,true}) {
+        if(taught) capacity_test::Lesson(state->talk,state->body,font,0,163,false,6);
+        words.BeginConversation();
+        const unsigned row=taught?163:77;
+        Check(words.CountMatches(filter)==45+unsigned(taught) && words.MatchesPredicate(row,filter) &&
+              (!taught || words.FieldInt(row,7)==32) && (words.FieldInt(row,4)<5)==taught,"Wrong dictionary for Kaeru's first July conversation");
+        for(unsigned answer:{0u,1u}) {
+            auto talk=std::make_unique<gameplay::RoomTalkState>(state->talk);
+            const auto trace=talk_sweep::Track(*talk,true);
+            Counts result;
+            Paths path{Draws::zero,false,true};
+            TopicProbe probe;
+            probe.draws[0x124e]={taught?1u:45u,0,0,talk_sweep::Kind::lookup};
+            RunPath(std::move(*talk),state->body,font,4,0,56,topic,path,{answer},result,&choice,nullptr,&probe);
+            Check(result.direct==1 && result.accepted==1 && result.alternate==answer &&
+                  probe.draws.at(0x124e).used==1 && probe.options.size()==1 && probe.options[0].size()==2 &&
+                  probe.options[0][0]==pool.at(0xdf9b) && probe.options[0][1].find('7')!=std::string::npos &&
+                  probe.messages.count(0x5a109) && probe.messages.count(0x5a19f) &&
+                  std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                      return step.site==0x5a1e5 && step.opcode==0x31;
+                  }),"Wrong Kaeru July menu, lookup or return");
+            probe.Expect(0x5a171,answer?"7":pool.at(0x9a84));
+            CalendarWordAt(probe,words,0x5a1b1,1,row);
+            for(const auto& step:trace->program)
+                if(step.site>=topic && step.site<=0x5a1e5) commands.insert(step.site);
+            RecordProgram(seen,*trace);
+        }
+    }
+    Check(commands.size()==72,"Incomplete first July conversation");
+}
+
 // Kaeru's July question prefers trait 8 for draws of 25 or higher.
 // If neither wearable has that trait, the lookup can still use either.
 void CheckKaeruJulyClothes(const std::filesystem::path& dir,ReturnedVisit& state,
@@ -2366,6 +2415,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             profile.adopted_at[5]=7;
             tracked(july->talk,july->body,2,12);
             profile.adopted_at=prior;
+            CheckKaeruJulyChoice(dir,*july,font,seen);
             CheckKaeruJulyClothes(dir,*july,font,std::string(profile.player.text()),seen);
         }
         known_word::Residence(dir,base,base_actor,font,species,seen);
