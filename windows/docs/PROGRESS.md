@@ -5015,3 +5015,7 @@ When an outing menu spans a change of date, the first update now advances the sk
 ## Wrapping a full list of gifts
 
 Moving from the last gift to the first used to leave the highlighted row off screen. Both directions now jump to the selected end in the same update. Checks cover a full receipt, the date tab and returning to the same selection. Ordinary scrolling and the immediate focus of exchange offers retain their existing timing.
+
+## Answering a call during a walk
+
+Robo could stop between two obstacles and never get close enough to talk. The active walk now continues until the stop permits an approach. A direct route inside the same obstacle can start immediately. Scene tests exercise both situations as well as a moving Usagi and reuse the collision geometry of the current destination.

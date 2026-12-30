@@ -1040,6 +1040,15 @@ RoomActorRegion RoomMesh::QueryActorRegion(const std::array<float,2>& p) const {
 bool RoomMesh::ContainsActor(const std::array<float,2>& p) const {
     return QueryActorRegion(p).inside;
 }
+bool RoomMesh::InsideRectangularObstacle(const XY& point) const {
+    Need(data_ && data_->actor_regions_built,"room route owner unavailable");
+    const auto& regions=data_->mesh.actor_regions;
+    // Every exit from a selector-2 rectangle crosses one of its edges.
+    // Circles have a different endpoint test in DirectActorRoute.
+    return std::any_of(regions.begin(),regions.end(),[&](const auto& r) {
+        return r.selector==2 && r.shape==1 && RegionContains(r,point);
+    });
+}
 // GAME17 starts at the actor's current position and must finish at the
 // center retained by GAME19. The returned list excludes the start.
 std::vector<XY> RoomMesh::ActorRoute(const XY& from,const XY& to) const {

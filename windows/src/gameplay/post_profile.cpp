@@ -2718,7 +2718,8 @@ bool PostProfile::Data::PrepareConversation(unsigned period) {
     const unsigned sleep_site=RoomConversationFlow::sleep_checks.at(profile->actor);
     const auto kind=profile->actor ? scene : talk.contact_location().kind;
     const RoomConversationFrame frame{actor.light_on(),actor.source_flag25a(),actor.source_field50(),
-        actor.source_field5c(),period,talk.mood(),actor.started_activity(),actor.command_ready(),kind,activity_flag};
+        actor.source_field5c(),period,talk.mood(),actor.started_activity(),actor.command_ready(),kind,activity_flag,
+        !actor.ConversationApproachDone() && SceneBackground().InsideRectangularObstacle(actor.position())};
     if (talk.ordinary_active()) {
         if (const auto* posture=talk.AdvanceWakePosture(frame)) {
             if (posture->interrupt() && !actor.InterruptCommand()) conversation.Boundary(conversation.interrupt_site());
@@ -2752,6 +2753,8 @@ bool PostProfile::Data::PrepareConversation(unsigned period) {
         const bool arrived=actor.ConversationApproachDone();
         if (arrived && roof_contact) DepartureEvent("contact-arrived", {{"scene",int(scene)}});
         return arrived;
+    }, [&] {
+        return SceneBackground().DirectActorRoute(actor.position(),conversation_region.target);
     });
     if (roof_contact && conversation.close_camera()) DepartureEvent("contact-zoom", {{"scene",int(scene)}});
     if (conversation.wants_sleep_check()) {

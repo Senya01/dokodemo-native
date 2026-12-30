@@ -45,6 +45,7 @@ struct RoomConversationFrame {
     bool ready;
     unsigned scene = 0;
     bool television = false;
+    bool crossing_blocker = false;
 };
 
 // The same script handles posture changes for contact, lighting and timed activity.
@@ -75,7 +76,8 @@ public:
     unsigned interrupt_site() const { return preparation_+0x90; }
     unsigned approach_site() const { return preparation_+0x29b; }
     void Advance(const RoomConversationFrame& frame, const std::function<bool()>& query_region,
-                 const std::function<bool()>& approach_done);
+                 const std::function<bool()>& approach_done,
+                 const std::function<bool()>& direct_approach = {});
     bool wide_camera() const { return wide_camera_; }
     bool interrupt_requested() const { return interrupt_requested_; }
     unsigned actor_request_site() const { return request_site_; }

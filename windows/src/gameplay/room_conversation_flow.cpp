@@ -115,7 +115,8 @@ void RoomConversationFlow::AskActor(unsigned command, unsigned site) {
 }
 
 void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::function<bool()>& query_region,
-                                  const std::function<bool()>& approach_done) {
+                                  const std::function<bool()>& approach_done,
+                                  const std::function<bool()>& direct_approach) {
     wide_camera_ = false;
     start_approach_ = false;
     close_camera_ = false;
@@ -197,7 +198,12 @@ void RoomConversationFlow::Advance(const RoomConversationFrame& f, const std::fu
                 state_ = State::face;
                 break;
             }
-            if (after_posture_ == State::outside) return AskActor(186, preparation_+0x290);
+            if (after_posture_ == State::outside) {
+                // Check the saved GAME19 centre after the second query. In scene 8
+                // the walk and centre can share a rectangle without crossing an edge.
+                if (f.posture==0 && f.crossing_blocker && !(direct_approach && direct_approach())) return;
+                return AskActor(186, preparation_+0x290);
+            }
             return AskActor(178, preparation_+0x277);
         case State::wait_actor:
             if (f.started == current_command_) started_ = true;

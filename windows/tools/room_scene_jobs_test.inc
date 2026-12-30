@@ -134,6 +134,15 @@ struct Node {
     ColdRoomActor actor;
     bool tv;
     State key() const { return {actor.source_field58(),actor.source_field50(),tv}; }
+    unsigned first_resource=0;
+    const std::vector<RoomMesh>* backgrounds=nullptr;
+    void CheckStop() const {
+        if(!backgrounds || !actor.ConversationApproachDone()) return;
+        for(unsigned j=0;j<backgrounds->size();++j)
+            if((*backgrounds)[j].InsideRectangularObstacle(actor.position()))
+                throw std::runtime_error("Actor stopped inside a rectangle in resource "+
+                                         std::to_string(first_resource+j)+" ASC "+std::to_string(actor.command()));
+    }
 };
 // The depth keys are continuous even immediately below 3000. Use a
 // separate expression on the original input to catch premature rounding
@@ -206,7 +215,11 @@ void CheckLensEdges() {
     }
 }
 void Update(Node& v) {
+    const bool travelling=!v.actor.ConversationApproachDone();
     if(!v.actor.Advance()) throw std::runtime_error("Activity failed: "+v.actor.error());
+    // An ASC may contain several legs. Check the arrival update before
+    // the next opcode starts another leg, without rejecting a crossing.
+    if(travelling && !v.actor.started_activity()) v.CheckStop();
     if(auto flag=v.actor.game28_write()) v.tv=*flag!=0;
 }
 // Feed the same actor positions to both real gameplay views. The actor,
@@ -824,6 +837,190 @@ Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr,Activi
     throw std::runtime_error("Activity did not finish");
 }
 
+void RoboWalkContact(Node initial,const std::vector<RoomMesh>& rooms) {
+    initial.actor.SetMood(1);
+    const auto origin=Play(std::move(initial),993,30);
+    const auto clear=Play(origin,1013,30).actor.position();
+    auto walker=origin.actor;
+    Check(walker.RequestActivity(1014),"Missing Robo crossing activity");
+    unsigned moved=0;
+    for(unsigned tick=0;tick<256 && moved<100;++tick) {
+        const auto before=walker.position();
+        Step(walker);
+        if(walker.position()!=before) ++moved;
+    }
+    Check(moved==100 && !walker.source_field50(),"Robo did not start walking");
+    for(const auto& room:rooms) {
+        auto actor=walker;
+        const auto start=actor.position();
+        const auto target=room.QueryActorRegion(start);
+        Check(room.DirectActorRoute(origin.actor.position(),clear) && !target.inside &&
+              room.InsideRectangularObstacle(start) && room.ActorRoute(start,target.target).empty(),
+              "Wrong clear or obstructed scene-19 walk");
+        RoomConversationFlow flow;
+        RoomActorRegion saved{};
+        unsigned queries=0,stops=0;
+        const auto advance=[&] {
+            const bool crossing=!actor.ConversationApproachDone() && room.InsideRectangularObstacle(actor.position());
+            flow.Advance({actor.light_on(),actor.source_flag25a(),actor.source_field50(),actor.source_field5c(),
+                          2,1,actor.started_activity(),actor.command_ready(),19,false,crossing},[&] {
+                ++queries;
+                saved=room.QueryActorRegion(actor.position());
+                return saved.inside;
+            },[&]{return actor.ConversationApproachDone();},
+              [&]{return room.DirectActorRoute(actor.position(),saved.target);});
+        };
+        Check(flow.BeginNamedContact(1,0),"Robo contact unavailable");
+        advance();
+        Check(flow.wants_attention(),"Outside walk skipped attention");
+        flow.FinishAttention(); // Isolate the attention return as in VerifyBlockedApproach.
+        for(unsigned tick=0;tick<512 && !flow.start_approach();++tick) {
+            Step(actor);
+            advance();
+            if(stops) {
+                Check(!flow.actor_request(),"Repeated the Robo stop request");
+                continue;
+            }
+            const auto request=flow.actor_request();
+            const bool blocked=room.InsideRectangularObstacle(actor.position());
+            Check(request.has_value()!=blocked,"Robo stopped inside a box or walked past the first clear stop");
+            if(request) {
+                Check(*request==186 && !actor.ConversationApproachDone() &&
+                      actor.RequestConversationControl(*request),"Wrong Robo walk interruption");
+                ++stops;
+            }
+        }
+        Check(stops==1 && queries==2 && saved.target==target.target && flow.start_approach() &&
+              actor.BeginConversationApproach(room,saved),"Robo lost the saved approach");
+        for(unsigned tick=0;tick<512 && !actor.ConversationApproachDone();++tick) {
+            const auto before=actor.position();
+            Step(actor);
+            Check(room.DirectActorRoute(before,actor.position()),"Robo approach crossed a blocker");
+        }
+        Check(actor.ConversationApproachDone() && actor.position()==saved.target,
+              "Robo did not reach the conversation center");
+    }
+}
+
+void RoboSharedRectangle(Node initial,const std::vector<RoomMesh>& rooms) {
+    initial.actor.SetMood(0);
+    auto walker=Play(std::move(initial),657,39).actor;
+    Check(walker.RequestActivity(683),"Missing scene-8 walk");
+    unsigned moved=0;
+    for(unsigned tick=0;tick<256 && moved<207;++tick) {
+        const auto before=walker.position();
+        Step(walker);
+        if(walker.position()!=before) ++moved;
+    }
+    Check(moved==207 && !walker.source_field50(),"Wrong scene-8 admission");
+    for(const auto& room:rooms) {
+        auto actor=walker;
+        RoomConversationFlow flow;
+        RoomActorRegion saved{};
+        unsigned queries=0;
+        const auto advance=[&] {
+            const bool crossing=!actor.ConversationApproachDone() && room.InsideRectangularObstacle(actor.position());
+            flow.Advance({actor.light_on(),actor.source_flag25a(),actor.source_field50(),actor.source_field5c(),
+                          2,0,actor.started_activity(),actor.command_ready(),8,false,crossing},[&] {
+                ++queries;
+                saved=room.QueryActorRegion(actor.position());
+                return saved.inside;
+            },[&]{return actor.ConversationApproachDone();},
+              [&]{return room.DirectActorRoute(actor.position(),saved.target);});
+        };
+        Check(flow.BeginNamedContact(1,0),"No scene-8 contact");
+        advance();
+        Check(flow.wants_attention(),"Outside walk skipped attention");
+        for(unsigned i=0;i<13;++i) Step(actor);
+        flow.FinishAttention();
+        advance();
+        Check(queries==2 && !saved.inside && room.InsideRectangularObstacle(actor.position()) &&
+              room.InsideRectangularObstacle(saved.target) && room.DirectActorRoute(actor.position(),saved.target),
+              "Scene-8 walk and centre must share a rectangle");
+        auto later=actor;
+        for(unsigned i=0;i<128 && room.InsideRectangularObstacle(later.position());++i) Step(later);
+        Check(!room.InsideRectangularObstacle(later.position()) && room.ActorRoute(later.position(),saved.target).empty(),
+              "Waiting for the exit should strand the saved scene-8 centre");
+        Check(flow.actor_request()==186 && actor.RequestConversationControl(186),"Missed legal stop within rectangle");
+        for(unsigned i=0;i<512 && !flow.start_approach();++i) {
+            Step(actor);
+            advance();
+            Check(!flow.actor_request(),"Repeated scene-8 stop");
+        }
+        Check(queries==2 && flow.start_approach() && actor.BeginConversationApproach(room,saved),
+              "Scene-8 stop lost its target");
+        for(unsigned i=0;i<128 && !actor.ConversationApproachDone();++i) Step(actor);
+        Check(actor.ConversationApproachDone() && actor.position()==saved.target,"Scene-8 approach incomplete");
+    }
+}
+
+// Usagi's starting destination. The walk crosses a box, passes through
+// another conversation region, and emerges nearer a different center.
+void UsagiWalkContact(Node initial,const Roster& rows,const std::vector<RoomMesh>& rooms) {
+    const auto eligible=[&](const Node& v,unsigned command) {
+        const auto [prev,pose,flag]=v.key();
+        for(const auto& row:rows)
+            if(row[1]==command && Eligible(row,3,prev,pose,2,1,flag)) return true;
+        return false;
+    };
+    initial.actor.SetMood(1);
+    Check(eligible(initial,527),"Missing Usagi approach predecessor");
+    auto walk=Play(std::move(initial),527,30);
+    const auto origin=walk.actor.position();
+    Check(eligible(walk,534) && walk.actor.RequestActivity(534),"Missing Usagi crossing");
+    for(unsigned i=0;i<256 && origin[0]-walk.actor.position()[0]<500.f;++i) Update(walk);
+    Check(walk.actor.command()==534 && !walk.actor.source_field50() &&
+          origin[0]-walk.actor.position()[0]>=500.f,"Usagi did not enter the crossing");
+    for(const auto& room:rooms) {
+        auto actor=walk.actor;
+        RoomConversationFlow flow;
+        RoomActorRegion saved{};
+        unsigned queries=0,stops=0,starts=0;
+        bool approached=false;
+        Check(flow.BeginNamedContact(2,0),"Usagi contact unavailable");
+        for(unsigned tick=0;tick<1024 && !flow.wants_topic();++tick) {
+            if(tick) Step(actor);
+            if(actor.started_activity()==186) ++starts;
+            const auto p=actor.position();
+            const bool blocked=!actor.ConversationApproachDone() && room.InsideRectangularObstacle(p);
+            flow.Advance({actor.light_on(),actor.source_flag25a(),actor.source_field50(),actor.source_field5c(),
+                          2,1,actor.started_activity(),actor.command_ready(),3,false,blocked},[&] {
+                saved=room.QueryActorRegion(p);
+                ++queries;
+                return saved.inside;
+            },[&]{return actor.ConversationApproachDone();},
+              [&]{return room.DirectActorRoute(actor.position(),saved.target);});
+            if(!tick) {
+                Check(blocked && flow.wants_attention(),"Usagi skipped attention inside the crossing");
+                flow.FinishAttention(); // Isolate the same return as RoboWalkContact.
+                continue;
+            }
+            if(tick==1)
+                Check(queries==2 && !saved.inside && blocked && room.ActorRoute(p,saved.target).empty(),
+                      "Usagi did not save an obstructed conversation center");
+            if(!stops) {
+                Check(actor.command()==534 && !actor.ConversationApproachDone() &&
+                      flow.actor_request().has_value()!=blocked,"Usagi lost the first clear stop");
+            }
+            if(const auto command=flow.actor_request()) {
+                const auto later=room.QueryActorRegion(p); // Observe only. GAME17 must use saved.
+                Check(!stops && *command==186 && !later.inside && later.target!=saved.target &&
+                      room.DirectActorRoute(p,saved.target) && actor.RequestConversationControl(*command),
+                      "Usagi did not retain the earlier center across the stop");
+                ++stops;
+            }
+            if(flow.start_approach()) {
+                Check(!approached && starts==1 && queries==2 && flow.approach_site()==0x67563 &&
+                      actor.BeginConversationApproach(room,saved),"Usagi failed to start the saved approach");
+                approached=true;
+            }
+        }
+        Check(queries==2 && stops==1 && starts==1 && approached && flow.wants_topic() &&
+              actor.ConversationApproachDone() && actor.position()==saved.target,
+              "Usagi did not reach the earlier conversation center");
+    }
+}
+
 // Check GAME19 at the position left by each completed activity on
 // every registered background for the scene. The copy can navigate to
 // the conversation without changing the state used for the next row.
@@ -852,6 +1049,7 @@ struct Approaches {
     }
 
     std::string Trace(const Node& ending,unsigned row,std::string* timings=nullptr) const {
+        ending.CheckStop(); // Includes GAME19 points where the actor only turns.
         std::string marks;
         for(const auto& room:meshes) {
             unsigned steps=0;
@@ -1151,6 +1349,14 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         routes.cameras.game=game;
         if(OutingScene::Supports(scene)) routes.cameras.model=&model;
         routes.Load(directory,scene);
+        if(scene) {
+            v.first_resource=30+3*scene;
+            v.backgrounds=&routes.meshes;
+            v.CheckStop();
+        }
+        if(species==1 && scene==19) RoboWalkContact(v,routes.meshes);
+        if(species==1 && scene==8) RoboSharedRectangle(v,routes.meshes);
+        if(species==2 && scene==3) UsagiWalkContact(v,rows,routes.meshes);
         Walk(rows,selector,rng,species,scene,v,totals,routes);
         routes.Report(scene);
         if(scene==13||scene==17) Check(routes.cameras.inspected,"No actor at the end of the walk");

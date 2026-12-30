@@ -87,6 +87,7 @@ class RoomMesh {
     bool NodeWorld(unsigned node, const std::vector<std::pair<unsigned, uint32_t>>& active_clips,
                    std::array<float,16>& out, const RoomPoseBlend* blend = nullptr, const RoomJointLayer* layer = nullptr) const;
     bool ContainsActor(const std::array<float,2>& point) const;
+    bool InsideRectangularObstacle(const std::array<float,2>& point) const;
     RoomActorRegion QueryActorRegion(const std::array<float,2>& point) const;
     bool DirectActorRoute(const std::array<float,2>& from, const std::array<float,2>& to) const;
     std::vector<std::array<float,2>> ActorRoute(const std::array<float,2>& from,
