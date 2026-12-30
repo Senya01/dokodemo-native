@@ -4381,3 +4381,7 @@ Each of the 100 views records the number of activities, earlier overlaps and edg
 ## Inspect dialogue clearance by companion and scene
 
 Choose Dialogue close-up under Camera limits by scene. The 100 tiles each cover one character in one location. The detail bars distinguish a panel covering actor pixels from the actor reaching the screen edge. One pose can have both issues. In the office, for example, 43 of Usagi's 59 poses had an overlap and four touched the edge. All 59 now clear both checks.
+
+## Dialogue checks on the README map
+
+The README shows one dialogue tile per companion and location. Gold marks the 68 cases with an earlier overlap or edge contact. Blue marks the 16 other cases with a camera adjustment. Green marks the 16 cases that needed no camera adjustment. These are native rendering measurements within existing checks. They do not increase the feature count or establish PSP matching.

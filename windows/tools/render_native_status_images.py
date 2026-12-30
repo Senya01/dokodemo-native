@@ -122,7 +122,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
                     "wide-limit": "NWEB", "follow-limit": "NWEB", "walk-frame": "NWFB", "greet-gap": "CFR",
                     "pose-wide": "NF", "pose-follow": "NF",
                     "side-wide": "NAF", "side-follow": "NAF",
-                    "speech-wide": "NAF", "speech-follow": "NAF",
+                    "speech-wide": "NAF", "speech-follow": "NAF", "dialogue": "NAF",
                     "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
@@ -751,6 +751,29 @@ def map_svg(data: dict) -> str:
                     bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, "speech-"+lens)
                 note = ("One tile per scene and companion. All panels stayed clear. Each activity contributes "
                         "31 frames in each camera mode.")
+                svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+                bottom += 19
+            if all("dialogue" in t for bank in rows.values() for t in bank["cameras"]):
+                palette = {"N": ("#39b873", "Clear"), "A": ("#7abfff", "Reframed"),
+                           "F": ("#efbe60", "Covered or cut before")}
+                marks, overlap, clips, samples = {}, 0, 0, 0
+                for actor in grid:
+                    marks[actor] = ""
+                    for item in rows[actor]["cameras"]:
+                        d = item["dialogue"]
+                        overlap += d["overlap"]
+                        clips += d["clipped"]
+                        samples += d["walks"]
+                        marks[actor] += ("F" if d["overlap"] or d["clipped"] else
+                                         "A" if d["pan"] or d["lift"] else "N")
+                cells = "".join(marks.values())
+                legend = [(color, f"{label}  {cells.count(kind)}")
+                          for kind, (color, label) in palette.items() if kind in cells]
+                title = f"Dialogue    {samples:,} poses    {overlap:,} overlaps and {clips:,} edge hits before"
+                top = section(bottom+18, title, legend)
+                bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, "dialogue")
+                note = ("One ready pose per activity in a close view. The actor now clears both the screen edge "
+                        "and the four-line panel in every sample.")
                 svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
                 bottom += 19
     if verification.get("run") and not progress["stale"]:
