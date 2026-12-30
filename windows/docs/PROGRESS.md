@@ -4707,3 +4707,7 @@ The home test switches daylight, a moving child and the evening decoration at fi
 ## Shadow frames and destination signs
 
 For each of three scene 11 variants the test keeps the actor and shadow owner for two frames. It compares queued fragments through sign drawing and relighting, checks the opposite page and verifies that late fragments remain for the final pass.
+
+## Grass over a moving shadow
+
+On the daytime Toro trip to scene 11 the check rebuilds the scene at the observed handoff. It compares the final grass with references on lit and shaded ground. It tests exposed ground and the covered pixels without assuming a fixed hash for the screen.

@@ -458,6 +458,71 @@ struct StoreCameraTrial {
     std::array<float,3> camera{};
 };
 
+// At Toro's first free scene 11 frame, compare visible grass against both
+// possible ground colours. The same full-light foliage belongs over either.
+void CheckGrassAfterShadow(const std::filesystem::path& install,const ResumeDayRoom& run,
+                           unsigned consumed,unsigned model) {
+    using namespace dokodemo::gameplay;
+    const auto state=run.room.activity_snapshot();
+    Require(model==64 && state.inputs.scene==11 && state.wide_view && consumed && consumed<=run.frames,
+            "Missing daytime grass handoff");
+    const auto& c=run.calendar;
+    const auto season=RoomSolarSeason(c[5],c[4]);
+    OutingScene scene;
+    std::string error;
+    if (!scene.Load(install/"assets/game/post-profile",11,RoomPeriod(season,c[3],c[2]),error))
+        throw std::runtime_error(error);
+    // Adoption samples the first pose immediately. Advance only completed frames.
+    const auto elapsed=run.frames-consumed;
+    for (unsigned i=0;i<elapsed;++i) scene.Advance();
+    RoomLighting full;
+    Require(scene.resource()==model &&
+            scene.PrepareFrame(season,c[3]*216000u+c[2]*3600u+c[1]*60u+elapsed,full),
+            "No matching grass reference scene");
+    auto dim=full;
+    const auto end=dim.points.begin()+std::min<std::size_t>(4,dim.points.size());
+    const auto sun=std::find_if(dim.points.begin(),end,[](const auto& p){return p.casts_shadow;});
+    Require(sun!=end && *std::max_element(sun->color.begin(),sun->color.end())>0,"No active shadow light");
+    dim.points.erase(sun);
+
+    using FrameBytes=std::vector<std::uint8_t>;
+    const auto page=((run.frames-1)%2)*surface;
+    const auto camera=RoomCamera(state.camera_x,980.f,30.f);
+    FrameBytes lit(run.frame.size()),bare(lit.size());
+    RoomDrawQueue foliage,discard;
+    full.queue=&foliage;
+    dim.queue=&discard;
+    Require(scene.Draw(camera,lit,page,full) && foliage.Draw(lit,page,nullptr,4) &&
+            scene.Draw(camera,bare,page,dim) && discard.Draw(bare,page,nullptr,4),
+            "Unable to evaluate both ground colours");
+    auto shaded=bare;
+    auto overShadow=foliage;
+    Require(overShadow.Draw(shaded,page,nullptr) && foliage.Draw(lit,page,nullptr),
+            "Unable to composite the lit foliage");
+
+    unsigned exposed=0,through=0,covered=0,kept=0,erased=0;
+    for (unsigned y=207;y<=232;++y) for (unsigned x=295;x<=359;++x) {
+        const std::size_t p=512*y+x,z=2*surface+2*p,k=page+4*p;
+        const auto same=[&](const FrameBytes& a,const FrameBytes& b) {
+            return std::equal(a.data()+k,a.data()+k+3,b.data()+k);
+        };
+        // Ignore nearer actors. The ground must have a distinct dark state.
+        if (!(bare[z]|bare[z+1]) || bare[z]!=run.frame[z] || bare[z+1]!=run.frame[z+1] ||
+            same(bare,lit)) continue;
+        if (same(shaded,bare)) {
+            exposed+=same(run.frame,bare);
+        } else if (316<=x && x<=349 && 215<=y && y<=221) {
+            ++covered;
+            kept+=same(run.frame,lit) || same(run.frame,shaded);
+            through+=!same(lit,shaded) && same(run.frame,shaded);
+            erased+=same(run.frame,bare);
+        }
+    }
+    std::cout<<"Grass handoff frame "<<run.frames<<" exposed "<<exposed<<" covered "<<covered
+             <<" through "<<through<<" retained "<<kept<<" erased "<<erased<<std::endl;
+    Require((exposed || through) && covered && kept==covered && !erased,"Foreground grass lost over the ground shadow");
+}
+
 int CheckDestinationSlot(const std::filesystem::path& install,const std::filesystem::path& input,
                          unsigned scene,DestinationFixture fixture=DestinationFixture::initial,
                          StoreCameraTrial* shop=nullptr,bool walker=false,
@@ -694,6 +759,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         if (scene==11)
             Require(late_overlays==4,"Destination 11 lost its four +12 overlays before the final pass");
         cover.Complete(actor);
+        if (!named && scene==11) CheckGrassAfterShadow(install,run,cover.consumed,model);
         if(named) {
             auto expected=cover.preparation;
             expected.insert(expected.end(),{174,175,273});
