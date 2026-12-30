@@ -1,5 +1,5 @@
 #pragma once
-#include <array>
+#include "controller_input.h"
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -19,7 +19,8 @@ std::string_view ProfileZodiacText(int zodiac);
 // GuiTitle's year -> month -> day owner. Raw PSP masks, one tick per update.
 class ProfileDateEditor {
 public:
-    void Open(int current_year, ProfileDate previous, std::uint32_t buttons, bool form_complete = false);
+    void Open(int current_year, ProfileDate previous, std::uint32_t buttons, bool form_complete = false,
+              const DirectionRepeats::Samples& samples = {});
     void Step(std::uint32_t buttons);
     unsigned mode() const { return mode_; }
     int cursor() const { return cursor_; }
@@ -39,7 +40,7 @@ private:
     enum class Phase { idle, opening, input, closing };
     Phase phase_ = Phase::idle;
     std::uint32_t last_buttons_ = 0;
-    std::array<unsigned,4> held_{};
+    DirectionRepeats directions_;
     int base_ = 0, cursor_ = 0, top_ = 0;
     float scroll_ = 0;
     unsigned mode_ = 0, frame_ = 0, sounds_ = 0;

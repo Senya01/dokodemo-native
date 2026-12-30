@@ -503,7 +503,7 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
         editor_sounds_ = nickname_.se_mask();
     } else if (title_.date_requested()) {
         date_editor_.Open(calendar_[6], {title_.year(),title_.month(),title_.day(),title_.zodiac()},
-                          buttons, title_.profile_present_mask() == 127);
+                          buttons, title_.profile_present_mask() == 127, title_.direction_samples());
         editor_ = Editor::date;
         editor_sounds_ = date_editor_.se_mask();
     } else if (title_.confirmation_requested()) {

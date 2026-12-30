@@ -46,7 +46,7 @@ std::string ProfileDateText(const ProfileDate& date) {
 }
 
 void ProfileDateEditor::Open(int current_year, ProfileDate previous, std::uint32_t buttons,
-                             bool form_complete) {
+                             bool form_complete, const DirectionRepeats::Samples& samples) {
     prior_ = previous;
     can_cancel_year_ = prior_.zodiac != -1 || form_complete;
     if (prior_.year == -1) prior_.year = 1980; // 32674 updates the actual backup.
@@ -54,7 +54,9 @@ void ProfileDateEditor::Open(int current_year, ProfileDate previous, std::uint32
     staged_ = {};
     cancelled_ = false;
     last_buttons_ = buttons;
-    held_.fill(0);
+    // GuiTitle already counted this update. Keep its repeat phase when
+    // the guided profile advances directly from gender to birth year.
+    directions_.Open(buttons,samples);
     result_.reset();
     sounds_ = 0;
     Begin(3);
@@ -138,17 +140,7 @@ void ProfileDateEditor::Step(std::uint32_t buttons) {
     const auto pressed = buttons & ~last_buttons_;
     last_buttons_ = buttons;
     sounds_ = 0;
-    constexpr unsigned directions[]{0x40,0x10,0x20,0x80};
-    std::array<bool,4> move{};
-    for (unsigned i=0; i<held_.size(); ++i) {
-        if (!(buttons & directions[i])) {
-            held_[i] = 0;
-            continue;
-        }
-        const unsigned counter = held_[i];
-        move[i] = counter == 0 || (counter >= 10 && counter%2 == 0);
-        held_[i] = counter < 12 ? counter+1 : 11;
-    }
+    const auto move = directions_.Tick(buttons);
     if (phase_ == Phase::idle) return;
     if (phase_ != Phase::input) {
         // SELECT clips 5 through 10 all end at animation frame 10.
@@ -160,7 +152,7 @@ void ProfileDateEditor::Step(std::uint32_t buttons) {
     }
     for (unsigned direction=0; direction<move.size(); ++direction) {
         if (move[direction]) {
-            Move(direction,(pressed & directions[direction]) != 0);
+            Move(direction,(pressed & DirectionRepeats::masks[direction]) != 0);
             break;
         }
     }

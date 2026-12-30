@@ -32,6 +32,23 @@ int main() try {
     }
     const ProfileDate prior{1984,2,29,11};
     ProfileDateEditor e;
+    // The title counts the sample opening the editor. Its ten opening
+    // updates must not reset that count or consume any cursor movements.
+    for (unsigned axis=0;axis<2;++axis) {
+        const auto key=DirectionRepeats::masks[axis];
+        for (unsigned held=1;held<=26;++held) {
+            DirectionRepeats::Samples samples{};
+            samples[axis]=held;
+            e.Open(2026,{},key,false,samples);
+            Tick(e,10,key);
+            Check(e.editing() && e.cursor()==54,"Year moved during the opening clip");
+            e.Step(key|0x2000);
+            const int expected=1980+((held%2) ? 0 : (axis ? -1 : 1));
+            Check(e.closing() && e.cursor()==expected-1926,"Year repeat changed at profile handoff");
+            Tick(e,10);
+            Check(e.mode()==4 && e.visible_date().year==expected,"Accepted a different birth year");
+        }
+    }
     e.Open(2026,{},0x2000);
     Tick(e,12,0x2000);
     Check(e.mode()==3 && e.editing() && e.base_year()==1926 && e.cursor()==54 &&

@@ -4923,3 +4923,7 @@ The morning topics use the earlier work or school answers and a learned action. 
 ## Two different occupations for Inu
 
 A controlled previous-visit flag and two occupation lessons open the longer version of this story. Inu refers to the first word twice, then uses the second. Both answers reach the return. The new path covers 101 of the 104 commands and adds 76 commands beyond the earlier short path. Three belong only to that earlier return.
+
+## A held direction at the birthday editor
+
+The profile form now passes the existing repeat count into the birthday selection. A held Down plus a fresh confirmation could change 1980 to 1981. The test covers both vertical directions for 1 to 26 samples, then checks the accepted year in the month editor. A separate input trace checks simultaneous keyboard input, disconnect and reconnect using mapped buttons. It uses no physical controller.

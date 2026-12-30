@@ -1,5 +1,6 @@
 #include "gameplay/controller_input.h"
 #include "gameplay/controller_input_win32.h"
+#include "gameplay/profile_date.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -96,6 +97,45 @@ void CheckReconnect(const std::array<std::uint32_t,4096>& states) {
     }
 }
 
+// Synthetic samples only. Keep the same direction down across an unplug
+// while the birth-year selector opens, then reconnect with a different chord.
+void CheckBirthdayHandoff() {
+    WindowsKeyboard keys;
+    ControllerButtonLatch pad;
+    const auto input=[&](std::optional<std::uint32_t> sample) {
+        return keys.Read() | pad.Read(sample);
+    };
+    const auto down=MapXInputGamepad(XINPUT_GAMEPAD_DPAD_DOWN,32767,32767).buttons;
+    const auto chord=MapXInputGamepad(XINPUT_GAMEPAD_DPAD_UP|XINPUT_GAMEPAD_B,-32768,-32768).buttons;
+    const auto neutral=MapXInputGamepad(0,32767,-32768).buttons;
+    const auto buttons=input(down);
+    Require(buttons==0x40 && chord==0x2010 && !neutral,"Stick position changed digital input");
+    DirectionRepeats caller;
+    caller.Tick(buttons);
+    ProfileDateEditor editor;
+    editor.Open(2026,{},buttons,false,caller.samples());
+    constexpr int extended=1<<24;
+    keys.Press(VK_DOWN,extended);
+    editor.Step(input(down));
+    editor.Step(input(std::nullopt));
+    for (unsigned i=0;i<8;++i) {
+        const auto held=input(chord);
+        Require(held==down,"Reconnect interrupted keyboard input or leaked a button");
+        editor.Step(held);
+    }
+    Require(editor.editing() && editor.cursor()==54,"Lost birthday selector during reconnect");
+    keys.Press(VK_RETURN,0);
+    editor.Step(input(chord)); // Down has age eleven, so no movement is due.
+    Require(editor.closing() && editor.cursor()==54,"A stale repeat changed the confirmed year");
+    keys.Release(VK_RETURN,0);
+    keys.Release(VK_DOWN,extended);
+    for (unsigned i=0;i<10;++i) editor.Step(input(chord));
+    Require(editor.mode()==4 && editor.visible_date().year==1980,"Wrong birthday after unplug");
+    for (unsigned i=0;i<10;++i) editor.Step(input(neutral));
+    editor.Step(input(chord));
+    Require(editor.closing() && editor.cursor()==11,"Fresh pad Up and Circle failed to choose December");
+}
+
 void CheckWindowsPad() {
     // Enumerate by input object bit. Each index ties an independent
     // physical position to the raw button consumed by 52DE4..52E70.
@@ -137,6 +177,7 @@ void CheckWindowsPad() {
     std::printf("Input masks %u chords %u aliases %u\n",source.calls,unsigned(hits.size()),hits[0]);
     CheckAnalogTransfer();
     CheckReconnect(states);
+    CheckBirthdayHandoff();
     const auto low=MapXInputGamepad(0,-32768,32767), high=MapXInputGamepad(0,32767,-32768);
     Require(low.analog_x==0 && low.analog_y==0 && high.analog_x==255 && high.analog_y==255,
             "Wrong XInput endpoints or Y sign");
