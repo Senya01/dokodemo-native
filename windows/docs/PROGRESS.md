@@ -5227,3 +5227,7 @@ The first trip opens the kana keyboard and conversion list. A second lookup reus
 ## Suzuki’s paired replies
 
 Five rank-38 visits check the two named words, the counter shown for each subtype, the three choices and the two possible last lines. The third reply returns immediately. The measured command total is unchanged.
+
+## Readings rejected in the word game
+
+Toro receives a mixed reading. In one path the player defers the correction. In another the player corrects it to sixteen kana. The invitation test checks the warning, dictionary state and return in each path. The two paths add 38 commands and cover all 253 commands in procedure 2004.

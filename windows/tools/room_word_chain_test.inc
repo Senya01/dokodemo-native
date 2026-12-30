@@ -4,6 +4,8 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
                                 const gameplay::ColdRoomActor& actor,
                                 const recovered::PackageView& font,unsigned now,ObservedProgram& seen) {
     constexpr char naka[]="\x82\xc8\x82\xa9", kao[]="\x82\xa9\x82\xa8", kan[]="\x82\xa9\x82\xf1";
+    constexpr char mixed[]="\x82\xc8" "1"; // na followed by the digit 1
+    enum class Review { none, defer, extend };
     struct Round {
         const char* name;
         const char* more;
@@ -11,6 +13,7 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         unsigned outcome;
         bool reply;
         const char* conversion=nullptr;
+        Review review=Review::none;
     };
     const Round rounds[]{
         {"empty-pool","",naka,0x891a4,false},
@@ -22,12 +25,21 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         {"decline","",nullptr,0x88dac,false},
         {"cancel","","",0x3f59,false},
         {"used","","\x82\xc8\x82\xc8",0x891a4,false},
+        {nullptr,"",mixed,0x8901d,false,nullptr,Review::defer},
+        {nullptr,"",mixed,0x88ff4,false,nullptr,Review::extend},
     };
     const auto play=[&](gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                         const Round& round,int reply_initial=0xa982) {
         const auto& words=talk.vocabulary();
         const auto initial=words.PredicateGroup(0x2813,0);
         const unsigned row=*round.more?165:164;
+        const bool review=round.review!=Review::none,extend=round.review==Review::extend;
+        std::string expected=round.entry?round.entry:"";
+        if(extend) {
+            expected.clear();
+            for(unsigned i=0;i<16;++i) expected+="\x82\xc8";
+        }
+        bool asked=false,deferred=false,warning=false;
         Check(initial.size()==12 && initial.back()==0 && words.FieldInt(163,18)==0xc882 &&
               words.FieldText(163,1)!=words.FieldText(163,2) &&
               (!*round.more || words.FieldInt(164,18)==reply_initial),"Unexpected word chain setup");
@@ -53,7 +65,39 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
             }
             if(auto cmd=talk.TakeScheduledActorCommand(0)) Check(body.Request(*cmd),"Missing word chain activity");
             Check(!talk.TakeScheduledActorCommand(1),"Unexpected second character in word chain");
-            if(talk.word_entry_requested()) {
+            if(review && talk.word_entry_requested()) {
+                const auto& initial_reading=talk.keyboard_initial_reading();
+                Check(reading && (initial_reading ? extend && editors==1 && *initial_reading==mixed :
+                      !editors && answers==3),"Wrong word chain keyboard owner");
+                ++editors;
+                gameplay::RoomWordEntry editor;
+                std::string error;
+                if(!editor.Load(dir.parent_path()/"title",error)) throw std::runtime_error(error);
+                if(initial_reading) editor.OpenReading(*initial_reading,0,true);
+                else editor.Open(0);
+                const auto tap=[&](unsigned button) {
+                    editor.Step(button,&font);
+                    for(unsigned i=0;i<10;++i) editor.Step(0,&font);
+                    Check(!editor.boundary_pc(),"Word chain keyboard stopped");
+                };
+                tap(0);
+                if(initial_reading) {
+                    // Erase the digit, then fill the remaining fifteen reading cells with na.
+                    tap(0x4000);
+                    for(unsigned i=1;i<16;++i) { tap(0x2000); tap(0x2000); }
+                } else {
+                    // Center group, then the digit group at the lower right.
+                    for(unsigned key:{0x2000u,0x2000u,0x40u,0x40u,0x20u,0x2000u,0x2000u}) tap(key);
+                    Check(editor.composition()==mixed,"Missing mixed word");
+                    tap(0x8000);
+                }
+                tap(0x8000);
+                tap(0x8000);
+                Check(editor.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+                      (initial_reading ? editor.written()==expected :
+                       editor.written()==mixed && editor.reading()==mixed),"Word chain keyboard result");
+                talk.FinishWordEntry(editor.written(),editor.reading());
+            } else if(talk.word_entry_requested()) {
                 Check(round.entry && reading && answers==3 && !editors,"Unexpected word chain editor");
                 ++editors;
                 if(round.conversion) {
@@ -88,7 +132,8 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
             }
             unsigned button=confirm?0x2000:0;
             if(!talk.answer_visible()) answered=false;
-            const unsigned option=answers==1 && !round.entry ? 1u : 0u;
+            const bool second=review && (talk.message_pc()==0x4212 || (!extend && talk.message_pc()==0x4230));
+            const unsigned option=(answers==1 && !round.entry) || second ? 1u : 0u;
             if(talk.answer_interactive() && !answered && !previous) {
                 if(answers<3) Check(talk.answer_options().size()==(answers==2?3:2),"Wrong word chain choices");
                 if(talk.answer_cursor()==option) {
@@ -125,6 +170,11 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
                         Check(round.reply && replied && talk.text().find(round.more)!=std::string_view::npos,
                               "Follow-up reply lost the spelling of the edited word");
                 }
+                if(review && last==0x4212)
+                    asked=field(row,2) && talk.text().find(mixed)!=std::string_view::npos;
+                if(review && last==0x88ee9) deferred=asked;
+                if(review && last==0x88fa5)
+                    warning=asked && field(row,2) && talk.text().find(expected)!=std::string_view::npos;
                 if(last==round.outcome) outcome=true;
             }
             if(auto result=talk.TakeScheduledReturn()) {
@@ -134,13 +184,15 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         }
         const bool taught=round.entry && *round.entry;
         Check(timer && confirmed && hidden && returned && outcome && replied==round.reply &&
-              reading==bool(round.entry) && editors==unsigned(bool(round.entry)) &&
-              answers==(taught?10u:round.entry?3u:2u),"Wrong word chain ending");
-        if(taught) Check(words.FieldText(row,2)==round.entry,"Word chain lost the new reading");
+              reading==bool(round.entry) && editors==unsigned(bool(round.entry))+unsigned(extend) &&
+              answers==(review?(extend?13u:12u):taught?10u:round.entry?3u:2u),"Wrong word chain ending");
+        if(taught) Check(words.FieldText(row,2)==expected,"Word chain lost the new reading");
+        if(review) Check(warning && deferred==!extend && !submitted && words.FieldText(row,1)==mixed &&
+                         bool(words.FieldInt(row,0)&0x2000)==extend,"Wrong reading rejection or dictionary row");
         Check(words.PredicateGroup(0x2813,0)==initial,"Stale initial in word chain filter");
         for(unsigned id=163;id<=row;++id) Check(!(words.FieldInt(id,11)&2),"Word still marked after the invitation");
         RecordProgram(seen,*trace);
-        if(!round.name) return; // Follow-up assertions belong to the existing empty-pool case.
+        if(!round.name) return; // Additional paths only extend the observed program.
         std::cout<<"Local chain "<<round.name<<" answers "<<answers<<" editor "<<editors
                  <<" opening "<<reading<<" reply "<<(replied?164:0)<<" outcome "<<std::hex<<round.outcome
                  <<std::dec<<" restored 1 returned 1"<<std::endl;
@@ -153,7 +205,7 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         capacity_test::Lesson(talk,body,font,20,163,false,17);
         if(*round.more) capacity_test::Lesson(talk,body,font,0,164,false,17,nullptr,round.more);
         play(talk,body,round);
-        if(std::string_view(round.name)!="empty-pool") continue;
+        if(!round.name || std::string_view(round.name)!="empty-pool") continue;
 
         // The player's first answer is now a learned word. Follow the
         // same ending twice, changing only that word's reading.
