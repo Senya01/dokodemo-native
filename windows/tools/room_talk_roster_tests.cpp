@@ -2313,7 +2313,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckReadingRoutes(base,base_actor,font,species,game);
     });
     if(mode=="capacity") return verify(Route::capacity,[&]{
-        CheckVocabularyCapacity(base,base_actor,font,species);
+        CheckVocabularyCapacity(base,base_actor,font,species,seen);
         capacity_test::CheckMemoFocus(base.vocabulary(),font,game);
     });
     if(mode=="home-offers") return verify(Route::places,[&]{

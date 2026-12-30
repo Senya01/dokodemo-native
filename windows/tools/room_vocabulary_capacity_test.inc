@@ -228,8 +228,89 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
 }
 }
 
+// Event 3 uses stay day 14 even when earlier visits skipped calendar dates.
+// Reuse actual completed lessons. Stop before the diary or credits handoff.
+void CheckToroStayLimit(const gameplay::RoomTalkState& prepared,const gameplay::ColdRoomActor& actor,
+                        const recovered::PackageView& font,unsigned words,std::uint32_t adopted,
+                        ObservedProgram& seen) {
+    struct Case { unsigned learned,contacts,diaries,elapsed,last; };
+    constexpr Case cases[]{
+        {99,280,4,14,0}, {100,279,4,14,0}, {100,280,3,14,0}, {100,280,4,14,19},
+        {100,280,4,20,18}, {100,280,4,21,17}, {100,280,4,45,17}, {100,280,4,46,0},
+        {100,330,4,14,19}, {100,331,4,14,20}, {100,380,4,14,20}, {100,381,4,14,21},
+        {100,430,4,14,21}, {100,431,4,14,22}, {100,480,4,14,22}, {100,481,4,14,23},
+        {100,530,4,14,23}, {100,531,4,14,24}, {100,580,4,14,24}, {100,581,4,14,25},
+        {199,430,4,14,21}, {200,430,4,14,22}, {399,430,4,14,22}, {400,430,4,14,23},
+        {400,581,12,14,27}, {400,581,13,14,28}
+    };
+    for(const auto& row:cases) {
+        if(words!=row.learned) continue;
+        auto talk=prepared;
+        auto body=actor;
+        const auto trace=talk_sweep::Track(talk,true);
+        const auto now=adopted+(row.elapsed-1)*1440u;
+        talk.SetRoomDay(14);
+        talk.SetCalendarMinute(now);
+        Check(talk.vocabulary().CountMatches(0x286a)==words,"Wrong Toro extension word count");
+        Check(talk.BeginScheduledRoomEvent(3,now-now%1440,{row.contacts,row.diaries,adopted,{}}),
+              "Missing Toro stay decision");
+        std::optional<unsigned> last;
+        unsigned answers=0,camera=0;
+        bool offered=false,hidden=false;
+        for(unsigned tick=0;tick<12000 && !last;++tick) {
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Invalid Toro farewell draw");
+                talk.SupplyRandom(0);
+            }
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            talk.SetOutingEnvironment(false,body.light_on(),2,camera);
+            talk.SetOutingActorFlags(body.source_field5c(),body.source_flag25a());
+            talk.SetActorField50(int(body.source_field50()));
+            bool confirm=false;
+            if(auto visible=talk.TakeScheduledNavigation()) {
+                Check(!hidden && *visible!=offered,"Toro stay navigation out of order");
+                if(*visible) offered=confirm=true;
+                else hidden=true;
+            }
+            const bool reply=talk.answer_interactive();
+            talk.Step((reply||confirm)?0x2000u:0u,true,body.command_ready(),&font,false,confirm);
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            Check(!talk.ordinary_frontier(),"Unsupported Toro stay command");
+            if(reply) {
+                Check(talk.last_answer()==1,"Wrong Toro farewell answer");
+                ++answers;
+            }
+            if(talk.TakeOutingInterrupt()) Check(body.InterruptCommand(),"Toro interrupt failed");
+            if(auto cmd=talk.TakeScheduledActorCommand(0))
+                Check(body.Request(*cmd),"Unsupported Toro farewell motion");
+            body.SetMood(talk.mood());
+            if(auto mode=talk.TakeScheduledCamera(); mode && *mode!=3) camera=*mode;
+            talk.TakeScheduledSound();
+            last=talk.TakeScheduledStayWrites()[0];
+        }
+        Check(offered && hidden && answers==7 && last==row.last &&
+              talk.scheduled_diaries().size()==(row.last?0u:1u),
+              "Incorrect Toro stay limit or departure diary");
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        unsigned calls=0;
+        for(const auto& item:trace->program) {
+            if(item.site==0x895f2) {
+                Check(item.outcome==Outcome::target_frame,"Toro bonus did not enter the script");
+                calls|=1;
+            }
+            if(item.site==0x1f1e || item.site==0x1f34 || item.site==0x1f4d) {
+                Check(item.outcome==Outcome::no_target_frame,"Unexpected Toro progress script frame");
+                calls|=item.site==0x1f1e?2u:item.site==0x1f34?4u:8u;
+            }
+        }
+        Check(calls==(row.contacts<280?1u:row.diaries<4?3u:row.elapsed>45?7u:15u),
+              "Wrong Toro progress calls");
+        RecordProgram(seen,*trace);
+    }
+}
+
 void CheckVocabularyCapacity(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
-                             const recovered::PackageView& font,unsigned actor) {
+                             const recovered::PackageView& font,unsigned actor,ObservedProgram& seen) {
     constexpr unsigned unconfirmed[]{0x2931,0x29e5,0x2645,0x2522,0x25c1};
     const auto start=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
     auto& v=talk.vocabulary();
@@ -260,6 +341,7 @@ void CheckVocabularyCapacity(gameplay::RoomTalkState& talk,gameplay::ColdRoomAct
         talk.SetCalendarMinute(now);
         const auto row=163+i;
         capacity_test::Lesson(talk,body,font,i,row);
+        if(actor==0) CheckToroStayLimit(talk,body,font,i+1,start,seen);
         Check(v.FieldInt(row,5)==int(now) && v.FieldInt(row,6)==int(now),
               "Lesson timestamps did not use the room clock");
     }
