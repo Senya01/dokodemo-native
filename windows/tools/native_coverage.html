@@ -457,7 +457,7 @@ dialog #close {display:block}
 #track-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #track-heading {margin:0;font-size:15px}
 #track-key {margin:0}
-#track-measure-label[hidden],#track-walks[hidden],#pose-visits[hidden],#side-jumps[hidden],#track-frames[hidden] {display:none}
+#track-measure-label[hidden],#track-walks[hidden],#pose-visits[hidden],#speech-visits[hidden],#side-jumps[hidden],#track-frames[hidden] {display:none}
 #track-view [data-edge=shift] {--shade:#7abfff}
 #track-view [data-edge=off] {--shade:#efbe60}
 #track-frames {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;max-width:530px}
@@ -472,8 +472,8 @@ dialog #close {display:block}
 #track-frames .active .view-box {outline:1px solid var(--blue)}
 #track-frames .view-box i {position:absolute;background:#efbe6066;box-shadow:inset 0 0 0 1px #efbe60}
 #track-frames figcaption span {display:block;color:var(--ink)}
-#track-walks,#pose-visits,#side-jumps {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
-#track-walks button,#pose-visits button,#side-jumps button {padding:4px 0}
+#track-walks,#pose-visits,#speech-visits,#side-jumps {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
+#track-walks button,#pose-visits button,#speech-visits button,#side-jumps button {padding:4px 0}
 #pose-trip {grid-column:1/-1;border-left:3px solid var(--blue);padding:10px 14px;background:var(--panel);line-height:1.55}
 #pose-trip p {margin:4px 0;color:var(--muted)}
 #pose-trip div {font:600 16px/1.5 var(--mono)}
@@ -1221,6 +1221,7 @@ dialog #close {display:block}
         </div>
         <div id="track-walks" hidden></div>
         <div id="pose-visits" hidden></div>
+        <div id="speech-visits" hidden></div>
         <div id="side-jumps" hidden>
           <span id="side-position" aria-live="polite"></span>
           <button type="button" class="link" id="side-prev">Previous example</button>
@@ -2636,6 +2637,7 @@ dialog #close {display:block}
       const isFraming=()=>ready && measure.value==="framing";
       const corrections={none:"Unchanged",shift:"Framed",off:"Origin outside"};
       const poses=$("#track-poses"), visits=$("#pose-visits");
+      const speechVisits=$("#speech-visits");
       const measured=ready && actorNames.every(actor=>v.activities[actor].cameras.every(
         r=>r.poses?.wide && r.poses.follow && r.sequence));
       const isPose=()=>measured && measure.value==="height";
@@ -2995,6 +2997,7 @@ dialog #close {display:block}
           "Bars show the share of updates with a framing adjustment. The endpoint diagrams compare scene renders with and without the actor at one pose per view. The pixel check covers two destinations.":guides[1];
         walks.hidden=!adjust;
         visits.hidden=!height || !visits.childElementCount;
+        speechVisits.hidden=!speech || !speechVisits.childElementCount;
         if(speech) {
           $("#track-guide").textContent="Each square covers one companion and scene. Gold marks earlier overlaps. Blue marks extra clearance without an earlier overlap.";
           $("#track-key").setAttribute("aria-label","Greeting visibility");
@@ -3096,20 +3099,24 @@ dialog #close {display:block}
           walks.append(shop);
         }
       }
-      if(measured && v.near_walks) {
-        for(const [id,trip] of Object.entries(v.near_walks)) {
+      function addTripLinks(target,records,title,selector) {
+        if(!measured || !records) return;
+        for(const [id,visit] of Object.entries(records)) {
           const entry=choices.find(c=>c.actor==="Toro" && c.scene===Number(id));
           if(!entry) continue;
-          if(!visits.childElementCount) visits.append(el("span","Toro camera tests"));
-          const link=el("button",locationName(entry.scene)+" · ASC "+trip.command,"link");
+          if(!target.childElementCount) target.append(el("span",title));
+          const command=visit.wide?.command??visit.command;
+          const link=el("button",locationName(entry.scene)+" · ASC "+command,"link");
           link.type="button";
           link.onclick=()=>{
             choose(entry);
-            $("#pose-trip a").focus();
+            $(selector).focus();
           };
-          visits.append(link);
+          target.append(link);
         }
       }
+      addTripLinks(visits,v.near_walks,"Toro camera tests","#pose-trip a");
+      addTripLinks(speechVisits,v.outing_greetings,"Toro conversations","#speech-trip a");
       const examples=[];
       const browse=$("#side-jumps");
       function updateExamples(item) {

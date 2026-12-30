@@ -4353,3 +4353,7 @@ Read these squares by activity group. Of 100 companion and scene pairs, 27 had a
 ## The full conversation behind a greeting
 
 Select Toro at the shrine or waterfall and switch the camera mode to inspect an independent visit. Each record shows when he stopped, when the panel fully opened, the right edge, the answer count and the activities after the conversation and back home. The greeting samples above it cover all tested walks for that character and scene. The visit below follows one route from a separate save copy.
+
+## Go straight to the tested conversations
+
+Two links jump to Toro at the shrine and waterfall. Enter and Space select the correct scene and move focus to the test link in its details. Changing the lens keeps the selected place. The same navigation also works for the earlier camera tests. Both pairs were checked from 320 to 1,920 pixels.
