@@ -4851,3 +4851,7 @@ Holding Right while opening an occupied slot used to reset the repeat counter. A
 ## The reply to a gift offer
 
 The gift report keeps track of Left and Right during the ten opening updates. The choice cannot move until opening ends. The exchange test follows the same held direction through both prompts and checks the selected answer and actual gift state.
+
+## Teaching when the stay expires
+
+Usagi can leave between a menu request and its teaching callback. The empty room now releases this pending input on departure. The last-day regression opens the menu before the deadline, requests a lesson and checks that controls return without an actor.

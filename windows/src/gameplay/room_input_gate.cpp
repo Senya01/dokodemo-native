@@ -35,7 +35,9 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
         if (request8_) {
             request9_ = request8_ = false;
             phase_ = Phase::begin_action;
-        } else if (request9_) {
+        } else if (request9_ || !frame.actor_present) {
+            // A stay can expire between posting a contact and its script
+            // callback. The empty room has no actor to acknowledge it.
             request9_ = false;
             phase_ = Phase::room;
         }

@@ -158,6 +158,8 @@ struct StaffPlayback {
     }
 };
 
+void AdvanceTestDate(ResumeDayRoom::Calendar& calendar);
+
 enum class StayBranch { ordinary, extend, extend_and_save, earned_and_save };
 
 int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesystem::path& source,
@@ -189,6 +191,30 @@ int CheckFinalDaySlot(const std::filesystem::path& install, const std::filesyste
     if (extended && branch!=StayBranch::earned_and_save) PrepareExtendedStayFixture(saved);
     auto calendar=saved.profile.SavedAt();
     Require(calendar[4]<28,"Use a fixture with the following day in the same month");
+    if (!extended && species==2) {
+        // Usagi's last ambient pause expires under Teach. The closed menu
+        // posts the choice only after the daily check has removed the actor.
+        ResumeDayRoom live(install,saved,calendar);
+        live.Start(13,13);
+        live.OpenMenu();
+        live.Until([&]{return live.room.activity_snapshot().remaining_ticks==1;},
+                   "Missing last pause update under the menu");
+        AdvanceTestDate(live.calendar);
+        AdvanceTestDate(live.calendar);
+        live.Step(0x2000);
+        live.Rest(10);
+        const auto choice=live.room.teaching_snapshot();
+        Require(!choice.menu_open && choice.menu_result==0 && !live.clears,
+                "Teach did not close before the expired stay was registered");
+        live.Rest(4);
+        Require(live.clears==1 && !live.scheduled && live.room.room_controller_free() &&
+                !live.room.teaching_snapshot().word_open && !live.room.conversation_snapshot().running,
+                "Expired stay left the room waiting for a teaching callback");
+        live.OpenMenu();
+        live.Key(0x10);
+        Require(live.room.teaching_snapshot().menu_cursor==3 && !live.saves,
+                "Restricted System menu unavailable after the interrupted lesson");
+    }
     ++calendar[4];
     calendar[3]=14;
     calendar[2]=53;
