@@ -4441,3 +4441,7 @@ The verifier reads six rows of nine Select Menu decisions and five rows of sixte
 ## Select Menu and carousel control map
 
 Under Startup, the Select Menu grid alternates plain input and a new Circle press. Each direction is released, newly pressed or repeating. The second grid pairs four face-button states with four horizontal inputs at each character. Use the cursor keys or select a tile to see the action taken. Green covers confirmations, blue movement, gold Back and gray an unchanged selection.
+
+## Title controls on the README map
+
+The README adds the same 54 Select Menu and 80 carousel inputs. These are 84 movements, 25 confirmations, five cancellations and 20 unchanged selections in the native title state. The controls grid uses the same keys as the interactive map. It describes selected states within the title checks, without extending the count of game features.

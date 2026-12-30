@@ -354,6 +354,54 @@ def title_panels(svg, verification, top, width, margin, gap):
     return top+8*step+45
 
 
+def title_input_panels(svg, buttons, top, width, margin, gap):
+    """Match the direction and face-button ordering in the title controls grid."""
+    box = (width-2*margin-gap)//2
+    colors = {"move": "#7abfff", "go": "#39b873", "back": "#efbe60", "stay": "#738292"}
+    actions = {".": ("stay", "No action"), "N": ("go", "Choose a companion"), "C": ("go", "Continue"),
+               "P": ("go", "Ask about replacement"), "M": ("move", "Change entry"), "A": ("go", "Select"),
+               "R": ("move", "Move right"), "L": ("move", "Move left"), "B": ("back", "Back")}
+    phases = ("released", "pressed", "repeating")
+    for slot, name in enumerate(("menu", "carousel")):
+        x = margin+slot*(box+gap)
+        svg.append(rectangle(x, top, box, 181, "#1b242c"))
+        menu = name == "menu"
+        if menu:
+            caption = "Select Menu"
+            labels = ("New only", "+ Circle", "Continue", "+ Circle", "New Pokepi", "+ Circle")
+            headings = ("Down off", "Down tap", "Down held")
+            note = "Each group tries Up released, pressed and repeating."
+            cell = 36
+        else:
+            caption = "Character select"
+            labels = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
+            headings = ("None", "Circle", "Cross", "Both")
+            note = "Each group tries no direction, Right, Left and both."
+            cell = 20
+        group = len(buttons[name][0])//len(headings)
+        left = x+box-cell*len(buttons[name][0])-9
+        svg.append(text(x+10, top+20, caption, 12))
+        for j, title in enumerate(headings):
+            svg.append(text(left+(2*j+1)*group*cell//2-2, top+20, title, 11, "#aec6db", center=True))
+        for i, (label, row) in enumerate(zip(labels, buttons[name], strict=True)):
+            y = top+29+i*(21 if menu else 25)
+            svg.append(text(x+(24 if menu and i%2 else 10), y+14, label, 12, "#aec6db"))
+            for j, code in enumerate(row):
+                if menu:
+                    keys = f"{labels[i-i%2]} · Down {phases[j//3]} · Up {phases[j%3]}"
+                    keys += " · Circle pressed" if i%2 else " · Circle released"
+                else:
+                    held = [b for bit, b in enumerate(("Right", "Left", "Circle", "Cross")) if j & (1<<bit)]
+                    keys = label+" · "+(" + ".join(held) or "No buttons")
+                kind, what = actions[code]
+                size = cell-(4 if (j+1)%group==0 else 1)
+                svg.append(f'<g data-series="title-{name}" data-outcome="{code}"><title>{escape(keys+" · "+what)}</title>')
+                svg.append(rectangle(left+j*cell, y, size, 20 if menu else 24, colors[kind]))
+                svg.append("</g>")
+        svg.append(text(x+10, top+171, note, 11, "#aec6db"))
+    return top+185
+
+
 def map_svg(data: dict) -> str:
     """Draw the implementations, acceptance checks and code inventory in one tile map."""
     features, verification, code = data["groups"], data["verification"], data["code"]
@@ -549,6 +597,12 @@ def map_svg(data: dict) -> str:
         legend = (("#39b873", "Direct"), ("#efbe60", "Confirm notice"), ("#7abfff", "Saved profile"))
         top = section(bottom+18, f"Starting a game    {count} routes · {count*3} decisions", legend)
         bottom = title_panels(svg, verification, top, width, margin, gap)
+    if verification.get("title_buttons") and not progress["stale"]:
+        buttons = verification["title_buttons"]
+        count = sum(len(row) for rows in buttons.values() for row in rows)
+        legend = (("#39b873", "Confirm"), ("#7abfff", "Move"), ("#efbe60", "Back"), ("#738292", "No action"))
+        top = section(bottom+18, f"Title controls    {count} combinations", legend)
+        bottom = title_input_panels(svg, buttons, top, width, margin, gap)
     if verification.get("menu_dispatch") and not progress["stale"]:
         slots = verification["menu_dispatch"]
         sent = sum(not r["skip"] for r in slots)
