@@ -402,6 +402,54 @@ def title_input_panels(svg, buttons, top, width, margin, gap):
     return top+185
 
 
+def replacement_panels(svg, data, top, width, margin, gap):
+    """Distinguish prepared carousel inputs from a completed stay and keyboard visits."""
+    box = (width-2*margin-gap)//2
+    x = margin+box+gap
+    actors = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")
+    for start in (margin, x):
+        svg.append(rectangle(start, top, box, 173, "#1b242c"))
+
+    def tile(series, tip, left, y, size, color, label=""):
+        svg.append(f'<g data-series="replacement-{series}"><title>{escape(tip)}</title>')
+        svg.append(rectangle(left, y, size-2, 22, color))
+        if label:
+            svg.append(text(left+(size-2)/2, y+15, label, 11, "#0b1720", center=True))
+        svg.append("</g>")
+
+    svg.append(text(margin+10, top+19, "Saved to", 12))
+    step = (box-90)//5
+    for j, name in enumerate(actors):
+        svg.append(text(margin+79+(j+.5)*step, top+19, name, 11, "#aec6db", center=True))
+    for i, record in enumerate(data["choices"]):
+        y = top+28+24*i
+        svg.append(text(margin+10, y+15, actors[i], 11))
+        stamp = "{year:04}-{month:02}-{day:02}".format(**record)
+        for j, name in enumerate(actors):
+            tip = f"{actors[i]} to {name} · {stamp} · Full form reached confirmation"
+            tile("choice", tip, margin+79+j*step, y, step,
+                 "#39b873" if record["targets"] & (1<<j) else "#738292")
+    svg.append(text(margin+10, top+163, "25 controlled choices across five saved profiles", 11, "#aec6db"))
+
+    svg.append(text(x+10, top+19, "Nickname after opening the editor", 12))
+    step = (box-18)//4
+    for i, ((actor, length), stage) in enumerate(zip(
+            data["draft"], ("Saved", "Switch", "Back", "Reopen"), strict=True)):
+        note = f"{stage} · {actors[actor]} · {length} characters"
+        tile("draft", note, x+10+i*step, top+28, step, "#efbe60", f"{stage} {length}")
+    svg.append(text(x+10, top+66, "Characters in the draft before each cancellation", 11, "#aec6db"))
+    svg.append(text(x+10, top+94, "Completed stay    Toro to Robo", 12))
+    step = (box-18)//7
+    labels = ("Pet", "Player", "Gender", "Date", "Sign", "Blood", "Phone")
+    names = ("Nickname", "Player name", "Gender", "Birthday", "Star sign", "Blood type", "Phone")
+    for i, (label, name) in enumerate(zip(labels, names, strict=True)):
+        tile("field", f"{name} · Present before editing", x+10+i*step, top+103, step,
+             "#7abfff" if data["fields"]["mask"] & (1<<i) else "#738292", label)
+    svg.append(text(x+10, top+143, "Five player fields reviewed, then a System save", 11, "#aec6db"))
+    svg.append(text(x+10, top+163, "Room restored from the new slot", 11, "#aec6db"))
+    return top+177
+
+
 def map_svg(data: dict) -> str:
     """Draw the implementations, acceptance checks and code inventory in one tile map."""
     features, verification, code = data["groups"], data["verification"], data["code"]
@@ -603,6 +651,10 @@ def map_svg(data: dict) -> str:
         legend = (("#39b873", "Confirm"), ("#7abfff", "Move"), ("#efbe60", "Back"), ("#738292", "No action"))
         top = section(bottom+18, f"Title controls    {count} combinations", legend)
         bottom = title_input_panels(svg, buttons, top, width, margin, gap)
+    if verification.get("title_replacement") and not progress["stale"]:
+        legend = (("#39b873", "Form ready"), ("#efbe60", "Nickname length"), ("#7abfff", "Populated row"))
+        top = section(bottom+18, "Replacing a companion", legend)
+        bottom = replacement_panels(svg, verification["title_replacement"], top, width, margin, gap)
     if verification.get("menu_dispatch") and not progress["stale"]:
         slots = verification["menu_dispatch"]
         sent = sum(not r["skip"] for r in slots)

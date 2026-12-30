@@ -4475,3 +4475,7 @@ A test launcher may run several native processes at once. CTest now reserves two
 ## Replacement detail in Startup
 
 Startup now separates 25 controlled title choices from the four nickname visits and seven displayed form rows of the completed-stay test. Select a square to see the saved date, current actor or field and a link to the corresponding test and source. Keyboard navigation follows the visible grid. Missing or stale replacement records hide the section.
+
+## Replacement checks on the README map
+
+The map labels 25 controlled companion pairs, four draft lengths and the seven displayed fields from the replacement test. The square colors distinguish these measurements. None adds extra feature or acceptance credit. Old and stale reports leave out the group.
