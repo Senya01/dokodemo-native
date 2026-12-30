@@ -5071,3 +5071,7 @@ A previous link decision changes how many words Inu can name. The school can com
 ## A mixed reading in the editor
 
 Selecting a spelling, registering the finished word and handing its reading to the lesson use different forms of the text. A keyboard test checks each step and looks up the word again from both prefixes after a history round trip. It retains the original character ranges and does not change the converter.
+
+## How long ago a guest was mentioned
+
+A guest’s saved lookup time was read as an ordinary number. The report could only use the recent greeting. The five companion scripts now read that value with its stored type and compute elapsed minutes at their respective time subtraction sites. Usagi now names the same guest with the correct phrase at 119 and 120 minutes. Each case returns to the notebook conversation.

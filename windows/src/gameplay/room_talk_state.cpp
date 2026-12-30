@@ -2040,7 +2040,12 @@ RoomTalkState::Value RoomTalkState::DictionaryField(int row,int field) const {
         const auto& saying=vocabulary_.player_saying();
         return {Kind::string,0,saying,0,{}, {{row,26,0,saying.size()}}};
     }
-    if (field>=19) {
+    // The guest report reads field 6 immediately before BI9. The visit
+    // writes an integer, but a later dictionary lookup writes calendar time.
+    // The elapsed-hours procedure checks the tag before using the payload.
+    const bool guest_stamp=field==6 && row>600 && (friends_introduction_ || guest_follow_up_) &&
+                           pc_==introductions[actor_number_].FollowUp()-0x101;
+    if (field>=19 || guest_stamp) {
         Require(row>=600 && unsigned(row)<vocabulary_.row_count() && field<30,
                 "Invalid player dictionary field");
         const auto card=vocabulary_.FriendCard(unsigned(row));
@@ -4471,6 +4476,14 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 // ROBO 3E773 prefixes a selected word. INU 1B27D/1B2A2 append a suffix.
                 AppendText(lhs,rhs);
                 stack_.push_back(std::move(lhs));
+                break;
+            }
+            // 1C6B / 1C6C / 1C81 subtract two verified calendar operands,
+            // then divide the signed minute difference by 60 in the script.
+            const auto elapsed=actor_number_==0?0x1c98u:actor_number_==1?0x1c99u:0x1caeu;
+            if(op==0xe1 && site==elapsed && (friends_introduction_ || guest_follow_up_) &&
+               lhs.kind==Kind::calendar_time && rhs.kind==Kind::calendar_time) {
+                stack_.push_back({Kind::integer,ScriptInteger(unsigned(lhs.data)-unsigned(rhs.data))});
                 break;
             }
             const auto compare_birthday=actor_number_==0?0x23cfu:actor_number_==1?0x23d0u:0x23e5u;

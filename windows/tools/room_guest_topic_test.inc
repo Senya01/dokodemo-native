@@ -766,8 +766,29 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
 // Start with two answers from the same guest. Opening the request picker
 // shows one report first. Select the other question from the six choices.
 void CheckRememberedReply(gameplay::RoomTalkState prior,const recovered::PackageView& font,unsigned actor,
-                          unsigned initial,const gameplay::RoomScriptVisits& trace) {
+                          unsigned initial,const gameplay::RoomScriptVisits& trace,
+                          const gameplay::ColdRoomActor* usagi=nullptr) {
     CheckGuestRevisit(prior,font,actor);
+    if(usagi) {
+        // After the second visit Usagi mentions the guest in an ordinary
+        // contact. This is what puts a tagged time in field 6. Selecting
+        // the card in the notebook later bypasses another random lookup.
+        auto& v=prior.vocabulary();
+        v.BeginConversation();
+        const auto stamp=v.FriendCard(601).children.at(6).word;
+        Check(actor==2 && stamp>>28==2 && v.MatchesPredicate(601,0x78c2,1),
+              "Missing local visitor before Usagi's greeting");
+        TopicProbe probe;
+        probe.draws[0x935c]={100,25};
+        Paths paths{Draws::zero,false,false};
+        Counts counts;
+        auto next=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(prior),*usagi,font,2,490,71,0x4738d,paths,{},counts,nullptr,next.get(),&probe);
+        prior=std::move(next->talk);
+        Check(counts.direct==1 && probe.operands.at(0x474df).at(0).row==601 &&
+              prior.vocabulary().FriendCard(601).children.at(6).word==(stamp|0x10000000u),
+              "Usagi did not record the last use of the guest name");
+    }
     const auto& original=prior.vocabulary();
     Check(original.QuestionField(0,0)==0x20020014 && original.QuestionField(1,0)==0x20002014,
           "Missing relationship and opinion before asking again");
@@ -777,6 +798,14 @@ void CheckRememberedReply(gameplay::RoomTalkState prior,const recovered::Package
         auto visit=prior;
         auto& words=visit.vocabulary();
         words.RestoreSaveTables(original.DictionarySaveTable(),original.QuestionSaveTable());
+        // The same guest and saved replies are present on both sides
+        // of the two-hour boundary. The replace decision comes later.
+        unsigned greetings=0;
+        if(usagi) {
+            const auto stamp=words.FriendCard(601).children.at(6).word;
+            Check(stamp>>28==3,"Guest lookup time lost on restore");
+            visit.SetCalendarMinute((stamp&0x0fffffffu)+119u+unsigned(replace));
+        }
         Check(visit.BeginFriendsIntroduction(),"Missing question picker for returning guest");
         constexpr unsigned recall[][3]{
             {0xc94c,0xc97a,0xc998},{0xd471,0xd49d,0xd4bb},{0xc858,0xc884,0xc8a2},
@@ -810,6 +839,21 @@ void CheckRememberedReply(gameplay::RoomTalkState prior,const recovered::Package
             }
             if(visit.visible() && visit.message_revealed() && last!=visit.message_pc()) {
                 last=visit.message_pc();
+                if(usagi && (last==0xb9a6 || last==0xb9b7)) {
+                    Check(picked && questions==2,"Greeting outside the selected guest report");
+                    if(last==0xb9a6) {
+                        const auto& pool=talk_sweep::ReadSpeech(visit).pool;
+                        const auto& phrase=pool.at(replace?0x9159:0x9eb2);
+                        Check(!greetings && !phrase.empty() && pool.at(0x9159)!=pool.at(0x9eb2) &&
+                              visit.text().find(phrase)==0,"Wrong Usagi greeting for elapsed hours");
+                    } else {
+                        const auto& ops=visit.message_word_operands();
+                        Check(greetings==1 && ops.size()==1 && ops.front().row==601 &&
+                              visit.text().find(words.DisplayName(601))!=std::string::npos,
+                              "Usagi did not identify the selected visitor after the greeting");
+                    }
+                    ++greetings;
+                }
                 if(questions==7) {
                     Check(memory<3 && last==recall[actor][memory],"Wrong order of remembered replies");
                     ++memory;
@@ -869,6 +913,28 @@ void CheckRememberedReply(gameplay::RoomTalkState prior,const recovered::Package
               restored.QuestionText(0,4).empty() && !restored.QuestionField(1,0) &&
               !restored.QuestionField(2,0) && restored.FieldInt(601,29)==0x50 &&
               restored.FieldInt(601,20)==2,"Unexpected pending guest request after restore");
+        if(usagi) {
+            using Outcome=gameplay::RoomScriptVisits::Outcome;
+            auto next=mark;
+            const auto expect=[&](unsigned site,unsigned op) -> const gameplay::RoomScriptVisits::Dispatch& {
+                while(next<trace.program.size() && trace.program[next].site!=site) ++next;
+                Check(next<trace.program.size() && trace.program[next].opcode==op,"Missing timed guest command");
+                return trace.program[next++];
+            };
+            Check(greetings==2 && expect(0x1c8d,0x11).outcome==Outcome::jump &&
+                  expect(0x1c9e,0x11).outcome==Outcome::jump,"Guest time tag check failed");
+            expect(0x1cae,0xe1);
+            expect(0x1cb1,0xd1);
+            expect(0x1cb7,0x31);
+            const auto edge=replace?Outcome::jump:Outcome::fallthrough;
+            Check(expect(0x10995,0x11).outcome==edge && expect(0xb97d,0x11).outcome==edge,
+                  "Wrong elapsed-hour or greeting branch");
+            expect(replace?0xb990:0xb984,0x88);
+            expect(0xb9cf,0x31);
+            Check(next<trace.program.size() && trace.program[next].site==0x109da,
+                  "Guest greeting did not return to its caller");
+            continue;
+        }
         std::cout<<"Known reply actor "<<actor<<" initial "<<initial<<" replace "<<replace
                  <<" recalled "<<memory<<" pending "<<unsigned(replace)<<" restored 1"<<std::endl;
     }
@@ -2015,6 +2081,8 @@ void CheckGuestTopics(const gameplay::RoomTalkState& original,const recovered::P
                 if(actor==2 && !topic && !greeting && !answer && !retry)
                     UsagiGuestNames(guest,body,font,gender,trace);
                 if(topic==3 && !gender && !greeting) CheckRememberedReply(guest,font,actor,answer,trace);
+                if(actor==2 && topic==3 && !gender && !greeting && !answer)
+                    CheckRememberedReply(guest,font,actor,answer,trace,&body);
                 if(!topic && !gender && !greeting && !answer && !retry) {
                     CheckGuestNotes(guest,body,font,actor,trace);
                     CheckGuestRevisit(guest,font,actor);
