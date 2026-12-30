@@ -229,6 +229,59 @@ void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& 
         const auto closed=bag.TakeGiftEvent();
         check(bag.closed() && closed && closed->id==35 && closed->argument==-1,
               "Closing the full receipt did not return to the exchange");
+
+        // The home bag sorts the receipt first by date, but last by slot.
+        // Its ID duplicates slot 0, so checking the ID alone can miss a bad deletion.
+        constexpr int older=last_slot-1;
+        const int received_id=source.slot_item(0)->id;
+        check(bag.slot_item(older)!=nullptr,"Missing dated gift before receipt");
+        const int older_id=bag.slot_item(older)->id;
+        bag.Open(-1,0);
+        bag.Step(0);
+        key(bag,left);
+        focus(0,last_slot);
+        check(bag.filter()==5 && bag.count()==RoomInventory::slot_count &&
+              bag.selected_item()->id==received_id && older_id!=received_id,"Wrong full home bag");
+        status(15,last_slot);
+        key(bag,up);
+        focus(last_slot,older);
+        status(15,older);
+        const auto marked_tail=draw();
+        select(bag,3);
+        wait(bag,[&]{ return bag.active_discard_choice()==0; });
+        key(bag,right); key(bag,circle); // No
+        wait(bag,[&]{ return bag.actions_ready(); });
+        check(bag.action_cursor()==3 && !bag.requested_action(),"Decline lost Discard");
+        key(bag,down); key(bag,circle); // Return
+        wait(bag,[&]{ return bag.list_ready(); });
+        focus(last_slot,older);
+        check(draw()==marked_tail,"Decline changed the date list or its focus");
+
+        // Follow the first held Up repeat with a Left edge, keeping Up held.
+        for (int tick=0;tick<11;++tick) bag.Step(up);
+        focus(last_slot-2,older-2);
+        bag.Step(up|left);
+        bag.Step(0);
+        focus(0,older);
+        check(bag.filter()==4 && bag.count()==2,"Missing marked gifts after scrolling");
+        status(14,older);
+        focus(0,last_slot);
+        check(bag.count()==1 && bag.selected_item()->id==received_id,"Unmark did not advance to the receipt");
+        select(bag,3);
+        wait(bag,[&]{ return bag.active_discard_choice()==0; });
+        key(bag,circle);
+        wait(bag,[&]{ return bag.requested_action()==16; });
+        check(bag.action_item() && bag.action_item()->slot==last_slot && bag.action_item()->id==received_id,
+              "Discard targeted the filtered row or the previously declined gift");
+        bag.CompleteAction();
+        check(!bag.count() && !bag.selected_item() && !bag.slot_item(last_slot) &&
+              bag.slot_item(older) && bag.slot_item(older)->id==older_id && bag.slot_item(older)->category==1,
+              "Discard changed the wrong marked gift");
+        key(bag,right);
+        focus(0,0);
+        check(bag.filter()==5 && bag.count()==last_slot && bag.selected_item()->id==received_id,
+              "Discard lost the older duplicate or retained the exchanged gift");
+        key(bag,cross);
     }
     bag=source;
     bag.Open(0,0);

@@ -5095,3 +5095,7 @@ While Options owns the display, the room no longer draws frames. When the home c
 ## Long names in the card interview
 
 With a four-character name and a long custom suffix, the text engine grouped eleven characters into one 175-pixel run. Inu’s confirmation has 144 pixels per line. A group that cannot fit on a line now breaks before the next glyph would clip. The four lines measure 143, 137, 143 and 138 pixels. An independent draw with and without the right clip lost 96 pixels before the fix and none afterwards. The disclosed card still exercises the shorter name.
+
+## Which gift is highlighted
+
+The full bag case marks two of 170 slots, declines a discard on the date tab and checks the rendered list. A held arrow followed by a tab change selects slot 168. Unmarking it exposes slot 169. Discarding that item must leave the declined gift and a duplicate in slot zero alone.
