@@ -4847,3 +4847,7 @@ The script index now checks all 133 outing slots for each companion, including e
 ## A held arrow at the archive overwrite question
 
 Holding Right while opening an occupied slot used to reset the repeat counter. A fresh confirmation on the repeat could replace the archived diary. The prompt now receives the sampled direction counts from the list. At slot ten the repeat selects No before the simultaneous confirmation.
+
+## The reply to a gift offer
+
+The gift report keeps track of Left and Right during the ten opening updates. The choice cannot move until opening ends. The exchange test follows the same held direction through both prompts and checks the selected answer and actual gift state.

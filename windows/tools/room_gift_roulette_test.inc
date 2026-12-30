@@ -207,6 +207,22 @@ void ChooseOffer(mail_forms::Side& owner,unsigned offered,bool marked) {
     Press(bag,0x2000);
     WaitForBag(bag,[&]{return bag.actions_ready();});
     Check(!bag.action_cursor() && !bag.TakeGiftEvent(),"Declined offer moved the cursor or posted event 35");
+    if(marked) {
+        // The marked outing item is in a nonzero storage slot. Carry L and
+        // Right through both opening clips, then add a fresh Circle.
+        constexpr unsigned held=0x100|0x20, confirm=0x2000;
+        bag.Step(held|confirm);
+        for(unsigned n=0;n<21;++n) bag.Step(held);
+        Check(bag.active_confirmation()==0,"Gift offer did not open on Yes");
+        bag.Step(held|confirm);
+        Check(bag.active_confirmation()==1 && bag.active_discard_choice()<0,
+              "A repeat accepted the offer instead of moving to No");
+        bag.Step(0);
+        Press(bag,confirm);
+        WaitForBag(bag,[&]{return bag.actions_ready();});
+        Check(!bag.action_cursor() && bag.selected_item() && bag.selected_item()->slot==int(offered) &&
+              !bag.TakeGiftEvent() && !talk.gift_offer(),"Held decline leaked a gift or lost its slot");
+    }
     Press(bag,0x40);
     Press(bag,0x2000);
     WaitForBag(bag,[&]{return bag.list_ready();});
@@ -582,7 +598,30 @@ void Present(Participant& side,const Participant& peer,const RoomGiftRouletteRen
     }
     CheckCards(words,prior,false);
     Check(owner.asks==1,"Expected only the venue before the gift report");
-    const auto label=owner.Ask(2,answer);
+    const auto label=[&]() {
+        if(history!=History::plain) return owner.Ask(2,answer);
+        // Both occupied-slot cases use outing items. Reach the actual ASK
+        // after event 35 instead of waiting for a fully interactive list.
+        for(unsigned i=0;i<8000 && !talk.answer_visible();++i) owner.Tick();
+        Check(talk.answer_visible() && !talk.answer_frame() && !talk.answer_closing() &&
+              talk.answer_options().size()==2,"Missing gift reply opening");
+        const auto selected=talk.answer_options().at(answer-1);
+        constexpr unsigned shoulder=0x100,down=0x40,confirm=0x2000;
+        for(unsigned i=0;i<10;++i) {
+            // Release Circle just before the last opening sample. Down
+            // has age nine for Yes and ten for No on the next update.
+            owner.Tick(shoulder | ((answer==2 || i) ? down : 0u) | (i<9 ? confirm : 0u));
+            Check(!talk.answer_cursor() && !talk.answer_ticks() && !talk.answer_closing(),
+                  "Opening the gift question advanced or accepted a choice");
+        }
+        Check(talk.answer_interactive(),"Gift question did not finish opening");
+        owner.Tick(shoulder|down|confirm);
+        Check(talk.answer_closing() && talk.answer_ticks()==1 && talk.answer_cursor()+1==answer &&
+              talk.last_answer()==int(answer),"Gift reply ignored the opening hold length");
+        ++owner.asks;
+        owner.Tick();
+        return selected;
+    }();
     constexpr unsigned from[]{0x8a36a,0x6826d,0x641ab,0x683af,0x68194};
     const auto pc=from[owner.actor];
     const auto& display=prior.display;

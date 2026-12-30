@@ -5501,10 +5501,9 @@ void RoomTalkState::AdvanceBalloon(const recovered::PackageView& font) {
 
 void RoomTalkState::StepAnswer(std::uint32_t buttons,std::uint32_t edges) {
     // 1E638 opens SELECT mode zero with 5400 active updates and Cross disabled.
-    if(answer_frame_<10) {
-        if(++answer_frame_==10 && answer_close_) phase_=Phase::running;
-        return;
-    }
+    // SELECT clip 13 delays movement, but held directions age through its
+    // opening updates just as they do in the bag's action list.
+    const bool animating=answer_frame_<10;
     const unsigned count=static_cast<unsigned>(answer_options_.size());
     bool moved=false;
     for(unsigned i=0;i<2;++i) {
@@ -5514,12 +5513,16 @@ void RoomTalkState::StepAnswer(std::uint32_t buttons,std::uint32_t edges) {
         const bool first=bool(edges&mask);
         const bool repeat=held>=10 && !(held%2);
         ++held;
-        if(moved || (!first && !repeat)) continue;
+        if(animating || moved || (!first && !repeat)) continue;
         moved=true;
         if((i && answer_cursor_>0) || (!i && answer_cursor_+1<count) || first) {
             answer_cursor_=(answer_cursor_+(i?count-1:1))%count;
             effects_.push_back(6);
         }
+    }
+    if(animating) {
+        if(++answer_frame_==10 && answer_close_) phase_=Phase::running;
+        return;
     }
     const bool timeout=++answer_ticks_==5400;
     if(timeout || (edges&circle)) {
@@ -5574,6 +5577,7 @@ void RoomTalkState::StepRoom(std::uint32_t buttons,std::uint32_t edges,bool acto
         // ASK waits for its +64 state to reach zero before opening SELECT.
         if(message_wait_ || visible() || closing_) return;
         effects_.push_back(10);
+        answer_held_={unsigned((buttons&0x40)!=0),unsigned((buttons&0x10)!=0)};
         phase_=Phase::answer;
         return;
     }
