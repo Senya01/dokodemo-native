@@ -295,15 +295,52 @@ def check_condition_inputs(data, header, rows, actor, review, layout):
         check(i, (-1, 0))
         before(0x19189, 0x87, 0x70, 0x31)
         before(0x191d2, (0x90, 5), (0x80, 1), 0xc5, (0x90, 5), (0x80, 8), 0xc3, 0xc8)
-        # Clear and set histories both pass through the same second read.
-        read = ((0x95, 0x59af), (0x90, 0), (0x20, 0x186a), 0x89)
-        before(0x1e59d, (0x30, 6), (0x91, 0), (0x80, 83), 0x51,
-               (0x90, 0), (0x20, 0x138aa), *read)
-        before(0x138bc, *read)
-        check(positions[0x138bc], (0x12, 0x138d0), (0x95, 0x59af), (0x90, 0),
-              0x87, (0x20, 0x181a), (0x10, 0x138d4), (0x21, 0x9bfe), 0x31)
+        # Rank 973. No other entry may bypass the first read and set,
+        # or enter the question that ends at the earlier success return.
+        flag = ((0x95, 0x59af), (0x90, 0))
+        read = (*flag, (0x20, 0x186a, 2), 0x89)
+        check(positions[0x1e581], (0x30, 6), (0x91, 0), (0x80, 83), 0x51,
+              (0x90, 0), (0x20, 0x138aa, 1), *read, end=0x1e59d)
+        check(positions[0x138aa], (0x30, 1), (0x21, 0x29b7), *read, end=0x138bc)
+        check(positions[0x138bc], (0x12, 0x138d0), *flag, 0x87, (0x20, 0x181a, 3),
+              (0x10, 0x138d4), (0x21, 0x9bfe), 0x31)
+        entries(0x138ac, 0x138d4, ((0x138bc, 0x138d0), (0x138cc, 0x138d4)))
         check(positions[0x1e59d], (0x12, 0x1e6bc))
         before(0x1e5e7, (0x8b, 0x221), 0x89, (0x80, 1), 0xc0)
+        check(positions[0x1e6b9], 0x87, 0x70, 0x31, end=0x1e6bc)
+        entries(0x1e583, 0x1e6bb, ((0x1e5e7, 0x1e60b), (0x1e607, 0x1e627)))
+
+        # Bit 83 uses word 2, bit 27. In both helpers the bounds check
+        # must admit this word. The writer ORs the mask into a reference
+        # and the reader tests for nonzero even at the signed payload bit.
+        bank = struct.unpack_from("<7I", data, header.global_start+4*0x59af)
+        need(bank == (0x90000006,) + (0,)*6, 0x59af)
+        yes, no = (0x87, 0x70, 0x31), (0x86, 0x70, 0x31)
+        for start, slot, valid in ((0x181a, 3, 0x1839), (0x186a, 2, 0x1889)):
+            check(positions[start], (0x30, slot+1), (0x91, slot), (0x90, 1), (0x80, 28),
+                  0xd1, 0x51, (0x90, slot), (0x90, 0), 0xf0, (0x8b, 0x104),
+                  0x89, 0xc5, (0x11, valid), *no, end=valid)
+        mask = ((0x80, 1), (0x90, 1), (0x80, 28), 0xd2, 0xe3)
+        check(positions[0x1839], (0x90, 2), (0x11, 0x1855), (0x90, 0), (0x90, 3),
+              0xf5, *mask, 0x67, (0x10, 0x1867), end=0x1855)
+        check(positions[0x1867], *yes, end=0x186a)
+        check(positions[0x1889], (0x90, 0), (0x90, 2), 0xf4, *mask, 0xd4, 0xb9,
+              (0x11, 0x18a2), *yes, *no)
+        entries(0x181c, 0x1869, ((0x1832, 0x1839), (0x183c, 0x1855), (0x1851, 0x1867)))
+        entries(0x186c, 0x18a4, ((0x1882, 0x1889), (0x189b, 0x18a2)))
+
+        # Both randomized greetings have only speech arms and a common
+        # wait. In particular no repeat variant can clear the seen flag.
+        for start, count, join in ((0x29b7, 5, 0x2a61), (0x9bfe, 3, 0x9c86)):
+            i = positions[start]
+            check(i, (0x30, 0), 0x80, 0x84, (0x8b, 0x222), (0x80, count), (0x8b, 0x111), 0x89)
+            i += 7
+            for key in range(count):
+                check(i, (0x13 if key == 0 else -1, 0x20000000 | key), 0x48, (0x10, join))
+                need(rows[i]["references"][0]["target"] == rows[i+3]["code_offset"], start)
+                i += 3
+            check(i, (-1, 0), end=join)
+            check(positions[join], 0x80, 0x44, 0x31)
     if actor == "Inu":
         # A loaded 94/95 can yield a reference even across an indirect call.
         # Account for every source of this address, then follow it through

@@ -4647,3 +4647,7 @@ The inspector distinguishes the measured fallback slots from source branches wit
 ## Reading the source of a decision
 
 The focused cell now names the rank, instruction and kind of evidence. A measured pair belongs to combined traces. The separate check and source note buttons skip it, while the lesson button visits all three word checks. The selection remains visible when navigating a narrow page.
+
+## The skipped question in Toro topic 973
+
+A script check traces the first visit flag, the helper that writes it and the greeting choices. The two recorded visits must skip the earlier question and reach the later return once each. The earlier success return remains unobserved.

@@ -316,12 +316,23 @@ struct SeenBeforeQuestion {
         std::cout<<"guard_path "<<answers;
         for(const auto& point:path->program) std::cout<<' '<<((point.site<<8)|point.opcode);
         std::cout<<std::endl;
-        path.reset();
-        talk_sweep::Track(talk);
         ++answers;
     }
+    void Returned(gameplay::RoomTalkState& talk) {
+        if(!path) return;
+        // The printed guard trace ends at the prompt. Keep observing the
+        // actual reply until control returns to the ordinary dispatcher.
+        unsigned exits=0;
+        for(const auto& point:path->program) {
+            Check(point.site<0x1e5a1 || point.site>=0x1e6bc,"Entered the skipped rank 973 question");
+            if(point.site==0x1e7c7 && point.opcode==0x31) ++exits;
+        }
+        Check(answers==draws && exits==1 && Seen(talk),"Unexpected rank 973 return or flag");
+        path.reset();
+        talk_sweep::Track(talk);
+    }
     void Finish() const {
-        Check(draws==2 && answers==2,"Missing first or repeated ordinary topic 973");
+        Check(draws==2 && answers==2 && !path,"Missing first or repeated ordinary topic 973");
         std::cout<<"room_seen actor=0 rank=973 draws="<<draws<<" replies="<<answers<<" skipped=2"<<std::endl;
     }
 };
@@ -461,6 +472,7 @@ void Verify(const std::filesystem::path& dir,const recovered::PackageView& font,
             }
             Check(talk.ordinary_source_return() && !talk.ordinary_active() && !talk.ordinary_rejected() &&
                   !talk.TakeContactRecovery() && history.draws>start,"Expected a normal dispatcher return");
+            if(check_flags) flags.Returned(talk);
             history.CheckState(talk.fallback_list());
             Check(history.draws-start<=3,"More than three source attempts");
             if (delay) {
