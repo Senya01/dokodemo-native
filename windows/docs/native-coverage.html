@@ -6265,6 +6265,9 @@ dialog #close {display:block}
             "After lesson "+ratings.choice_starting+" there was no match. The script took both paths.";
         } else if(lesson) {
           explanation+=" Changing "+ratings.choice_opinions+" ratings still leaves "+ratings.choice_fallback+" matches.";
+          if(actor==="Robo" && rank===186 && ratings.choice_inherited_during===0 &&
+             ratings.choice_inherited_after===1 && ratings.choice_inherited_direct===1)
+            explanation+=" Robo also tried Toro’s dictionary. Its only match was busy during the reading question and available again after a refusal.";
         }
         const site="0x"+pc.toString(16).toUpperCase();
         const heading="Rank "+rank+" · "+site+" · "+labels[evidence];

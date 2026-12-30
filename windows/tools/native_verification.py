@@ -2244,6 +2244,8 @@ RATING_PROBES = {
     "game-robo-lesson-categories": (
         ("Starting preference actor 1 opinions 3 final 1 fallback 3",
          {"choice_opinions": 3, "choice_fallback": 3}),
+        ("Robo inherited reading rank 186 during draw 0 after rejection 1 direct 1",
+         {"choice_inherited_during": 0, "choice_inherited_after": 1, "choice_inherited_direct": 1}),
     ),
     "game-toro-invitation-answers": (
         ("Toro title replies 10 notes 8 early 2 cancelled 1 declined 1",

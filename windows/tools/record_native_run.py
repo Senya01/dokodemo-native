@@ -4631,7 +4631,7 @@ def read_selection_focus(name, output):
 
 def read_ratings(name, output):
     from native_verification import RATING_PROBES, rating_fields
-    prefixes = ("Starting preference", "Toro starting ratings", "Toro title replies")
+    prefixes = ("Starting preference", "Toro starting ratings", "Toro title replies", "Robo inherited reading")
     controls = tuple(line for line in output.splitlines() if line.startswith(prefixes))
     expected = tuple(key for key, _ in RATING_PROBES.get(name, ()))
     require(controls == expected, f"Missing or misplaced rating control in {name}")

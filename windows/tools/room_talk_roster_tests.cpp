@@ -1896,6 +1896,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         CheckRepeatedTrait(base,base_actor,font,species);
         if(species<2) known_word::StartingPreference(base,base_actor,font,species,seen);
         if(species==1) {
+            known_word::InheritedReading(dir,profile,base_actor,font,seen);
             CheckRoboRepeat(base,base_actor,font,seen);
             CheckRoboSeries(base,base_actor,font,seen);
             CheckRoboBirthdays(dir,profile,initialize,font,seen);

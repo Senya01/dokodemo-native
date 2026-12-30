@@ -84,6 +84,90 @@ void StartingPreference(const gameplay::RoomTalkState& original,const gameplay::
              <<" final 1 fallback "<<all.size()<<'\n';
 }
 
+// A fresh Robo has three matches for rank 186. Replacement preserves
+// the previous companion's dictionary, including Toro's single match.
+void InheritedReading(const std::filesystem::path& dir,gameplay::AcceptedProfile profile,
+                      const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                      ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>();
+    auto& talk=state->talk;
+    state->body=actor;
+    gameplay::RoomVocabulary previous;
+    std::string error;
+    if(!talk.Load(dir,profile,error)) throw std::runtime_error(error);
+    profile.actor=0;
+    if(!previous.Load(dir,profile,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Robo inherited reading");
+    const auto minute=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
+    previous.SetCalendarMinute(minute);
+    previous.StartActorScript(rng.NextC3234(),&rng);
+    auto& words=talk.vocabulary();
+    words.InheritDictionary(previous.DictionarySaveTable(),previous.RelationGroupCounter());
+    talk.SetCalendarMinute(minute);
+    words.StartActorScript(rng.NextC3234(),&rng);
+    talk.EnterWithoutIntroduction();
+    talk.SetRoomDay(1);
+
+    constexpr unsigned row=141, primary=0x8bbf, reading=0x29e5;
+    words.BeginConversation();
+    Check(words.CountMatches(primary)==1 && words.MatchesPredicate(row,primary) &&
+          !words.CountMatches(reading) && words.MatchesPredicate(row,0x8bc5),
+          "Unexpected inherited words for Robo");
+    const std::string spelling(words.FieldText(row,1)),kana(words.FieldText(row,2));
+    const Answers fourth{3};
+    capacity_test::Lesson(talk,state->body,font,0,row,false,0,&fourth,kana,spelling,nullptr,true);
+    words.BeginConversation();
+    Check(!words.MatchesPredicate(row,0x8bc5) && words.CountMatches(primary)==1 &&
+          words.CountMatches(reading)==1 && words.MatchesPredicate(row,reading),
+          "The repeat did not enable the single reading question");
+
+    // Observe the marked row before the reading dialog. This copied
+    // contact stops here and contributes no instructions to coverage.
+    {
+        auto pending=std::make_unique<gameplay::RoomTalkState>(talk);
+        Check(pending->BeginOrdinaryTopic(talk.reading_entry()),"Missing Robo reading");
+        pending->Step(0,true,true,&font);
+        Check(pending->random_requested()==1 && talk_sweep::Observe(*pending).resume==0x4e2f,
+              "Expected the inherited reading draw");
+        pending->SupplyRandom(0);
+        Check((pending->vocabulary().FieldInt(row,11)&2) && !pending->vocabulary().CountMatches(primary),
+              "Reading the only word did not exhaust the primary group");
+    }
+    // A successful draw ends this contact, including when the reading changes.
+    TopicProbe edit;
+    edit.draws[0x4e2f]={1,0,0,talk_sweep::Kind::lookup};
+    const auto corrected=kana.substr(2);
+    edit.entries={corrected};
+    Paths path{Draws::zero,false,true};
+    Counts visits;
+    RunPath(talk,state->body,font,1,0,0,talk.reading_entry(),path,{1,0,0},visits,nullptr,state.get(),&edit);
+    Check(visits.direct==1 && visits.accepted==3 && edit.draws.at(0x4e2f).used==1 &&
+          words.FieldText(row,1)==spelling && words.FieldText(row,2)==corrected &&
+          (words.FieldInt(row,0)&0x2000) && !words.CountMatches(reading) && words.CountMatches(primary)==1,
+          "Robo did not finish correcting the inherited reading");
+    edit.Expect(0x4242,spelling);
+    edit.Expect(0x425f,kana);
+    edit.Expect(0xcd78,corrected);
+
+    // Start the next contact. On rejection ChooseNamedTopic resumes at
+    // fallback, with no second BeginConversation between these two roots.
+    words.BeginConversation();
+    Check(talk.BeginOrdinaryTopic(talk.reading_entry()),"Cannot recheck the corrected row");
+    talk.Step(0,true,true,&font);
+    Check(talk.finished() && talk.ordinary_rejected() && !talk.random_requested() &&
+          words.CountMatches(primary)==1 && words.MatchesPredicate(row,primary),
+          "A rejected reading exhausted the inherited word");
+    TopicProbe fallback;
+    fallback.draws[0x41a5b]={1,0,0,talk_sweep::Kind::lookup};
+    timed_question::Visit(talk,state->body,font,1,186,0x41a4a,false,{0,0},fallback,seen);
+    const auto& used=fallback.operands.at(0x41af7);
+    Check(fallback.draws.at(0x41a5b).used==1 && !used.empty() && used.front().row==int(row) &&
+          used.front().field==1 && used.front().local==1,"Robo lost the inherited spelling");
+    fallback.Expect(0x41af7,spelling);
+    std::cout<<"Robo inherited reading rank 186 during draw 0 after rejection 1 direct 1\n";
+}
+
 // The action has to be familiar and carry the second positive trait.
 // Kaeru uses a fallback for the person, even with an unrelated name.
 void KaeruHome(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,

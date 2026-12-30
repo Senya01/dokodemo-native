@@ -4651,3 +4651,7 @@ The focused cell now names the rank, instruction and kind of evidence. A measure
 ## The skipped question in Toro topic 973
 
 A script check traces the first visit flag, the helper that writes it and the greeting choices. The two recorded visits must skip the earlier question and reach the later return once each. The earlier success return remains unobserved.
+
+## Reading a word after changing companions
+
+A fresh Robo keeps three matching words after the lesson series. With the dictionary passed on by Toro, only one matches. A repeat lesson makes it eligible for a reading question. That question marks the word, but the next contact can use it again. The results are recorded separately from the fresh dictionary count.
