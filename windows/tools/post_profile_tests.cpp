@@ -1319,18 +1319,34 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
     open_options();
     until([&]{return room.options_snapshot().active;},"Robo Options did not open");
     const auto initial=room.options_snapshot().values;
-    key(right); key(cross);
+    auto changed=initial;
+    ++changed[0];
+    key(right);
+    Require(room.options_snapshot().values==changed,"Robo Options did not preview the text speed change");
+    key(cross);
     until([&]{return !room.options_snapshot().visible;},"Robo Options Cancel did not close");
     Require(room.options_snapshot().values==initial,"Robo Options Cancel lost the original values");
     open_options();
     until([&]{return room.options_snapshot().active;},"Robo Options did not reopen");
-    key(right); key(circle);
+    // Decline from a different row so a reset to the entry cursor is visible.
+    key(right); key(down);
+    Require(room.options_snapshot().row==1 && room.options_snapshot().values==changed,
+            "Robo Options lost the preview before Apply");
+    key(circle);
     until([&]{return room.options_snapshot().prompt_choice==0;},"Robo Options did not show apply confirmation");
+    key(right);
+    Require(room.options_snapshot().prompt_choice==1,"Robo Options did not select No");
+    key(circle);
+    until([&]{return room.options_snapshot().active;},"Robo Options No did not resume editing");
+    const auto preview=room.options_snapshot();
+    Require(preview.row==1 && preview.values==changed && preview.prompt_choice==-1 && !room.room_controller_free(),
+            "Robo Options No lost the preview, cursor or input ownership");
+    key(circle);
+    until([&]{return room.options_snapshot().prompt_choice==0;},"Robo Options did not reset Apply to Yes");
     rest(24); key(circle);
     until([&]{return !room.options_snapshot().visible;},"Robo Options Yes did not close");
-    auto changed=initial;
-    ++changed[0];
-    Require(room.options_snapshot().values==changed,"Robo Options change did not survive room return");
+    Require(room.options_snapshot().values==changed && room.room_controller_free(),
+            "Robo Options change or input did not survive room return");
     const auto serial=room.activity_snapshot().serial;
     for(unsigned ticks=0;ticks<1800 && room.activity_snapshot().serial==serial;++ticks) step();
     Require(room.activity_snapshot().serial>serial,"Room menu did not resume Robo's activity loop");

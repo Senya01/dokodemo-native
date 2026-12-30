@@ -4855,3 +4855,7 @@ The gift report keeps track of Left and Right during the ten opening updates. Th
 ## Teaching when the stay expires
 
 Usagi can leave between a menu request and its teaching callback. The empty room now releases this pending input on departure. The last-day regression opens the menu before the deadline, requests a lesson and checks that controls return without an actor.
+
+## Declining the preview in Options
+
+Robo now cancels an actual speed change, reopens Options and declines the first Apply. The test checks the selected row and preview before applying the same settings, reentering Options and returning to the room.
