@@ -4299,3 +4299,7 @@ Under Camera limits by scene, select Side edges. Each square combines one compan
 ## Side edge strips in the README
 
 The two Side edges panels use the same samples as the interactive map. The numeric headings count actor layers. Each strip has a hundred tiles, one for each companion and destination. The three Wide and six Follow tiles in gold are the scene and camera combinations with an earlier cut. The three blue Follow tiles show a movement adjustment with no cut in the samples.
+
+## Side cuts with the actual background
+
+When a scene and camera have an earlier cut, the scene jobs keep the pose with the most missing actor pixels. That pose is rendered with and without the actor, in each projection. The comparison uses the side indicated by the correction. During the movement in scene 19, Robo's logical location was on the right while its foot was on the left. All nine records match the independent before and after frames, with four poses for Robo and five for Usagi. No test frame is packaged with the game.

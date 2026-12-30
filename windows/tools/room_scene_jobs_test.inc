@@ -305,11 +305,73 @@ ActorColumns MeasureColumns(const ColdRoomActor& actor,const RoomCameraState& sh
     return columns;
 }
 
+std::vector<std::uint8_t> WalkingLayer(const OutingScene& source,const ColdRoomActor& actor,
+                                       const std::array<float,16>& matrix,bool with_actor) {
+    auto scene=source;
+    RoomLighting light;
+    RoomDrawQueue layers;
+    std::vector<std::uint8_t> v(2*1024*1024);
+    Check(scene.PrepareFrame(1,11*216000,light),"Missing frame lighting");
+    light.queue=&layers;
+    Check(scene.Draw(matrix,v,0,light),"Missing frame scene");
+    if(with_actor) Check(actor.Draw(matrix,v,0,&light),"Missing frame actor");
+    Check(layers.Draw(v,0,nullptr),"Unfinished layers");
+    return v;
+}
+
+// Replay the largest earlier loss in this walk group with the destination
+// lighting and draw queue. An actor layer by itself cannot show occlusion.
+struct SideReplay {
+    unsigned outside=0,command=0,tick=0;
+    RoomCameraState camera;
+    std::optional<ColdRoomActor> pose;
+    struct Extent {
+        int left=624,right=-145;
+        unsigned pixels=0,cut=0;
+    };
+    Extent Render(const OutingScene& model,RoomCameraState shot,int offset) const {
+        auto matrix=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
+        matrix[4]-=float(offset)/240.f;
+        matrix[12]-=float(offset)/240.f*matrix[15];
+        const auto street=WalkingLayer(model,*pose,matrix,false);
+        const auto walk=WalkingLayer(model,*pose,matrix,true);
+        Extent visible;
+        for(int y=0;y<272;++y)for(int x=0;x<480;++x) {
+            const unsigned p=4*(x+y*512);
+            if(std::equal(street.data()+p,street.data()+p+3,walk.data()+p)) continue;
+            const int column=x+offset;
+            ++visible.pixels;
+            visible.cut+=column<0 || column>=480;
+            visible.left=std::min(visible.left,column);
+            visible.right=std::max(visible.right,column);
+        }
+        Check(visible.pixels>1000 && visible.left>offset && visible.right<offset+479,
+              "Translated frame did not contain the whole visible actor");
+        return visible;
+    }
+    void Report(const OutingScene* model,unsigned scene,const char* lens) const {
+        if(!pose)return;
+        Check(model && camera.lateral!=0.f,"Missing scene for side replay");
+        // Project towards the side of the actual cut. An animation can
+        // move to the opposite side of the screen from its logical root.
+        const int offset=camera.lateral<0.f?-144:144;
+        auto baseline=camera;
+        baseline.lateral=0.f;
+        const auto old=Render(*model,baseline,offset),now=Render(*model,camera,offset);
+        Check(old.cut && !now.cut && now.left>0 && now.right<479,"Side replay diverged");
+        std::cout<<"Walk replay "<<scene<<' '<<lens<<' '<<command<<' '<<tick<<' '
+                 <<old.pixels<<' '<<old.left<<' '<<old.right<<' '<<old.cut<<' '
+                 <<now.pixels<<' '<<now.left<<' '<<now.right<<' '<<now.cut<<'\n';
+    }
+};
+
 struct WalkSides {
+    SideReplay replay;
     unsigned samples=0,clipped=0,lost=0,adjusted=0;
     int first=720,last=-241;
     float previous=0.f,peak=0.f;
-    void Sample(const ColdRoomActor& actor,const RoomCameraState& shot,bool start,unsigned tick) {
+    void Sample(const ColdRoomActor& actor,const RoomCameraState& shot,bool start,unsigned tick,
+                unsigned command) {
         const auto where=actor.position();
         const float span=(4400.f+where[1])*std::tan(shot.ViewFov()*3.14159265359f/360.f);
         if(!start)peak=std::max(peak,136.f*std::abs(shot.lateral-previous)/span);
@@ -325,6 +387,7 @@ struct WalkSides {
         Check(!rendered.outside,"Walking actor crossed a side edge");
         const auto before=shot.lateral!=0.f?MeasureColumns(actor,baseline):rendered;
         ++samples;
+        if(before.outside>replay.outside) replay={before.outside,command,tick,shot,actor};
         clipped+=before.outside>0;
         lost+=before.outside;
         first=std::min(first,rendered.first);
@@ -380,8 +443,8 @@ struct WalkSequence {
         }
         previous_z=follow.ViewZ();
         previous_tangent=tangent;
-        wide_sides.Sample(actor,wide,first,tick);
-        follow_sides.Sample(actor,follow,first,tick);
+        wide_sides.Sample(actor,wide,first,tick,command);
+        follow_sides.Sample(actor,follow,first,tick,command);
         if(first || tick%47==0) {
             for(const auto& camera:{wide,follow}) {
                 const auto rows=MeasureRows(actor,camera,true);
@@ -391,7 +454,9 @@ struct WalkSequence {
         }
     }
 
-    void Report(unsigned scene) const {
+    void Report(unsigned scene,const OutingScene* model) const {
+        wide_sides.replay.Report(model,scene,"wide");
+        follow_sides.replay.Report(model,scene,"follow");
         Check(!commands.empty() && frames>=commands.size()*2 && frames<=2*updates,"Missing motion samples");
         wide_sides.Report(scene,"wide");
         follow_sides.Report(scene,"follow");
@@ -421,18 +486,7 @@ struct ActivityCameras {
         auto matrix=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
         matrix[4]-=.6f;
         matrix[12]-=.6f*matrix[15];
-        auto draw=[&](bool with_actor) {
-            auto scene=*model;
-            RoomLighting light;
-            RoomDrawQueue layers;
-            std::vector<std::uint8_t> v(2*1024*1024);
-            Check(scene.PrepareFrame(1,11*216000,light),"Missing frame lighting");
-            light.queue=&layers;
-            Check(scene.Draw(matrix,v,0,light),"Missing frame scene");
-            if(with_actor) Check(actor.Draw(matrix,v,0,&light),"Missing frame actor");
-            Check(layers.Draw(v,0,nullptr),"Unfinished layers");
-            return v;
-        };
+        auto draw=[&](bool with_actor) {return WalkingLayer(*model,actor,matrix,with_actor);};
         const auto scene=draw(false);
         const auto pixels=draw(true);
         unsigned count=0,left=624,right=0,top=272,bottom=0;
@@ -552,7 +606,7 @@ struct ActivityCameras {
     }
     void Report(unsigned scene) const {
         nearest.Report(scene);
-        sequence.Report(scene);
+        sequence.Report(scene,model);
         Check(plays && updates>plays && far_west<=west && far_east<=east,"Empty activity camera run");
         Check(framed_wide<=updates && outside_frame<=framed && framed<=updates,"Unexpected follow framing totals");
         std::cout<<"Activity framing "<<scene<<' '<<framed_wide<<' '<<framed<<' '<<outside_frame<<'\n';
@@ -907,7 +961,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         Check(v.actor.AdoptScene(scene,OutingScene::Supports(scene)?&model.Placement():nullptr),"Missing scene placement");
         Check(v.actor.source_field50()==1 && v.actor.source_field58()==0,"Unexpected initial activity state");
         Approaches routes;
-        if(scene==13||scene==17) {
+        if(OutingScene::Supports(scene)) {
             routes.cameras.endpoint=scene;
             routes.cameras.model=&model;
             routes.cameras.game=game;
