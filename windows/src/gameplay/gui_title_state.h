@@ -5,6 +5,8 @@
 namespace dokodemo::recovered { class RngNativeOwner; }
 namespace dokodemo::gameplay {
 
+struct AcceptedProfile;
+
 enum class GuiTitleMediaRequest { none, slot, free_space, check_clock };
 
 // Positions are in TITLE model units. Time is the source DAK clock (4800 Hz).
@@ -22,6 +24,7 @@ public:
     bool media_blocked() const { return media_phase_ == MediaPhase::blocked; }
     void SubmitSlotAbsent(bool absent);
     void SubmitLoadedSlot();
+    void RestoreSavedFields(const AcceptedProfile& profile);
     void SubmitTitleClock(bool current);
     void EnterSavedRoom();
     void ReturnToSelectMenu();

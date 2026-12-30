@@ -109,6 +109,8 @@ private:
     Arena* default_child_ = nullptr;
     int sampling_mode_ = -1, sampling_cycle_ = -1;
     std::uint32_t frontier_ = 0x1004;
+    void ClearTitleText();
+    void RestoreTitleFields(const AcceptedProfile& profile);
     bool LoadSavedRoomRequest(bool title_query);
     std::uintmax_t AvailableSaveBytes() const;
     SpaceQuery space_query_;

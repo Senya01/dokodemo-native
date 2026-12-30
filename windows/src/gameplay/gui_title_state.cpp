@@ -1,4 +1,6 @@
 #include "gui_title_state.h"
+#include "profile_adoption.h"
+#include "profile_date.h"
 #include "recovered/menu_primitives.h"
 #include "recovered/rng_native.h"
 #include <algorithm>
@@ -153,6 +155,24 @@ void GuiTitleState::SubmitLoadedSlot() {
     media_request_ = GuiTitleMediaRequest::none;
     media_phase_ = MediaPhase::finish;
     menu_variant_ = 2; // 31638, saved room selected
+}
+
+void GuiTitleState::RestoreSavedFields(const AcceptedProfile& profile) {
+    // 342D8 repopulates the title owner both after the media query and
+    // after 30E70 clears the cancelled draft. 30DE4 centers the saved actor.
+    selected_ = profile.actor < carousel.size() ? profile.actor : 0;
+    nickname_present_ = !profile.nickname.text().empty();
+    player_present_ = !profile.player.text().empty();
+    phone_present_ = !profile.phone.text().empty();
+    gender_value_ = profile.gender;
+    blood_ = profile.blood >= 0 && profile.blood < 4 ? profile.blood : -1;
+    // 3440C calls 41D4 on the year offset and each month/day byte.
+    const auto decimal = [](unsigned v) { return 100*((v>>8)&15) + 10*((v>>4)&15) + (v&15); };
+    const unsigned date = profile.packed_birthday;
+    year_ = 1900 + decimal(date >> 16);
+    month_ = decimal((date >> 8) & 255);
+    day_ = decimal(date & 255);
+    zodiac_ = ProfileZodiac(month_,day_);
 }
 
 void GuiTitleState::SubmitTitleClock(bool current) {

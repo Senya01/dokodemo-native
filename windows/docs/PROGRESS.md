@@ -4445,3 +4445,9 @@ Under Startup, the Select Menu grid alternates plain input and a new Circle pres
 ## Title controls on the README map
 
 The README adds the same 54 Select Menu and 80 carousel inputs. These are 84 movements, 25 confirmations, five cancellations and 20 unchanged selections in the native title state. The controls grid uses the same keys as the interactive map. It describes selected states within the title checks, without extending the count of game features.
+
+## The player on a replacement adoption
+
+The title reads the **player** as well as the slot choices. After a successful menu read and again on returning from the carousel, BOOT 342D8 copies the saved actor, both names, gender, birthday, blood type and phone. 3440C converts the birthday digits and derives the sign. Confirming a replacement keeps those fields. With all seven rows present, 32184 goes straight to confirmation. No opens review. An empty installation still starts a guided profile.
+
+On a private copy of a completed stay the Windows form used to display the new companion and six blank rows. After the change it displays all seven, including the saved 29 February 1980. The replacement test backs out of the first prompt and the carousel, then changes from Toro to Robo. It declines form confirmation, edits the player, reconfirms gender and the leap day, skips the derived sign and reopens blood type and phone. The prior slot remains intact through review. It checks the resulting profile, learned word, friend record, diary and a separate cold room entry after a System save.

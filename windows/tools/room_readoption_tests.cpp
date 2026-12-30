@@ -194,18 +194,45 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     until([&]{return on_panel(3);},"Cannot open the new nickname editor");
     const auto finish_name=[&] { rest(12); key(0x8000); key(circle); rest(12); };
     finish_name(); // Keep the character's original nickname.
-    until([&]{return on_panel(4) && boot.Title().profile_present_mask()==1;},"Cannot open the new profile");
-    rest(12);
-    Require(boot.CommitNickname("NEW"),"Cannot enter the replacement player name");
+    until([&]{return on_panel(4);},"Cannot open the new profile");
+    const auto& form = boot.Title();
+    Require(form.profile_present_mask()==127 && form.active_profile_row()==0 &&
+            form.gender_value()==old_profile.gender && form.blood_value()==old_profile.blood &&
+            form.year()==1980 && form.month()==2 && form.day()==29 && form.zodiac()==11 &&
+            old_profile.packed_birthday==0x00800229 && ReadRetailSlot(slot)==prior,
+            "342D8 did not carry the existing player and leap day into the replacement form");
+    std::cout<<"Replacement fields mask "<<form.profile_present_mask()<<" cursor "<<form.active_profile_row()
+             <<" gender "<<form.gender_value()<<" date "<<form.year()<<' '<<form.month()<<' '<<form.day()
+             <<" sign "<<form.zodiac()<<" blood "<<form.blood_value()<<std::endl;
+    // All seven rows are present. 32184 requests confirmation immediately.
+    // Answer No to review, then reopen each editable player field in order.
+    auto review_next=[&](unsigned row) {
+        rest(24); key(right); key(circle); rest(16);
+        key(down);
+        Require(on_panel(4) && form.active_profile_row()==row && form.profile_present_mask()==127,
+                "No did not return to the completed form or skipped the wrong row");
+        key(circle); rest(14);
+    };
+    review_next(1);
+    Require(boot.BackspaceNickname() && !boot.BackspaceNickname() && boot.CommitNickname("NEW"),
+            "The player editor did not start with the one saved kana");
     finish_name();
-    until([&]{return boot.Title().gender_list_visible();},"Missing new profile gender list");
-    rest(12); key(circle); rest(34);
+    review_next(2);
+    Require(form.gender_list_visible(),"Missing replacement gender list");
+    key(circle); rest(16);
+    review_next(3);
     for (unsigned i=0;i<3;++i) { key(circle); rest(24); }
-    until([&]{return boot.Title().blood_list_visible();},"Missing new profile blood list");
-    rest(12); key(circle); rest(26);
-    Require(boot.CommitNickname("123"),"Cannot enter the new telephone number");
+    Require(form.year()==1980 && form.month()==2 && form.day()==29 && form.zodiac()==11,
+            "Reconfirming the inherited leap day changed it");
+    review_next(5);
+    Require(form.blood_list_visible(),"Missing replacement blood list");
+    key(circle); rest(16);
+    review_next(6);
+    for (unsigned i=0;i<3;++i) Require(boot.BackspaceNickname(),"Missing inherited telephone digit");
+    Require(!boot.BackspaceNickname() && boot.CommitNickname("123"),"Cannot re-enter the telephone number");
     finish_name();
-    until([&]{return boot.Title().profile_present_mask()==127;},"New profile did not complete");
+    Require(form.profile_present_mask()==127 && ReadRetailSlot(slot)==prior,
+            "Review changed the old slot before adoption");
     rest(24); key(circle);
     until([&]{return boot.Title().title_complete();},"New profile did not enter the room");
     Require(boot.Options().values==inherited,"Replacement did not inherit the live options");
@@ -275,11 +302,16 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
     const auto& new_rows=new_owners.dictionary.children.at(0).children;
     const auto& new_word=row_fields(new_rows.at(163));
     card.at(11).word=0x20000001u;
-    Require(profile.actor==1 && profile.player.text()=="NEW" && profile.packed_birthday!=0 &&
-            profile.nickname.text()!=old_profile.nickname.text() && replacement.profile.Options()==inherited &&
+    Require(profile.actor==1 && profile.player.text()=="NEW" && profile.packed_birthday==old_profile.packed_birthday &&
+            profile.gender==old_profile.gender && profile.blood==old_profile.blood && profile.phone.text()=="123" &&
+            profile.nickname.text()=="\x83\x58\x83\x59\x83\x4c" && profile.nickname.text()!=old_profile.nickname.text() &&
+            replacement.profile.Options()==inherited &&
             replacement.profile.MainDiaryCount()==1 && new_owners.day_words[0].children.at(0).word==0x20000001 &&
             new_owners.progression_words[0].children.at(0).word==0x2000000e,
             "Slot did not store new profile, day one, or retained options");
+    std::cout<<"Replacement adopted actor "<<profile.actor<<" nickname_bytes "<<profile.nickname.text().size()
+             <<" player_bytes "<<profile.player.text().size()<<" phone_bytes "<<profile.phone.text().size()
+             <<" review 5 slot_intact 1"<<std::endl;
     Require(new_word.at(1).text==word.at(1).text && new_word.at(2).text==word.at(2).text &&
             EncodeKscSaveGraph(new_rows.at(601).children.at(0))==EncodeKscSaveGraph(friend_record.children.at(0)) &&
             row_fields(new_rows.at(600)).at(1).text=="NEW",

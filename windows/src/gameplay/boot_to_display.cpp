@@ -174,6 +174,23 @@ bool BootToDisplay::MountDataArchive(const std::filesystem::path& path) {
 // Decode only the bytes delivered by the checked on-disk utility. Boot and
 // GuiTitle issue separate mode-0 reads. The explicit menu selection then
 // consumes the successful staging buffer without a third disk read.
+void BootToDisplay::ClearTitleText() {
+    chosen_nickname_ = {};
+    nickname_actor_.reset();
+    player_name_ = {};
+    phone_ = {};
+}
+
+void BootToDisplay::RestoreTitleFields(const AcceptedProfile& profile) {
+    title_.RestoreSavedFields(profile);
+    chosen_nickname_ = profile.nickname;
+    // 31B28 keeps a nonempty nickname only for the same actor.
+    if (chosen_nickname_.text().empty()) nickname_actor_.reset();
+    else nickname_actor_ = profile.actor;
+    player_name_ = profile.player;
+    phone_ = profile.phone;
+}
+
 bool BootToDisplay::LoadSavedRoomRequest(bool title_query) try {
     saved_room_.reset();
     slot_error_.clear();
@@ -198,8 +215,10 @@ bool BootToDisplay::LoadSavedRoomRequest(bool title_query) try {
     }
     // Title music can start before the menu performs its own slot read.
     title_options_.values = RoomOptions::CheckedValues(saved.profile.Options());
-    if (title_query) title_.SubmitLoadedSlot();
-    else if (route == LoadedBootRoute::resume_15) title_.EnterSavedRoom();
+    if (title_query) {
+        title_.SubmitLoadedSlot();
+        RestoreTitleFields(saved.profile.ReadProfile());
+    } else if (route == LoadedBootRoute::resume_15) title_.EnterSavedRoom();
     std::fprintf(stderr,"Verified first-day utility read at %05X, graph %zu bytes, %s\n",
                  title_query ? 0x3409c : 0x190bc, saved.graph_size,
                  title_query ? "title continue selection" :
@@ -319,10 +338,8 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
     const unsigned old_panel = title_.panel();
     title_.Advance(buttons, character_voice_playing);
     if (old_panel != 0 && title_.panel() == 0) {
-        chosen_nickname_ = {};
-        nickname_actor_.reset();
-        player_name_ = {};
-        phone_ = {};
+        ClearTitleText();
+        if (old_panel == 2 && saved_room_) RestoreTitleFields(saved_room_->profile.ReadProfile());
     }
     // The later menu query observes the mounted package at request time.
     // A slot may have appeared since the boot owner's earlier probe.
@@ -411,6 +428,7 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
             next_scene_ready_ = false;
             profile_.reset();
             title_.ReturnToSelectMenu();
+            ClearTitleText();
             room_request_ = room_preload_ = false;
             room_bank_ = view_bank_ = -1;
         }
