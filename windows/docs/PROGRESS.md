@@ -4409,3 +4409,7 @@ Back resets the profile at 30E70. It does not change the mounted volume. All sev
 ## The title capacity matrix
 
 The release verifier requires all seven ordered pairs from game-title-transition, each with its boot notice, first and repeated menu decisions, query count and final panel. It also checks the opening length, complete text mask size and carousel total. A missing decision, another runner or a changed reading prevents a current pass. Older runs without these measurements have no storage rows.
+
+## The slot changes while the title is open
+
+The title test runs on a private copy of a completed stay. When the slot arrives during the opening, Continue loads the empty room. When the slot disappears, New Pokepi uses the menu free space reading and opens the carousel after confirmation. The last case adds a slot during a boot warning, confirms that warning and removes the slot after the second read. Continue uses the profile it already read. Each case checks both menu settings and the bytes of all six files in the isolated mount. The original slot stays unchanged.

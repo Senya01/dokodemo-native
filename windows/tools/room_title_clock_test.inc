@@ -35,6 +35,112 @@ unsigned CheckTitleClockText(const std::filesystem::path& install,
     return total;
 }
 
+// The wrapper supplies an isolated asset mount. Only the copy in the
+// two newly created directories below changes location.
+void CheckTitleSlotChanges(const std::filesystem::path& install,
+                           const dokodemo::gameplay::RetailSaveProfile::Calendar& later) {
+    using namespace dokodemo::gameplay;
+    namespace fs=std::filesystem;
+    const auto volume=install/"menu-volume";
+    const auto held=volume/"held"/"UCJS10002000", live=volume/"savedata"/"UCJS10002000";
+    const auto input=install/"savedata"/"UCJS10002000";
+    Require(fs::canonical(volume)==fs::canonical(install)/"menu-volume" &&
+            fs::create_directories(held) && fs::create_directory(live.parent_path()),
+            "Expected a new disposable title volume");
+    for (const auto& file:fs::directory_iterator(input)) {
+        Require(file.is_regular_file() && fs::copy_file(file.path(),held/file.path().filename()),
+                "Cannot stage disposable title files");
+    }
+    const auto bytes=ReadRetailSlot(input);
+    const auto options=DecodeTestSlot(bytes)->profile.Options();
+    const auto transfer=[&](const fs::path& from,const fs::path& to) {
+        Require(!fs::exists(to) && ReadRetailSlot(from)==bytes,"Unexpected title slot before move");
+        fs::rename(from,to);
+        Require(!fs::exists(from) && ReadRetailSlot(to)==bytes,"Moved the wrong title slot");
+    };
+    std::array<std::uint8_t,16> date{};
+    for (unsigned i=0;i<6;++i) {
+        date[2*i]=std::uint8_t(later[6-i]);
+        date[2*i+1]=std::uint8_t(later[6-i]>>8);
+    }
+    constexpr unsigned circle=0x2000;
+    unsigned rooms=0, fresh=0, first=0, second=0, withdrawn=0;
+    enum class Change { arrive, disappear, arrive_then_withdraw };
+    for (const auto change:{Change::arrive,Change::disappear,Change::arrive_then_withdraw}) {
+        const bool gone=change==Change::disappear, early=change==Change::arrive_then_withdraw;
+        if (gone) transfer(held,live);
+        const auto initial=unsigned(fs::exists(live));
+        const auto start=first, menu=second;
+        unsigned queries=0;
+        auto instance=std::make_unique<BootToDisplay>([&](const fs::path& root) -> std::uintmax_t {
+            Require(root==volume && ++queries==1,"Unexpected free space query on a populated mount");
+            return gone || early ? 0 : 800u*1024u;
+        });
+        auto& boot=*instance;
+        const auto& title=boot.Title();
+        Require(boot.Initialize() && boot.InitializeClock(date,168) &&
+                boot.MountDataArchive(volume/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP"),"Title volume setup");
+        boot.SetUpdateCalendar(later);
+        Require(boot.PrepareTitle() && !boot.SaveReadBoundary() && title.boot_notice_requested()==early &&
+                queries==unsigned(!gone) && boot.Options().values==(gone?options:RoomOptionsSnapshot{}.values),
+                "Incorrect first slot read");
+        const auto step=[&](unsigned buttons=0) {
+            Require(boot.AdvanceTitle(buttons) && !boot.SaveReadBoundary(),"Slot change blocked the title");
+        };
+        for (unsigned i=0;i<24;++i) step();
+        if (gone) transfer(live,held); else transfer(held,live);
+        if (early) {
+            Require(title.boot_notice_requested(),"A new file dismissed the first warning");
+            step(circle);
+            for (unsigned i=0;i<20 && title.boot_notice_requested();++i) step();
+            Require(!title.boot_notice_requested(),"Cannot confirm the first warning");
+            ++first;
+        }
+        for (unsigned i=0;i<620 && !title.interactive();++i) step();
+        for (unsigned i=0;i<28;++i) step();
+        const auto selected=title.menu_variant();
+        Require(title.panel()==0 && title.interactive() && title.menu_variant()==(gone?1u:2u) &&
+                !title.space_notice_requested() && !title.replacing_slot() && queries==1 &&
+                boot.Options().values==(gone?RoomOptionsSnapshot{}.values:options),"Stale title slot or options");
+        if (early) {
+            // Continue uses the result that 3409C already consumed.
+            transfer(live,held);
+            ++withdrawn;
+        }
+        const auto present=unsigned(fs::exists(live));
+        step(circle);
+        if (gone) {
+            Require(title.space_notice_requested() && !title.boot_notice_requested() &&
+                    !title.overwrite_requested(),"An empty volume kept the old Continue command");
+            ++second;
+            for (unsigned i=0;i<18;++i) step();
+            step(circle);
+            for (unsigned i=0;i<180 && !(title.panel()==2 && title.interactive());++i) step();
+            Require(title.panel()==2 && title.interactive() && !title.replacing_slot() &&
+                    !fs::exists(live),"A missing slot still requested replacement");
+            ++fresh;
+        } else {
+            bool room=false;
+            for (unsigned i=0;i<160 && !room;++i) {
+                step();
+                for (const auto& event:boot.DepartureEvents())
+                    if (std::string_view(event.name)=="departed-room") room=true;
+            }
+            Require(room && title.title_complete() && !title.clock_notice_requested() &&
+                    !title.overwrite_requested(),"The menu did not consume the staged completed profile");
+            ++rooms;
+            if (!early) transfer(live,held);
+        }
+        Require(queries==1 && ReadRetailSlot(held)==bytes && !fs::exists(live),
+                "Unexpected disk access after the menu read");
+        std::cout<<"Title mount initial "<<initial<<" choice "<<selected<<" present "<<present
+                 <<" warnings "<<first-start<<' '<<second-menu<<" room "<<int(title.title_complete())<<'\n';
+    }
+    Require(rooms==2 && fresh==1 && first==1 && second==1 && withdrawn==1,"Incomplete slot changes");
+    std::cout<<"Title slot changes rooms "<<rooms<<" new "<<fresh<<" boot "<<first
+             <<" menu "<<second<<" withdrawn "<<withdrawn<<'\n';
+}
+
 int CheckTitleClock(const std::filesystem::path& install) {
     using namespace dokodemo::gameplay;
     const auto slot=install/"savedata"/"UCJS10002000";
@@ -77,6 +183,14 @@ int CheckTitleClock(const std::filesystem::path& install) {
     unsigned notices=0, ink=0, declined=0, carousel=0, continues=0, departed=0;
     const auto run=[&](const Calendar& initial,const Calendar& finish,bool expect_notice,
                        bool replacement,bool enter_room) {
+        const auto stamp=[&](const Calendar& clock) {
+            return clock==earlier ? "earlier" : clock==equal ? "equal" : "later";
+        };
+        const unsigned prior=notices;
+        const auto report=[&](const char* last) {
+            std::cout<<"Title validation "<<stamp(initial)<<' '<<stamp(finish)
+                     <<" notices "<<notices-prior<<" reached "<<last<<'\n';
+        };
         auto instance=std::make_unique<BootToDisplay>();
         auto& boot=*instance;
         std::array<std::uint8_t,16> date{};
@@ -119,7 +233,7 @@ int CheckTitleClock(const std::filesystem::path& install) {
                     !boot.Title().overwrite_requested(),"A ready Continue did not start its transition");
             ++continues;
             unchanged();
-            if (!enter_room) return;
+            if (!enter_room) return report("transition");
             bool empty=false, view=false;
             for (unsigned i=0;i<160 && !view;++i) {
                 step();
@@ -130,6 +244,7 @@ int CheckTitleClock(const std::filesystem::path& install) {
             }
             Require(empty && view && boot.Title().title_complete(),"A later clock did not enter the empty room");
             ++departed;
+            report("room");
             return;
         }
 
@@ -154,7 +269,7 @@ int CheckTitleClock(const std::filesystem::path& install) {
             unchanged();
         };
         acknowledge();
-        if (!replacement) return;
+        if (!replacement) return report("menu");
         boot.SetUpdateCalendar(later);
         acknowledge(); // The title retains +128 until the next media query.
         action(down,move);
@@ -180,6 +295,7 @@ int CheckTitleClock(const std::filesystem::path& install) {
                 boot.DepartureEvents().empty(),"Confirmed new game did not open character selection");
         ++carousel;
         unchanged();
+        report("carousel");
     };
 
     run(earlier,earlier,true,true,false);
@@ -187,6 +303,8 @@ int CheckTitleClock(const std::filesystem::path& install) {
     run(later,earlier,true,false,false);
     run(earlier,later,false,false,false);
     run(later,later,false,false,true);
+    CheckTitleSlotChanges(install,later);
+    unchanged();
     std::cout<<"Title clock earlier/equal/later, 2 changes before validation, notices="<<notices
              <<", text pixels="<<ink<<", declined="<<declined<<", character selection="<<carousel
              <<", Continue="<<continues<<", empty room="<<departed<<", slot unchanged before entry\n";

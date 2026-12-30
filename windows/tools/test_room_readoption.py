@@ -33,11 +33,18 @@ def main():
             install = Path(directory)
             shutil.copytree(package / "assets", install / "assets", copy_function=os.link)
             shutil.copytree(slot, install / "savedata" / SLOT)
+            # A second disposable mount for changes between the two title reads.
+            # Only assets are linked. The native test moves a copy it creates.
+            volume = install / "menu-volume"
+            shutil.copytree(package / "assets", volume / "assets", copy_function=os.link)
             result = subprocess.run([test, install, "--title-clock"], creationflags=subprocess.CREATE_NO_WINDOW,
                                     timeout=480, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             sys.stdout.buffer.write(result.stdout)
             sys.stdout.buffer.flush()
             require(snapshot(slot) == original, "The original completed slot changed")
+            if result.returncode == 0:
+                require(snapshot(volume / "held" / SLOT) == original and not any((volume / "savedata").iterdir()),
+                        "Changed title slot or unexpected new save")
             return result.returncode
 
     for extra in (("--return-fade", package / "decoder"), ()):
