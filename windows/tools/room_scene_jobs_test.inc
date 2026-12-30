@@ -276,6 +276,67 @@ struct NearestWalk {
     }
 };
 
+// Translate clip X by one W in both directions. The two 480-column
+// strips cover [-240,239] and [240,719] at the game's pixel scale.
+struct ActorColumns {
+    int first=720,last=-241;
+    unsigned outside=0;
+};
+ActorColumns MeasureColumns(const ColdRoomActor& actor,const RoomCameraState& shot) {
+    const auto projection=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
+    static thread_local std::vector<std::uint8_t> vram(2*1024*1024);
+    ActorColumns columns;
+    for(int half:{-240,240}) {
+        auto shifted=projection;
+        shifted[4]-=half/240.f;
+        shifted[12]-=half/240.f*shifted[15];
+        std::fill(vram.begin(),vram.end(),0);
+        Check(actor.Draw(shifted,vram,0),"Missing horizontal pose layer");
+        for(int y=0;y<272;++y)for(int x=0;x<480;++x) {
+            const auto* p=vram.data()+4*(x+y*512);
+            if(!p[0]&&!p[1]&&!p[2]&&!p[3])continue;
+            const int column=x+half;
+            columns.first=std::min(columns.first,column);
+            columns.last=std::max(columns.last,column);
+            columns.outside+=column<0 || column>=480;
+        }
+    }
+    Check(columns.first<=columns.last,"Empty horizontal pose layer");
+    return columns;
+}
+
+struct WalkSides {
+    unsigned samples=0,clipped=0,lost=0,adjusted=0;
+    int first=720,last=-241;
+    float previous=0.f,peak=0.f;
+    void Sample(const ColdRoomActor& actor,const RoomCameraState& shot,bool start,unsigned tick) {
+        const auto where=actor.position();
+        const float span=(4400.f+where[1])*std::tan(shot.ViewFov()*3.14159265359f/360.f);
+        if(!start)peak=std::max(peak,136.f*std::abs(shot.lateral-previous)/span);
+        previous=shot.lateral;
+        adjusted+=shot.lateral!=0.f;
+        auto baseline=shot;
+        baseline.lateral=0.f;
+        // Check the cadence used for vertical coverage, plus every
+        // position near a side and every update with a pose correction.
+        const float room=span*240.f/136.f-std::abs(baseline.ViewX()-where[0]);
+        if(!start && tick%47!=0 && room>=660.f && shot.lateral==0.f)return;
+        const auto rendered=MeasureColumns(actor,shot);
+        Check(!rendered.outside,"Walking actor crossed a side edge");
+        const auto before=shot.lateral!=0.f?MeasureColumns(actor,baseline):rendered;
+        ++samples;
+        clipped+=before.outside>0;
+        lost+=before.outside;
+        first=std::min(first,rendered.first);
+        last=std::max(last,rendered.last);
+    }
+    void Report(unsigned scene,const char* lens) const {
+        Check(samples && first>0 && last<479,"Missing walk clearance");
+        std::cout<<"Walk sides "<<scene<<' '<<lens<<' '<<samples<<' '<<clipped<<' '<<lost<<' '
+                 <<first<<' '<<last<<' '<<adjusted<<' '<<int(std::ceil(peak*10.f))<<'\n';
+    }
+};
+
 // Keep a separate continuous run for the first occurrence of each
 // command in this scene. The nearest pose check above has no history.
 struct WalkSequence {
@@ -284,6 +345,7 @@ struct WalkSequence {
     bool active=false;
     unsigned updates=0,frames=0,wide_pan=0,wide_zoom=0,follow_pan=0,follow_zoom=0,rapid=0;
     float previous_z=0,previous_tangent=0,peak=0;
+    WalkSides wide_sides,follow_sides;
 
     void Sample(const ColdRoomActor& actor,bool first,bool away,unsigned command,unsigned tick,
                 const RoomCameraState& normal,const RoomCameraState& close) {
@@ -318,6 +380,8 @@ struct WalkSequence {
         }
         previous_z=follow.ViewZ();
         previous_tangent=tangent;
+        wide_sides.Sample(actor,wide,first,tick);
+        follow_sides.Sample(actor,follow,first,tick);
         if(first || tick%47==0) {
             for(const auto& camera:{wide,follow}) {
                 const auto rows=MeasureRows(actor,camera,true);
@@ -329,6 +393,8 @@ struct WalkSequence {
 
     void Report(unsigned scene) const {
         Check(!commands.empty() && frames>=commands.size()*2 && frames<=2*updates,"Missing motion samples");
+        wide_sides.Report(scene,"wide");
+        follow_sides.Report(scene,"follow");
         std::cout<<"Walk sequence "<<scene<<' '<<commands.size()<<' '<<updates<<' '<<frames<<' '
                  <<wide_pan<<' '<<wide_zoom<<' '<<follow_pan<<' '<<follow_zoom<<' '
                  <<rapid<<' '<<int(std::ceil(peak*10.f))<<'\n';

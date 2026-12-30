@@ -4281,3 +4281,9 @@ Choose Full pose and one of Toro's two camera tests. Each link opens an activity
 The camera followed the root, but Robo's head and Usagi's ears or feet could still pass the edge of the frame. The Windows view now checks the horizontal extent of the mesh used for vertical framing. Each vertex contributes a range for camera X at its own depth. The side adjustment blends back as the character moves inward. Tracking limits, addressable actions and the active motion clock are unchanged.
 
 Two runs checked the same nine moving poses across five destinations with the scene and actor layers together. Moving the projection sideways for measurement exposed 381 actor pixels beyond the earlier viewport in total. The adjusted frames fit those poses. One of them is an especially wide movement during command 1019 in scene 19, when Robo stands at X 2800. The initial test based on root distance missed that example. The comparison also separates this effect from abrupt movement. With Robo and Usagi, looking ahead in the current clip reduced the largest projected change in the side correction from 9.96 to 3.46 pixels. This measures the additional offset, not the total camera speed.
+
+## Side edges during a walk
+
+The scene jobs use two translated projections at the original pixel scale. Together the two strips show columns from −240 through 719. The check covers the same cadence as the height samples, every update with less than 660 units to either side in the earlier projection, and every new lateral adjustment. That last group includes the movement in scene 19, even when the actor's root stays near the centre.
+
+Of 49,320 Wide samples, 10 lost pixels in the earlier projection. Follow lost pixels in 855 of 63,626 samples. All 112,946 adjusted actor layers fit, including the samples where the side correction was zero. Background occlusion is checked separately on the nine matched views.
