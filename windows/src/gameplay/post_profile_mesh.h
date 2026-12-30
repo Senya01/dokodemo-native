@@ -73,6 +73,7 @@ struct RoomMotionEffectSpawn {
     std::array<float,3> position;
 };
 
+struct WalkerBounds;
 class RoomMesh {
   public:
     bool Load(const std::filesystem::path &path, std::string &error, bool build_actor_regions = false);
@@ -93,6 +94,8 @@ class RoomMesh {
               std::vector<uint8_t> &vram, size_t offset, const RoomLighting *lights = nullptr,
               const RoomPoseBlend *blend = nullptr, const RoomJointLayer *layer = nullptr,
               const RoomMaterialVariant* variant = nullptr) const;
+    bool MeasureWalker(WalkerBounds& bounds, const std::array<float,16>& root, unsigned clip, uint32_t time,
+                       const RoomPoseBlend* blend, const RoomJointLayer* layer) const;
     struct BackgroundCache;
     bool DrawBackground(const std::vector<std::pair<unsigned,uint32_t>>& active_clips,
                         const std::array<float,16>& view, std::vector<uint8_t>& vram, size_t offset,

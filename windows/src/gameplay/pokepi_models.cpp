@@ -3,6 +3,7 @@
 // quaternion slerp and the Windows linear approximation for Hermite tracks.
 #include "pokepi_models.h"
 #include "post_profile_mesh.h"
+#include "room_camera.h"
 #include "room_television.h"
 #include "model_formats.hpp"
 #include "pokepi_raster.h"
@@ -691,6 +692,32 @@ void ReadTextures(Reader& reader,std::map<std::string,PokepiTexture>& textures) 
              "duplicate title texture");
     }
 }
+// The room camera and the rasterizer must see the same skinned positions.
+struct VertexTransform {
+    const model::Geometry& geometry;
+    GameMatrix rigid;
+    std::vector<GameMatrix> palette;
+
+    VertexTransform(const Actor& actor,const std::vector<GameMatrix>& world,size_t i)
+        : geometry(actor.model.nodes[i].geometry),rigid(world[i]) {
+        const auto& n = actor.model.nodes[i];
+        if (!n.optionalMatrix.empty()) {
+            GameMatrix local;
+            std::copy_n(n.optionalMatrix.begin(),16,local.begin());
+            rigid = ModelMultiply(rigid, local);
+        }
+        for (const auto& b : geometry.bones) {
+            auto bone = b.idWord & 65535;
+            palette.push_back(ModelMultiply(world.at(bone),actor.inverse.at(bone)));
+        }
+    }
+
+    GameVector4 operator()(size_t j,const GameVector4& vec) const {
+        return geometry.weightRecords.empty() ? ModelTransform(rigid, vec)
+            : Skin(geometry, static_cast<uint32_t>(j), palette, vec);
+    }
+};
+
 bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix& root,
               const GameMatrix& camera,const std::map<std::string,PokepiTexture>& textures,
               const TitleLighting* lights, std::vector<uint8_t>& vram,size_t offset,
@@ -745,26 +772,12 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
                 }
             }
         }
-        GameMatrix rigid = world[i];
-        if (!n.optionalMatrix.empty()) {
-            GameMatrix local;
-            std::copy_n(n.optionalMatrix.begin(), 16, local.begin());
-            rigid = ModelMultiply(rigid, local);
-        }
-        std::vector<GameMatrix> palette;
-        for (const auto &b : g.bones) {
-            auto bone = b.idWord & 65535;
-            palette.push_back(ModelMultiply(world.at(bone), actor.inverse.at(bone)));
-        }
+        const VertexTransform transform(actor,world,i);
         std::vector<PokepiVertex> vertices(g.vertexCount);
         if (environment) reflections.assign(g.vertexCount,{});
         for (size_t j = 0; j < vertices.size(); ++j) {
             auto p = g.positions.at(j);
-            const auto transform = [&](const GameVector4 &vec) {
-                return g.weightRecords.empty() ? ModelTransform(rigid, vec)
-                                               : Skin(g, static_cast<uint32_t>(j), palette, vec);
-            };
-            auto pos = transform({p.x, p.y, p.z, 1});
+            auto pos = transform(j, {p.x, p.y, p.z, 1});
             if (casting) points[j] = pos;
             auto &v = vertices[j];
             v.clip = ModelTransform(camera, pos);
@@ -786,7 +799,7 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
             if ((lights || environment) && !g.normals.empty() && pose[i].material >= 0) {
                 const auto &normal = g.normals.at(j);
                 const auto &material = actor.materials.at(pose[i].material);
-                const auto direction=transform({float(normal[0]),float(normal[1]),float(normal[2]),0});
+                const auto direction=transform(j,{float(normal[0]),float(normal[1]),float(normal[2]),0});
                 if (lights) lights->Shade(v,pos,direction,material,glyphs ? emission : material.emission);
                 if (environment) {
                     // GE environment map mode uses the transformed normal,
@@ -1190,6 +1203,28 @@ static void BlendPose(const Actor &mesh, std::vector<Pose> &pose, const RoomPose
         }
     }
 }
+bool RoomMesh::MeasureWalker(WalkerBounds& bounds, const GameMatrix& root, unsigned clip, uint32_t time,
+                             const RoomPoseBlend* blend, const RoomJointLayer* layer) const try {
+    if (!data_) return false;
+    const auto& mesh = data_->mesh;
+    auto pose = mesh.bind;
+    Animate(pose,mesh.clips.at(clip),time);
+    BlendPose(mesh,pose,blend,layer);
+    std::vector<float> opacity(pose.size());
+    const auto world = WorldMatrices(mesh,pose,root,&opacity);
+    for (size_t i = 0; i < pose.size(); ++i) {
+        if (opacity[i] <= 0 || mesh.faces[i].empty()) continue;
+        const VertexTransform transform(mesh,world,i);
+        const auto& g = transform.geometry;
+        for (size_t j = 0; j < g.vertexCount; ++j) {
+            const auto& p = g.positions.at(j);
+            const auto pos = transform(j,{p.x,p.y,p.z,1});
+            bounds.Include(pos[1],pos[2]);
+        }
+    }
+    return true;
+} catch (const std::exception&) { return false; }
+
 bool RoomMesh::NodeWorld(unsigned node,const std::vector<std::pair<unsigned,uint32_t>>& active,
                          GameMatrix& out, const RoomPoseBlend* blend, const RoomJointLayer* layer) const try {
     if (!data_ || node>=data_->mesh.bind.size()) return false;

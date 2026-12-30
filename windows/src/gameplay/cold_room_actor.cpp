@@ -1,4 +1,5 @@
 #include "cold_room_actor.h"
+#include "room_camera.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -703,6 +704,40 @@ std::array<float,16> ColdRoomActor::World() const {
     const float heading=presentation_pose_ ? Wrap(((*presentation_pose_)[2]+180)*pi/180) : heading_;
     const float angle = Wrap(heading + pi), c = std::cos(angle), s = std::sin(angle);
     return {{c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, xy[0], xy[1], z_, 1}};
+}
+bool ColdRoomActor::FrameCamera(RoomCameraState& camera) const {
+    if (!camera.walk_weight) return true;
+    WalkerBounds bounds(camera.fov);
+    const auto world=World();
+    const RoomJointLayer layer{secondary_nodes_,secondary_clip_,secondary_time_};
+    if (!mesh_.MeasureWalker(bounds,world,clip_,time_,blend_elapsed_<blend_ticks_?&blend_:nullptr,&layer))
+        return false;
+    // Ease toward the visible part of the current motion before a high
+    // step or jump reaches the top of the frame. Only evaluate the clip
+    // already playing. Never step the action or dispatch a motion key.
+    const auto duration = mesh_.Duration(clip_);
+    if (bounds.nearest && (camera.follow || draw_position()[1] < -250.f) &&
+        time_ < duration) {
+        const float eye = camera.ViewZ();
+        const unsigned remaining = blend_ticks_ - std::min(blend_ticks_,blend_elapsed_);
+        for (const unsigned wait : {2u, 4u, 7u, 10u}) {
+            const unsigned advance = 160 * (wait - std::min(remaining,wait));
+            const unsigned next = std::min(duration,time_ + advance);
+            auto lower = layer;
+            if (lower.clip >= 0)
+                lower.time = std::min(mesh_.Duration(lower.clip),lower.time + advance);
+            auto blend = blend_;
+            if (wait < remaining)
+                blend.weight = float(blend_elapsed_ + wait) / blend_ticks_;
+            WalkerBounds ahead(camera.fov);
+            if (!mesh_.MeasureWalker(ahead,world,clip_,next,wait<remaining?&blend:nullptr,&lower))
+                return false;
+            bounds.Anticipate(ahead,eye,wait);
+            if (next == duration) break;
+        }
+    }
+    camera.FitWalker(bounds);
+    return true;
 }
 bool ColdRoomActor::SpeechAnchor(std::array<float,3>& position) const {
     std::array<float,16> node;

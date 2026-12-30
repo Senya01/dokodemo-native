@@ -2212,16 +2212,20 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                     actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
                     return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u,
                     scheduled_camera==2u, scene!=0);
+    if (!scheduled_camera_held && !actor_departed &&
+        !(suspended_actor ? *suspended_actor : actor).FrameCamera(camera))
+        throw std::runtime_error("Unable to frame room actor");
     if (camera.follow!=following_before)
         DepartureEvent("room-camera", {{"follow",int(camera.follow)},{"scene",int(scene)},
-                       {"fov",int(camera.fov)},{"x",int(camera.ViewX())},{"z",int(camera.z)}});
+                       {"fov",int(camera.fov)},{"x",int(camera.ViewX())},{"z",int(camera.z)},
+                       {"view_fov",int(camera.ViewFov())},{"view_z",int(camera.ViewZ())}});
     departure_wide = false;
     const auto* roulette=talk.gift_roulette();
     const bool present=suspended_actor && meeting_mode==MeetingMode::gifts;
     const auto* card_display=card_view && talk.card_phase()!=RoomTalkState::CardPhase::closed
         ? &*card_view : nullptr;
-    auto fov=camera.fov;
-    auto view=RoomCamera(camera.ViewX(),camera.z,fov);
+    auto fov=camera.ViewFov();
+    auto view=RoomCamera(camera.ViewX(),camera.ViewZ(),fov);
     if(card_display) {
         if(!font || actor_departed || secondary_visible)
             throw std::runtime_error("Missing card presentation owner");

@@ -4233,3 +4233,9 @@ Select Toro in scene 17 under Windows framing. The camera comparison and the con
 ## Stable controls on the scene page
 
 The greeting grid stays beside the diagrams when space permits. On narrower screens it stays above them. Toggling the visit details leaves the same buttons under the pointer. The page also highlights the selected gap on keyboard focus.
+
+## Keeping a walking pose in frame
+
+The Windows camera could cut off a walker's feet at the front of the office and the top of a jump elsewhere. For each visible mesh it now uses the same weighted vertices, joint layer and pose blend as the renderer. It pans vertically within the interval that keeps those vertices on screen. If the interval closes it also opens the lens. Short previews of the current animation ease the change without advancing the actor, triggering sounds or choosing the next motion. Conversations take over from the visible pose. This is a Windows presentation adjustment.
+
+Six paired frames from scene 4 and scene 10 covered wide view, follow and the return to wide. The original framing lost the bottom of the feet. They are visible after the change, with the same activity, frame numbers and home returns in each pair. A fixed depth adjustment had left 62 clips in 14,450 samples. An early measurement that reused uncleared depth was discarded. Measuring the current pose fixed the clips but produced some abrupt jumps. Sampling the motion ahead cut changes above four projected pixels from 1,340 to 461 on the same 2,023,868 follow updates. That estimate adds the projected vertical pan and lens change at the actor's depth. It does not measure optical flow or guarantee perfectly smooth motion.
