@@ -4611,3 +4611,7 @@ Find lesson result in the ordinary topic conditions cycles through three measure
 ## Room menu controls after an incomplete run
 
 The page can open without a recorded script run. If a menu check fails, the controls still link to that test and the other available menu results. Sections without measurements remain hidden.
+
+## Inu backup calls
+
+The map identifies unvisited calls in two Inu procedures when their layouts, visit records and history checks agree. The backup needs three refusals. The fresh local history reaches two. The notes do not grant coverage for an unseen call.

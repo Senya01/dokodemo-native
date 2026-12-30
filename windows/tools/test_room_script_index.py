@@ -373,6 +373,20 @@ def check_condition_inputs(data, header, rows, actor, review, layout):
         need(mounted_reader and not marks and not declines, reader)
         before(0x2683, (0x90, 1), (0x80, 3), 0xc2)
         check(positions[0x2683], (0x11, 0x26af), (0x99, 0x2472), (0x90, 0), (0xf6, 0x603103))
+        # The map identifies two helpers by their positions among loaded
+        # procedures, even when the caller view includes unmounted code.
+        starts = (r["code_offset"] for r in rows if r["opcode"] == 0x30)
+        live = [pc for pc, flags in zip(starts, layout, strict=True) if flags & 1024]
+        need(live[54:56] == [0x263c, 0x2676], 0x263c)
+        from package_room_common_topic import retry_question
+        retry_question(data, header, data[HEADER_SIZE:header.pool_start], "INU", 0x2676, 0x29cd)
+        # Only the exhausted loop enters the backup. Its one internal
+        # branch skips the player substitution when a word was found.
+        entries(0x263c, 0x2675, ((0x26af, 0x263c), (0x2655, 0x2660)))
+        entries(0x2678, 0x26ba, ((0x26ab, 0x267d), (0x2683, 0x26af), (0x2697, 0x26a3)))
+        check(positions[0x2676], (0x30, 2), (0x91, 1), 0x85, 0x51, end=0x267d)
+        check(positions[0x2695], 0x23, 0x89, (0x11, 0x26a3), (0x99, 0x2472), 0x84, 0x51,
+              0x87, 0x70, 0x31, (0x21, 0xfd1), (0x91, 1), 0x53, (0x10, 0x267d), end=0x26af)
         check(positions[0x26af], (0x21, 0x263c))
     if actor == "Usagi":
         # The lookup is overwritten by a string assignment. Both paths set

@@ -242,6 +242,31 @@ def link_controllers(root, code, status, owners):
     }
 
 
+def inu_backup_hints(status, run):
+    """Match only unseen calls in the two procedures pinned by the source index."""
+    if not run or status["stale"] or not status["verified_targets"]:
+        return []
+    info = status["programs"].get("Inu")
+    endings = status["contact_endings"].get("Inu")
+    flags = status["topic_conditions"].get("Inu", {}).get("marks", "")
+    if not info or not endings or endings[0][3] or flags.count("H") != 8:
+        return []
+    script = run["script_coverage"]["Inu"]
+    cells, width = script["procedures"], info["digits"]
+    words = [int(cells[i:i+width], 16) for i in range(0, len(cells), width)]
+    owners = [i for i, word in enumerate(words) if word & 1024][54:56]
+    if [words[i] & 4095 for i in owners] != [1024+24, 1024+33]:
+        return []
+    backup, dispatcher = owners
+    calls = script["calls"]
+    if not (re.fullmatch("[46][0-3]{3}", calls[backup]) and re.fullmatch("[89ab][46][0-3]", calls[dispatcher])):
+        return []
+    labels = ("Backup word lookup", "Backup greeting", "Trait question", "Reply after 60 steps")
+    sites = [(backup, n, label) for n, label in enumerate(labels)]
+    sites.append((dispatcher, 2, "Start the backup question"))
+    return [(owner, n, label) for owner, n, label in sites if calls[owner][n] in "04"]
+
+
 def script_totals(programs):
     """Count instruction positions and outcomes independently, once per companion."""
     rows = list(programs.values())
@@ -374,6 +399,7 @@ def build(boot=None, record=RUN, local=None):
                              if status["programs"] else {})
     status["topic_conditions"] = (topic_condition_groups(run["tests"], run["script_coverage"])
                                   if status["programs"] else {})
+    status["inu_backup_hints"] = inu_backup_hints(status, run)
     status["motion_sounds"] = cue_summary(run["tests"]) if status["actor_commands"] else []
     status["calendar_decisions"] = calendar_decisions(run["tests"]) if run and not status["stale"] and status["verified_targets"] else {}
     status["calendar_inputs"] = calendar_inputs(run["tests"]) if status["calendar_decisions"] else {}

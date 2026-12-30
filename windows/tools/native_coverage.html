@@ -6282,6 +6282,7 @@ dialog #close {display:block}
     }
     return true;
   }
+  const inuBackupReason="Source only · Inu needs three distinct refusals. The day and partner checks can supply two. Eight others need flags the loaded Windows script never sets.";
   function siteMap(sections,kind) {
     const multi=kind==="switch", call=kind==="call";
     const panel=multi?"#switches":call?"#calls":"#decisions";
@@ -6387,7 +6388,9 @@ dialog #close {display:block}
           for(let i=0;i<row.calls.length;i++) {
             const value=parseInt(row.calls[i],16), type=value>>2, effect=value&3;
             const state=[empty,"target","other","mixed"][effect];
-            append(row,state,"Call "+count(i+1,row.calls.length)+" · "+sources[type]+" · "+effects[effect]);
+            const hint=state==="open" && row.backupHints?.get(i);
+            append(row,state,"Call "+count(i+1,row.calls.length)+" · "+sources[type]+" · "+effects[effect]
+              +(hint?" · "+hint+" · "+inuBackupReason:""));
             cells[cells.length-1].indirect=type===2;
           }
         } else if(multi) {
@@ -6622,6 +6625,11 @@ dialog #close {display:block}
           calendar:(word>>>26)&3,
           reach:hit===size?"all":hit?"some":loaded?"loaded":"outside"});
       }
+      if(actor==="Inu") for(const [owner,slot,label] of v.inu_backup_hints||[]) {
+        const row=list[owner];
+        row.backupHints??=new Map();
+        row.backupHints.set(slot,label);
+      }
       sections.push({actor,list});
     }
     const returns=["First choice","Second choice","Third choice","Backup"];
@@ -6711,7 +6719,8 @@ dialog #close {display:block}
           const groups=vocabulary.filter((_,k)=>c.retried & (1<<k)).join(", ");
           const source=route+" · "+(c.loaded?"Loaded · "+(paths||"No direct dispatch"):"Outside the conversation runner")
             +(endings?" · Controlled outcomes · "+endings:"")
-            +(groups?" · Retried conversations · "+groups:"");
+            +(groups?" · Retried conversations · "+groups:"")
+            +(c.backupHints?" · "+inuBackupReason:"");
           field.setAttribute("aria-valuenow",i+1);
           field.setAttribute("aria-valuetext",text+" · "+source);
           if(!mark) return;
@@ -6888,7 +6897,9 @@ dialog #close {display:block}
         totals[i]+=n;
         if(n) covered++;
         const detail=fmt(n)+(n===1?" contact":" contacts")+" · "+fmt(commands)+" distinct commands";
-        const note=!n?"No return through the backup in these contacts. The three word controls are separate.":
+        const gaps=label==="Inu" && i===3 && v.inu_backup_hints?.length;
+        const note=!n && gaps?inuBackupReason+" "+gaps+(gaps===1?" unseen call.":" unseen calls."):
+          !n?"No return through the backup in these contacts. The three word controls are separate.":
           i===0?"The selected topic ran to completion.":i===1?"The second subject finished the conversation.":
           why+(i===2?" The third topic finished the conversation.":" The third subject also declined.");
         paths.push({mark:"123B"[i],kind:!n?"gap":i===0?"main":i===3?"prompt":"other",title,detail,note,test});

@@ -7673,6 +7673,29 @@ class DialogueTests(unittest.TestCase):
         self.assertIn(">7/14<", "".join(svg))
         self.assertEqual(sum(int(v) for v in re.findall(r'data-count="(\d+)"', "".join(svg))), 14)
 
+    def test_inu_backup_notes_follow_only_unseen_calls(self):
+        from render_native_coverage import inu_backup_hints
+        status = dict(stale=False, verified_targets=True, programs={"Inu": {"digits": 9}},
+                      contact_endings={"Inu": ((68, 31, 2, 0), 0)}, topic_conditions={"Inu": {"marks": "H"*8}})
+        # One unmounted procedure before the two owners shifts the public ordinals.
+        words = [1025]*54 + [1, 1048, 1057]
+        calls = [""]*55 + ["4000", "960"]
+        run = {"script_coverage": {"Inu": {"procedures": "".join(f"{n:09x}" for n in words), "calls": calls}}}
+
+        def hints():
+            return [(owner, n) for owner, n, _ in inu_backup_hints(status, run)]
+
+        self.assertEqual(hints(), [(55, 0), (55, 1), (55, 2), (55, 3), (56, 2)])
+        calls[-2:] = ["6100", "961"]
+        self.assertEqual(hints(), [(55, 2), (55, 3)])
+        calls[-2:] = ["6132", "961"]
+        self.assertEqual(hints(), [])
+        calls[-2:] = ["0000", "960"]
+        self.assertEqual(hints(), [])
+        calls[-2] = "4000"
+        self.assertEqual(inu_backup_hints(dict(status, stale=True), run), [])
+        self.assertEqual(inu_backup_hints(dict(status, topic_conditions={}), run), [])
+
     def test_badges_count_dispatch_positions_and_distinct_outcomes(self):
         from render_native_coverage import script_totals
         from render_native_status_images import map_badge_svg
