@@ -2533,6 +2533,46 @@ def read_side_replays(actor, found, entries, cameras):
     return fields
 
 
+SPEECH_FIELDS = ("walks", "frames", "overlap", "hidden", "adjusted", "switches", "lifted")
+SPEECH_TRACES = {
+    "Toro": "4119a9b3814c138c5a711969c779552f8734fa4d1f6b921e509af28adaa9b622",
+    "Robo": "f843e4c02806edb4024c19e3a6b52f39a33a83834bd09681337292e331f162b9",
+    "Usagi": "2da7cea9f339f3cd1568e0f1a4ef275a9a8e0b1848f56d0aa4a95f824ac19464",
+    "Inu": "304d1468d866b92adc2b47bd54dd146403b4c1d936a89daa49d0733c9de72f1a",
+    "Kaeru": "e6f7832e5b7661d1d5b8f1d6fa9b9b09ef6709b1f7a62718c0263a2a78674ba6",
+}
+
+
+def pack_walk_speech(motion, lines):
+    views = [(i, mode) for i in range(20) for mode in ("wide", "follow")]
+    require(len(motion) == 20 and len(lines) == len(views), "Incomplete moving speaker checks")
+    fields = {}
+    for (scene, mode), row in zip(views, lines, strict=True):
+        require(row[:2] == (scene, mode) and len(row) == len(SPEECH_FIELDS)+2 and
+                type(row[0]) is int and all(type(v) is int and v >= 0 for v in row[2:]),
+                "Unexpected greeting view")
+        walks, frames, overlap, hidden, adjusted, switches, lifted = row[2:]
+        require(0 < walks == motion[scene]["walks"] and frames == 31 * walks and
+                overlap <= adjusted <= frames and overlap <= hidden <= 480*272*overlap and
+                switches <= frames - walks and lifted <= adjusted, "Inconsistent greeting measurements")
+        for field, value in zip(SPEECH_FIELDS, row[2:], strict=True):
+            fields[f"speech_{scene}_{mode}_{field}"] = value
+    return fields
+
+
+def read_walk_speech(actor, found, cameras):
+    pairs = []
+    for scene, camera in enumerate(cameras):
+        camera["speech"] = {}
+        for lens in ("wide", "follow"):
+            data = {field: found.get(f"speech_{scene}_{lens}_{field}") for field in SPEECH_FIELDS}
+            pairs.append((scene, lens, *data.values()))
+            camera["speech"][lens] = data
+    fields = pack_walk_speech([c["sequence"] for c in cameras], pairs)
+    require(digest(pairs) == SPEECH_TRACES[actor], f"Changed {actor} moving speech trace")
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2600,6 +2640,9 @@ def activity_tables(tests, *, current=True):
             fields.update(read_walk_sides(actor, found, cameras))
             if current or any(k.startswith("side_replay_") for k in found):
                 fields.update(read_side_replays(actor, found, entries, cameras))
+        if current or any(k.startswith("speech_") for k in found):
+            require(cameras and all("sequence" in c for c in cameras), "Speech needs continuous walks")
+            fields.update(read_walk_speech(actor, found, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

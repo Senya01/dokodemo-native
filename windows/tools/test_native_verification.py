@@ -1293,6 +1293,27 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack_greetings({}, greeting_lines(lines))
 
+    def test_speakers_in_motion(self):
+        from native_verification import pack_walk_speech
+        from record_native_run import speech_lines
+
+        motion = [{"walks": 2} for _ in range(20)]
+        rows = [f"Walk speech {scene} {lens} 2 62 3 19 14 2 1"
+                for scene in range(20) for lens in ("wide", "follow")]
+        pairs = speech_lines(["Walk replay 1 wide", *rows])
+        fields = pack_walk_speech(motion, pairs)
+        self.assertEqual(len(fields), 20 * 2 * 7)
+        self.assertEqual(fields["speech_8_follow_hidden"], 19)
+        self.assertEqual(fields["speech_18_wide_switches"], 2)
+        for bad in (pairs[1:], pairs + pairs[:1], pairs[::-1]):
+            with self.assertRaises(ValueError):
+                pack_walk_speech(motion, bad)
+        for i, value in enumerate((True, "left", 3, 61, 15, 2, 63, 61, 15)):
+            row = list(pairs[0])
+            row[i] = value
+            with self.subTest(field=i), self.assertRaises(ValueError):
+                pack_walk_speech(motion, [tuple(row), *pairs[1:]])
+
     def test_side_replay_positions(self):
         from native_verification import pack_side_replays
         from record_native_run import replay_lines

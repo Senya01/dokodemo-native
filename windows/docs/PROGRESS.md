@@ -4329,3 +4329,7 @@ In 11,854 paired end poses the previous layout covered part of the speaker 222 t
 ## What changes as a speaker moves
 
 Each of the 5,927 walks now checks both camera modes at readiness and for the next 30 updates. Across 367,474 panel draws, the previous placement covered the speaker in 6,761 frames. With the new layout the panel stayed visible and clear in every measured frame. The test also tries placing each frame independently. It would have switched sides 170 times. Carrying the chosen side through the gesture prevented all of those switches, lifting the panel in 67 poses. The comparison uses an empty panel on the actor layer to measure occlusion. It does not count these projections as conversations.
+
+## Motion traces by speaker and camera
+
+Each scene records seven counters for each camera. The reader matches walk counts to the motion run and checks each actor’s ordered trace. It rejected 1,400 individual counter changes and five missing groups. Earlier camera results remain readable without acquiring these measurements.
