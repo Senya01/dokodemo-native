@@ -392,6 +392,45 @@ void MixedInput(const std::filesystem::path& directory,const char* path) {
     check(editor.written()==word && editor.reading()==reading,"Wrong mixed prediction after load");
     std::cout<<"Input mixed 2 options 2 cancel 1 committed 1 prefix 1 restored 1 ink 107 103\n";
 }
+void MixedHistory(const std::filesystem::path& directory) {
+    Text error;
+    RoomWordEntry editor;
+    check(editor.Load(directory,error),"Cannot load mixed history keyboard");
+    constexpr unsigned up=0x10,right=0x20,down=0x40,left=0x80,triangle=0x1000,circle=0x2000,square=0x8000;
+    // Hiragana na, katakana fu and da, then lowercase a on the second page.
+    const Text common=prefix+"\x83\x74",typed=common+"\x83\x5f",mapped=common+"\x82\xbe";
+    const Text spelling="\x96\xbc\x83\x74\x83\x5f" "a";
+    editor.Open(0);
+    for(unsigned key:{0u,circle,circle,right,circle,down,down,down,right,right,circle,
+                      left,left,circle,down,circle,right,right,right,right,up,circle,down,circle,triangle})
+        Tap(editor,key);
+    check(editor.composition()==typed+"a" && editor.choosing_candidate() && editor.candidate_count() &&
+          editor.candidate_texts().front()==spelling,"Wrong mixed selection");
+    Tap(editor,circle);
+    // 20D3C maps da and uppercases a. Fu lies outside its first 0x2f codes.
+    check(editor.written()==spelling && editor.reading()==mapped+"A","Changed pre-registration reading");
+    Tap(editor,square);
+    Tap(editor,square);
+    // 20268 applies GAME39 after registration. Its wider range also maps fu.
+    check(editor.phase()==RoomWordEntry::Phase::closed_word &&
+          editor.reading()==prefix+"\x82\xd3\x82\xbe" "A","Wrong lesson reading after DONE");
+
+    RoomWordConversion restored;
+    check(restored.Load(directory.parent_path()/"post-profile",error) &&
+          restored.RestoreHistory(ThroughUtility(editor.SaveHistory())),"Lost mixed history");
+    const auto predict=[&](const Text& query,const Text& expected) {
+        const auto rows=restored.Lookup(query);
+        check(rows && !rows->empty() && rows->front().written==spelling &&
+              rows->front().reading==expected,"Lost a mixed prediction key");
+        check(std::count_if(rows->begin(),rows->end(),[&](const auto& row) {
+            return row.written==spelling;
+        })==1,"Duplicate spelling for a shared prefix");
+    };
+    predict(typed,typed+"a");    // 20A20 learned the unmodified candidate.
+    predict(mapped,mapped+"A"); // 20260 registered the editor reading.
+    predict(common,mapped+"A"); // Recency breaks the tie before deduplication.
+}
+
 void FullPage(const std::filesystem::path& directory,const char* path) {
     const auto font=dokodemo::load_test_font(path);
     TitleRenderer renderer;
@@ -537,6 +576,7 @@ void Saturate() {
 int Run(const std::filesystem::path& directory,const char* font) {
     Alphabet(directory,font);
     MixedInput(directory,font);
+    MixedHistory(directory);
     FullPage(directory,font);
     KeyboardPrediction(directory,font);
     Select(directory,font);

@@ -5067,3 +5067,7 @@ Twelve controlled months exercise the morning and evening questions with both an
 ## A repeated word at school
 
 A previous link decision changes how many words Inu can name. The school can come up after the first spoken word. For one choice there is then nothing left. The other choice must draw and speak a second word. The home offer checks reach nine additional commands in procedure 641, bringing its combined count to 104.
+
+## A mixed reading in the editor
+
+Selecting a spelling, registering the finished word and handing its reading to the lesson use different forms of the text. A keyboard test checks each step and looks up the word again from both prefixes after a history round trip. It retains the original character ranges and does not change the converter.
