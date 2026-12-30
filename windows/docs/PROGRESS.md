@@ -5347,3 +5347,7 @@ A replay uses the ticks of nine requests captured from a local Friends round. At
 ## Toro’s noon question
 
 The first interview provides the work and school answers. A controlled noon selection checks both follow-ups, response labels and returns. Its 90 distinct commands combine with the other paths to cover all 99 in this procedure. The turn skips earlier scheduling checks.
+
+## Two responses to a learned name
+
+Two lessons make a positive lookup possible in procedure 1211. The test selects the catalogue using key 200, checks both uses of the same word and plays each response through return. The day 13 visit itself is a separate test.

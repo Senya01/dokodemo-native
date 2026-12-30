@@ -696,6 +696,73 @@ void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Robo contest returned "<<matches<<'\n';
 }
+// Start at the key-200 selector. The day and earlier visit are outside
+// this test. Consuming six direct rows brings row 86 into the eight
+// candidates for the first time.
+void InuLastCatalogWord(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                        const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                        ObservedProgram& seen) {
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::inu)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,4,"Inu final key-200 entry");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<14;++n) {
+        choice=events.SelectCatalogTopic(200,false,draws);
+        const auto& rows=choice.eligible_rows;
+        Check(choice.selected_row && (std::find(rows.begin(),rows.end(),86u)!=rows.end())==(n>=6),
+              "Wrong candidate window for Inu's final key-200 entry");
+        if(choice.selected_row==86) break;
+    }
+    Check(choice.selected_row==86 && choice.topic_pc==0x54a53,"Missing Inu catalog row 86");
+
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    const Answers other{15,1},match{15,3};
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,16,&other);
+    capacity_test::Lesson(state->talk,state->body,font,1,164,false,16,&match);
+    auto& words=state->talk.vocabulary();
+    words.BeginConversation();
+    Check(words.FieldInt(163,7)==32768 && words.FieldInt(163,8)==2 && (words.FieldInt(163,12)&6) &&
+          words.FieldInt(164,7)==32768 && words.FieldInt(164,8)==1 && (words.FieldInt(164,12)&6) &&
+          words.FieldText(163,1)!=words.FieldText(164,1) &&
+          !words.MatchesPredicate(163,0x820c) && words.MatchesPredicate(164,0x820c) &&
+          words.CountMatches(0x820c)==1,"Wrong Inu lesson subtype or rating");
+
+    for(unsigned draw:{0u,1u}) {
+        auto visit=std::make_unique<gameplay::RoomTalkState>(state->talk);
+        const auto trace=talk_sweep::Track(*visit,true);
+        Counts totals;
+        Paths path{Draws::zero,false,true};
+        TopicProbe probe;
+        probe.draws[0x931b]={1,0,0,talk_sweep::Kind::lookup};
+        probe.draws[0x984a]={2,draw};
+        RunPath(std::move(*visit),state->body,font,3,0,*choice.selected_row,*choice.topic_pc,
+                path,{},totals,&choice,nullptr,&probe);
+        Check(totals.direct==1 && !totals.accepted && probe.options.empty() &&
+              probe.draws.at(0x931b).used==1 && probe.draws.at(0x984a).used==1 &&
+              PromptReturns(*trace,3,1,false)==Answers{0x54ab4} &&
+              probe.messages.count(0x9852)==draw && probe.messages.count(0x9861)==1-draw &&
+              probe.messages.count(0x54c52) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x54c6c && step.opcode==0x31;
+              }),"Inu missed the learned-word response or the catalog return");
+        probe.Expect(0x54acd,std::string(words.FieldText(0,1)));
+        probe.Expect(0x54c09,std::string(words.FieldText(600,1)));
+        probe.Expect(0x54c34,std::string(words.FieldText(0,1)));
+        const auto mention=[&](unsigned site,unsigned control) {
+            const auto& used=probe.operands.at(site);
+            Check(used.size()==1 && used.front().row==164 && used.front().field==1 &&
+                  used.front().local==1 && used.front().control_pc==control &&
+                  probe.messages.at(site).substr(used.front().offset,used.front().length)==words.FieldText(164,1),
+                  "Inu did not reuse the matching spelling");
+        };
+        mention(0x54b5b,0x54b5e);
+        mention(0x54c34,0x54c3e);
+        RecordProgram(seen,*trace);
+    }
+}
+
 // On day 13, a liked word with a confirmed first trait opens a choice
 // between an existing word and the one the player taught Inu.
 void InuDayThirteen(const std::filesystem::path& dir,const ReturnedVisit& state,
