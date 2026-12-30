@@ -388,11 +388,29 @@ struct TravelWindow {
 
 unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                          const recovered::PackageView& font,recovered::RngNativeOwner& rng,
-                         unsigned period,unsigned species,const VisitList& wanted,TravelWindow* window=nullptr) {
-    const bool home=wanted.empty();
+                         unsigned period,unsigned species,const VisitList& wanted,TravelWindow* window=nullptr,
+                         unsigned refrigerator=0) {
+    const bool home=wanted.empty() && !refrigerator;
     const auto previous=talk.contact_location().scene;
     Check(bool(previous)==home,"Unexpected scene before outing");
     const auto row=home ? talk.outing_descriptor().value().word : 0u;
+    gameplay::RoomObjectMotions objects;
+    bool interrupted=false,closed=false,gesture=false;
+    if(refrigerator) {
+        Check(species && body.RequestRoomControl(refrigerator),"Missing refrigerator action after return");
+        for(unsigned i=0;i<2000;++i) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(body.scene_pair_requested()==4) break;
+        }
+        Check(body.scene_pair_requested()==4 && body.command()==refrigerator+1,"Missing open door");
+        objects.Select(4);
+        // Post the next outing in the opening motion or in the unlocked loop.
+        const bool early=refrigerator==168;
+        for(unsigned i=0;i<(early?12u:68u);++i)
+            Check(body.Advance() && body.scene_pair_requested()<0,"Door closed before outing");
+        Check(body.source_flag25a()==early && body.source_field5c()==1 && !body.command_ready(),
+              "Wrong refrigerator interruption window");
+    }
     Check(talk.has_named_outings() ? talk.BeginNamedOuting(period,home,rng)
                                     : home ? talk.BeginOutingReturn() : talk.BeginOuting(period),
           "Could not start the return or the manual visit");
@@ -402,6 +420,15 @@ unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& 
     OutboundChecks outbound{species};
     for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
         if(!body.Advance()) throw std::runtime_error(body.error());
+        if(refrigerator) {
+            talk.SetOutingActorFlags(body.source_field5c(),body.source_flag25a());
+            if(const auto pair=body.scene_pair_requested();pair>=0) {
+                Check(interrupted && !closed && pair==5 && body.command()==refrigerator+1,
+                      "Outing bypassed the refrigerator cleanup tail");
+                objects.Select(unsigned(pair));
+                closed=true;
+            }
+        }
         if(arrived) speech.Observe(talk,home);
         if(const auto n=talk.random_requested()) {
             Check(*n>0,"Empty shuffle range");
@@ -439,7 +466,22 @@ unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& 
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Revisit frontier "+std::to_string(*pc));
         if(!home) outbound.Observe(talk,tick);
         else (void)talk.TakeOutingWipe();
-        if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported return visit motion");
+        if(refrigerator && talk.TakeOutingInterrupt()) {
+            Check(!interrupted && !body.source_flag25a() && body.InterruptCommand(),
+                  "Early or duplicate outing interruption");
+            interrupted=true;
+        }
+        if(auto cmd=talk.actor_command()) {
+            if(refrigerator) {
+                std::vector<std::pair<unsigned,std::uint32_t>> clips;
+                objects.Append(clips);
+                Check(!gesture && *cmd==41 && closed && body.command_ready() &&
+                      std::any_of(clips.begin(),clips.end(),[](auto clip){return clip.first==15;}),
+                      "Outing gesture replaced the actor before the refrigerator closed");
+                gesture=true;
+            }
+            Check(body.Request(*cmd),"Unsupported return visit motion");
+        }
         body.SetMood(talk.mood());
         if(auto request=talk.outing_scene_request()) {
             if(*request) {
@@ -455,6 +497,7 @@ unsigned DriveTravelMenu(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& 
     }
     Check(confirmed!=home && arrived==(home || scene!=0) && talk.finished() && talk.ordinary_source_return() &&
           talk.contact_location().scene==scene,"Visit did not finish in the expected place");
+    if(refrigerator) Check(gesture,"Missing outing gesture after refrigerator cleanup");
     if(arrived) speech.Complete(home);
     if(!home) outbound.Complete(arrived);
     if(home) Check(!(talk.vocabulary().FieldInt(row,11)&4),"Travel flag stayed set on return");
@@ -579,6 +622,11 @@ void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
     gameplay::ColdRoomActor companion;
     initialize(live,companion,2,12);
     const auto journal=VisitAllPlaces(live,companion,font,actor,rng,true);
+    // Use the live homecoming, with its earned destinations and learned words.
+    // The empty preference list chooses the final row to stay home.
+    if(actor) for(const auto command:{168u,171u})
+        Check(!DriveTravelMenu(live,companion,font,rng,4,actor,{},nullptr,command),
+              "Cancelling the next outing left home");
     const auto [learned,places_to_visit,flags]=VisitAllPlaces(talk,body,font,actor,rng);
     Check(journal.mask==flags,"Live and editor tours did not earn the same places");
     gameplay::RoomTalkState restored;

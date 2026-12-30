@@ -4903,3 +4903,7 @@ The local introduction sets the existing visitor flag that skips a later draw. T
 ## A visitor repeats a short or long reply
 
 The visitor checks render a short reply and an eight-kana reply for Robo, Usagi, Inu and Kaeru. They compare the glyphs and line breaks in the resident's report and at the next visit.
+
+## The refrigerator before the next outing
+
+Four companions could replace a running refrigerator action with the first outing gesture, skipping the close. A locked action now finishes before the prompt. An interruptible action sends one request and waits for the cleanup tail. Each test visits 14 places, starts both refrigerator actions in the returned room and checks the door command before the gesture and cancellation.

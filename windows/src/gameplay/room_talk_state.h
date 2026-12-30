@@ -546,7 +546,7 @@ private:
         std::string title, label, description;
     };
     struct NamedOutingMessage { unsigned site; std::string pattern; };
-    enum class NamedOutingStage { inactive, prompt, menu, answer, depart, walk, prepared, prepare_return,
+    enum class NamedOutingStage { inactive, wait_prompt, prompt, menu, answer, depart, walk, prepared, prepare_return,
                                   scene_request, build_signs, enter, arrived, finish };
     NamedOutingStage named_outing_stage_=NamedOutingStage::inactive;
     struct TravelCaller {

@@ -1494,7 +1494,19 @@ void RoomTalkState::AdvanceNamedOuting(recovered::RngNativeOwner& rng,bool actor
         return label;
     };
     switch(named_outing_stage_) {
+    case NamedOutingStage::wait_prompt:
+        if(!actor_ready) return;
+        named_outing_stage_=NamedOutingStage::prompt;
+        [[fallthrough]];
     case NamedOutingStage::prompt: {
+        // The first prompt gesture replaces the current ASC. Respect GAME45
+        // and let GAME26 run the cleanup tail once, including the door close.
+        if(!actor_ready && outing_locked_) return;
+        if(!actor_ready && outing_interrupt_) {
+            outing_interrupt_requested_=true;
+            named_outing_stage_=NamedOutingStage::wait_prompt;
+            return;
+        }
         // NOU indexes the last MSG in the refusal and the first MSG before
         // SELECT. Run their owning procedures, including waits and motions.
         const bool empty=named_outing_options_.empty();
