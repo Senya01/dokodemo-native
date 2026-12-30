@@ -167,6 +167,8 @@ void CheckFollowEdges() {
                     Check(eye==camera.x,"Visible walk needlessly moved the camera");
             }
             Check(side*(camera.ViewX()-camera.x)>200.f,"Follow edge never reached");
+            const float wide_span=(4400.f+goal[1])*std::tan(3.14159265359f/12.f)*240.f/136.f;
+            const float edge=side*(destination[0]-wide_span+544.f);
             const auto eye=camera.ViewX();
             for (bool pair:{false,true}) {
                 auto talk=camera;
@@ -176,12 +178,15 @@ void CheckFollowEdges() {
                 Check(talk.ViewX()==talk.x,"Dialogue still using the follow correction");
                 talk.Move(goal,false,true,false,true);
                 for(unsigned n=0;n<40;++n) talk.Move(goal,false,false,false,true);
-                Check(talk.mode==RoomCameraState::Mode::wide && talk.ViewX()==talk.x,
-                      "Returning from the edge did not restore the wide view");
+                Check(talk.mode==RoomCameraState::Mode::wide && std::abs(talk.ViewX()-edge)<.002f,
+                      "Camera dropped the walker at the end of the return");
             }
             camera.SetFollow(false);
             camera.Move(goal,false,false,false,true);
-            Check(camera.ViewX()==side*2500.f,"Follow offset leaked into wide mode");
+            Check(camera.x==side*2500.f && std::abs(camera.ViewX()-edge)<.002f,
+                  "Wide framing diverged from the tracked point");
+            camera.Move(goal,true,false,false,true);
+            Check(std::abs(camera.ViewX()-edge)<.002f,"Talk started outside the wide frame");
         }
     }
 }
@@ -241,7 +246,12 @@ struct ActivityCameras {
         }
         const float span=(4400.f+y)*std::tan(3.14159265359f/20.f)*240.f/136.f;
         const float distance=std::abs(x-zoom);
-        Check(wide.ViewX()==wide.x && std::abs(x-follow.ViewX())+480.f<=span+.002f,
+        const float normal_span=(4400.f+y)*std::tan(3.14159265359f/12.f)*240.f/136.f;
+        const float correction=std::max(0.f,std::abs(x-normal)+544.f-normal_span);
+        Check(std::abs(x-wide.ViewX())+544.f<=normal_span+.002f &&
+              std::abs(std::abs(wide.ViewX()-normal)-correction)<.002f,
+              "Activity wide framing diverged");
+        Check(std::abs(x-follow.ViewX())+480.f<=span+.002f,
               "Activity framing lost its margin");
         Check(std::abs(std::abs(follow.ViewX()-zoom)-std::max(0.f,distance+480.f-span))<.002f,
               "Activity framing changed more than needed");

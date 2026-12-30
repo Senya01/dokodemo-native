@@ -4157,3 +4157,7 @@ Each grid has 20 scenes per companion. A square shows whether the test ever cros
 ## Follow view at the end of a walk
 
 In the festival scene the camera could stop before the companion reached the last stall. With follow enabled only a small part of Toro remained visible. The Windows view now reserves 480 world units on each side of the actor origin. This is a framing approximation. The original follow position, movement path and angle are unchanged. Conversations start at the visible position. Headless checks covered both directions, both dialogue modes and the return to wide view. In ten endpoint renders across scenes 13 and 17 the rightmost actor pixel was at most 474 of 479. At this step all ten matching wide renders stayed byte identical. The rabbit still reached the right edge in two of those wide renders.
+
+## Wide view and dialogue return
+
+An off-axis rendering of the two wide views showed 63 pixels beyond the last column at the festival and 28 at the stores, all on the rabbit. Reusing the close margin still lost one pixel. Wide framing now allows 544 world units and the view adjusts gradually as a conversation ends. This Windows adjustment leaves the original track, timing and scene boundaries in place. The ten wide endpoint renders now end at column 473 or earlier. All ten follow renders still match the prior fix byte for byte. The first combined test request stopped before execution because it lacked two helper targets. Building both helpers allowed the five scene checks, five delivery checks and the out-and-back test to pass.

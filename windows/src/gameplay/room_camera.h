@@ -7,6 +7,17 @@
 
 namespace dokodemo::gameplay {
 
+inline std::array<float,16> RoomCamera(float x, float z, float fov, float distance=4400.f) {
+    // BOOT 7E28 / 80E4 / 8140. Source world uses Z up and the camera
+    // looks toward positive Y. These are projection * view in column order.
+    const float fy = 1.f / std::tan(fov * 3.14159265358979323846f / 360.f);
+    const float fx = fy * 272.f / 480.f;
+    const float near_z = 100.f, far_z = 10400.f;
+    const float z_scale = (far_z + near_z) / (far_z - near_z);
+    const float z_shift = -2.f * far_z * near_z / (far_z - near_z);
+    return {fx, 0, 0, 0, 0, 0, z_scale, 1, 0, fy, 0, 0, -x * fx, -z * fy, distance * z_scale + z_shift, distance};
+}
+
 struct RoomCameraState {
     float x = 0, z = 980, fov = 30;
     float from_x = 0, from_z = 0, from_fov = 0, target_fov = 0, ratio = 0;
@@ -18,17 +29,27 @@ struct RoomCameraState {
     bool follow = false, first_sample = false;
     unsigned room_motion = 0;
 
-    // Keep the source tracker independent of screen framing. At a long
-    // walk's endpoint its hard stop can leave even the actor origin outside
-    // the Windows viewport. Reserve 480 world units on the near side of the
-    // frame for the widest walking pose, including the rabbit's forward foot.
-    float follow_view_x = 0;
-    float ViewX() const { return mode == Mode::following ? follow_view_x : x; }
+    float framing = 0;
+    float ViewX() const { return x + framing; }
+
+    void FrameWalker(const std::array<float,2>& point) {
+        framing = 0.f;
+        if (mode == Mode::approaching || mode == Mode::close) return;
+        // The Windows projection can lose a walker past the track limit.
+        // Leave room for the foot closest to the camera. Its projected
+        // width relative to the origin increases at the wider angle.
+        // These margins are presentation choices measured at 18 and 30
+        // degrees. Interpolate through the return from a conversation.
+        const float margin = 480.f + 64.f * std::clamp((fov - 18.f) / 12.f, 0.f, 1.f);
+        const float half_width = (4400.f + point[1]) * std::tan(fov * 3.14159265359f / 360.f) * (240.f / 136.f);
+        const float travel = std::max(0.f, half_width - margin);
+        framing = std::clamp(x, point[0] - travel, point[0] + travel) - x;
+    }
 
     void SetFollow(bool active) {
         if (active == follow) return; // NEKO 206D, ROBO 206E, others 2083.
         follow = active;
-        follow_view_x = x;
+        framing = 0.f;
         // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
         // full weight (8110). The actor target is 600 high (94DC).
         first_sample = true;
@@ -112,9 +133,6 @@ struct RoomCameraState {
                                                         4400.f*std::sqrt(fov*pi/180.f*.5f)));
             const float target = HorizontalTarget(point[0],away,padding);
             x = std::floor(snap ? target : .95f*x + .05f*target); // 8578..8624
-            const float half_width = (4400.f + point[1]) * std::tan(fov * pi / 360.f) * (240.f / 136.f);
-            const float travel = std::max(0.f, half_width - 480.f);
-            follow_view_x = std::clamp(x, point[0] - travel, point[0] + travel);
         } else if (mode == Mode::wide) {
             // 80F0 -> 7CB8 -> 7C3C selects the scene limits on every
             // update, including the ones after the first full-weight sample.
@@ -149,6 +167,7 @@ struct RoomCameraState {
             // can leave the pair ten units off centre indefinitely.
             x = std::floor(.95f * x + .05f * subject_x);
         }
+        FrameWalker(point);
     }
 };
 

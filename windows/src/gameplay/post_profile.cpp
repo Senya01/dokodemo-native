@@ -226,17 +226,6 @@ std::string DecorationName(unsigned id) {
     return "season" + (season.size() < 2 ? std::string("0") : std::string()) + season;
 }
 
-Matrix RoomCamera(float x, float z, float fov, float distance=4400.f) {
-    // BOOT 7E28 / 80E4 / 8140. Source world uses Z up and the camera
-    // looks toward positive Y. These are projection * view in column order.
-    const float fy = 1.f / std::tan(fov * 3.14159265358979323846f / 360.f);
-    const float fx = fy * 272.f / 480.f;
-    const float near_z = 100.f, far_z = 10400.f;
-    const float z_scale = (far_z + near_z) / (far_z - near_z);
-    const float z_shift = -2.f * far_z * near_z / (far_z - near_z);
-    return {fx, 0, 0, 0, 0, 0, z_scale, 1, 0, fy, 0, 0, -x * fx, -z * fy, distance * z_scale + z_shift, distance};
-}
-
 } // namespace
 
 struct PostProfile::Data {
