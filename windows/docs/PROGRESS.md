@@ -4177,3 +4177,7 @@ The journal binds each set of 20 movement summaries to the two endpoints in both
 ## Inspecting the corrected view
 
 In the activity map, select Windows framing and switch between Wide and Follow. Each square counts camera adjustments in one scene. A gold square indicates that the actor origin would have left the unadjusted follow view. The endpoint controls open the measured rectangles in scenes 13 and 17. These rectangles describe the actor pixels that changed against a fixed background. They do not predict the bounds of every pose. The view and keyboard controls were checked at 25 widths.
+
+## Windows camera squares in the README
+
+The Windows framing strip uses scene order 0 to 19. Each square shows which camera applied an adjustment at least once. In the controlled activities 89 companion and scene pairs needed no changes. One used follow adjustments alone and ten used both views. The strip also reports the closest measured right edge from twenty rendered samples. These measurements do not add new completion credits.

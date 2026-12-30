@@ -119,7 +119,8 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
         panel = cols*step + 2*padding
         accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM",
                     "mood-times": ("same", "ready", "approach", "both"),
-                    "wide-limit": "NWEB", "follow-limit": "NWEB", "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+                    "wide-limit": "NWEB", "follow-limit": "NWEB", "walk-frame": "NWFB",
+                    "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -638,6 +639,32 @@ def map_svg(data: dict) -> str:
             note = "Scenes 0–19 per companion. A colour shows which limits the actor passed. Totals count updates beyond either limit."
             svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
+            if all("framing" in t for bank in rows.values() for t in bank["cameras"]):
+                palette = {"N": ("#39b873", "Unchanged"), "W": ("#ce99ec", "Wide only"),
+                           "F": ("#7abfff", "Follow only"), "B": ("#efbe60", "Both")}
+                marks = {}
+                wide_moves, follow_moves = 0, 0
+                clearance = []
+                for actor in grid:
+                    marks[actor] = ""
+                    for sample in rows[actor]["cameras"]:
+                        frame = sample["framing"]
+                        wide_moves += frame["wide_moves"]
+                        follow_moves += frame["follow_moves"]
+                        marks[actor] += "NWFB"[bool(frame["wide_moves"]) + 2*bool(frame["follow_moves"])]
+                        for mode in ("wide", "follow"):
+                            if mode in frame:
+                                clearance.append(479 - frame[mode]["right"])
+                cells = "".join(marks.values())
+                legend = [(color, f"{label}  {cells.count(kind)}")
+                          for kind, (color, label) in palette.items() if kind in cells]
+                label = f"Windows framing    Wide  {wide_moves:,}    Follow  {follow_moves:,}"
+                top = section(bottom+18, label, legend)
+                bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, "walk-frame")
+                note = ("Scenes 0–19. Colour shows which cameras adjusted. "
+                        f"{len(clearance)} endpoint frames in scenes 13 and 17 kept at least {min(clearance)} px on the right.")
+                svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+                bottom += 19
     if verification.get("run") and not progress["stale"]:
         from native_verification import attention_contacts
         contacts = attention_contacts(verification["run"]["tests"], current=False)
