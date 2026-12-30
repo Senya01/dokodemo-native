@@ -5183,3 +5183,7 @@ Toro’s eight choices at 0x4A89 require more than eleven physical lines when wr
 ## The third archived date
 
 The guide covered 41 of the 221 solid date pixels in the final row. Moving its two backing layers down by five pixels leaves the legends in place. The regression compares identical dates for every companion, checks the archived picture and verifies that replacing the current resident leaves the stored entries intact.
+
+## Usagi’s letter to Toro
+
+The same diary caption occupies 224 and 250 pixels with the two tested names. Both fit the 266-pixel space. The regression checks the displayed sender, all expected strokes and the surrounding picture when changing the nickname.

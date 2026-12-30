@@ -287,6 +287,111 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
             profile.bytes().end(),clean.bytes().begin()+base+28*size),"Diary overran the current rows");
 }
 
+// Event 7, Usagi writing to Toro. Use two names accepted by the title
+// picker and the released descriptor, including its whole body and photo.
+void LetterCaption(const std::filesystem::path& game, const RetailSaveProfile& clean,
+                   RoomNotebookDiary& diary, RoomMemoriesRenderer& renderer,
+                   const dokodemo::recovered::PackageView& font) {
+    constexpr unsigned id=131;
+    const auto media=game/"assets/game/post-profile";
+    const auto entry=calendar_diary_checks::ReadCatalog(media,0).rows.at(id);
+    Require(entry.key==0x500002,"Missing Usagi letter to Toro");
+    const auto profile=clean.ReadProfile();
+    std::string error;
+    NicknameEditor keys;
+    if(!keys.Load(game/"assets/game/title",error)) throw std::runtime_error(error);
+    const auto tap=[&](unsigned key) {
+        keys.Step(key);
+        for(unsigned n=0;n<10;++n) keys.Step(0);
+    };
+    // Each number denotes a title key group times ten plus a cell
+    // on its first row. Return the bytes accepted by the picker.
+    const auto name=[&](bool nickname,const std::vector<unsigned>& cells) {
+        if(nickname) keys.Open(2,0);
+        else keys.OpenPlayer(0);
+        tap(0);
+        for(unsigned n=0;n<4 && !keys.text().empty();++n) tap(0x4000);
+        unsigned row=1,col=1;
+        for(const auto cell:cells) {
+            const unsigned r=cell/10/3,c=cell/10%3;
+            while(row<r) { tap(0x40); ++row; }
+            while(row>r) { tap(0x10); --row; }
+            while(col<c) { tap(0x20); ++col; }
+            while(col>c) { tap(0x80); --col; }
+            tap(0x2000);
+            for(unsigned x=0;x<cell%10;++x) tap(0x20);
+            tap(0x2000);
+        }
+        tap(0x8000); tap(0x8000);
+        Require(keys.result() && keys.result()->size()==2*cells.size(),"Wrong title name length");
+        return *keys.result();
+    };
+    const auto sender_player=name(false,{20,12,80,14}); // Sakurako
+    RoomVocabulary words;
+    RoomMessages clean_messages;
+    if(!words.Load(media,profile,error)) throw std::runtime_error(error);
+    dokodemo::recovered::RngNativeOwner rng;
+    rng.ImportCurrentState64(1,1,"letter caption");
+    words.SetCalendarMinute(calendar_diary_checks::Minute(11,21));
+    words.StartActorScript(0,&rng);
+    if(!clean_messages.LoadDiary(media,0,profile.packed_birthday,words,error))
+        throw std::runtime_error(error);
+    unsigned total_lost=0,total_outside=0;
+    const auto capture=[&](const std::string& nick) {
+        auto messages=clean_messages;
+        diary.Restore(clean);
+        Require(diary.RecordFirstDay(messages,rng,profile.player.text(),2026,11,18),"Missing first day");
+        messages.Clear();
+        Require(messages.RecordScheduledDiary(id,entry.text,0x500000,
+                {words,rng,profile.nickname.text(),profile.player.text(),{},nick,sender_player}) &&
+                diary.RecordToday(id,messages.DiaryText(),2026,11,21),"Missing letter entry");
+        diary.Open(0,2026,11,21,19);
+        diary.Step(0);
+        Require(diary.page_has_content() && diary.row_index()==1 && diary.page().photo==int(id),
+                "Wrong evening page for the return letter");
+        const auto text=messages.DiaryText();
+        const auto first=text.find('\n');
+        Require(first!=text.npos && text.substr(0,first).find(sender_player)!=text.npos,
+                "Missing previous player on first line");
+        const auto second=text.substr(first+1);
+        const auto line=second.substr(0,second.find('\n'));
+        Require(line.size()==24+nick.size() && line.substr(0,nick.size())==nick,
+                "Previous nickname changed or the letter lost its suffix");
+        Bytes frame(0x200000),mask(512*272*4);
+        Require(renderer.DrawDiary(diary,font,frame,0),"Cannot draw Usagi letter");
+        DrawUiText(line,42,216,font,mask,0,{255,255,255});
+        unsigned opaque=0,lost=0,outside=0;
+        for(int y=216;y<232;++y) for(int x=42;x<480;++x) {
+            const auto p=4*(512*y+x);
+            if(mask[p] && x>=308) ++outside;
+            if(mask[p]!=255) continue;
+            ++opaque;
+            if(frame[p]!=253 || frame[p+1]!=253 || frame[p+2]!=253) ++lost;
+        }
+        std::cout<<"Usagi letter Toro 131 nickname "<<nick.size()/2<<" width "<<MeasureUiText(nick,font)
+                 <<" line width "<<MeasureUiText(line,font)<<" available 266 strokes "<<opaque
+                 <<" missing "<<lost<<" ink outside photo "<<outside<<'\n';
+        Require(opaque!=0,"No visible letter stroke reference");
+        total_lost+=lost;
+        total_outside+=outside;
+        return frame;
+    };
+    const auto brief=capture(name(true,{51,40}));       // Hina
+    const auto full=capture(name(true,{51,60,100,81})); // Himawari
+    // ENIKKI 78 places the 272x204 photograph at (36,29). Node 94
+    // starts at (42,198). Only the second white caption may change.
+    unsigned changed=0,escaped=0;
+    for(int y=0;y<272;++y) for(int x=0;x<480;++x) {
+        const auto p=4*(512*y+x);
+        if(std::equal(brief.begin()+p,brief.begin()+p+3,full.begin()+p)) continue;
+        ++changed;
+        if(x<42 || x>=308 || y<216 || y>=232) ++escaped;
+    }
+    std::cout<<"Usagi letter Toro 131 changed "<<changed<<" outside photo caption "<<escaped<<std::endl;
+    Require(!total_lost && !total_outside,"Letter caption obscured or outside photograph");
+    Require(changed && !escaped,"The sender nickname changed pixels outside its photo caption");
+}
+
 int Test(const std::filesystem::path& game) {
     constexpr unsigned counts[]{135,136,136,138,135};
     // SHA-256 of the 110 by 80 pixel rectangle at (16,32) in descriptor order.
@@ -319,6 +424,7 @@ int Test(const std::filesystem::path& game) {
         RoomNotebookDiary diary;
         if(!diary.Load(directory,error,actor)) throw std::runtime_error(error);
         Pages(diary,clean,actor,renderer,font);
+        if(!actor) LetterCaption(game,clean,diary,renderer,font);
 
         // CB2A positions the current diary photograph independently of the archive.
         std::array<int,4> px{},py{};
