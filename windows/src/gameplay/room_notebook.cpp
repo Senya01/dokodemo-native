@@ -207,5 +207,9 @@ void RoomNotebook::Step(std::uint32_t buttons,bool fade_complete) {
         phase_=Phase::closing; effects_.push_back(5); effects_.push_back(12);
     }
     scroll_+=(target_scroll_-scroll_)*.125f;
+    // The footer occupies the seventh row of the paper. Keep the
+    // highlight above the controls even on wraps and fast repeats.
+    const float top=22.f*selected_;
+    scroll_=std::clamp(scroll_,top-5.f*22.f,top);
 }
 }

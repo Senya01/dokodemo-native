@@ -160,6 +160,45 @@ void CheckVocabularyCapacity(gameplay::RoomTalkState& talk,gameplay::ColdRoomAct
               field(refilled,row,6)==(i ? (0x20000000u|(start+time)) : (0x30000000u|(start+437))),
               "Unrelated word changed during replacement or reload");
     }
+    // The two replacement lessons now have distinct dates. The oldest
+    // entry is still row 163 and the most recent registration is row 165.
+    gameplay::RoomNotebook memo;
+    memo.Open(v,0);
+    memo.Step(0);
+    memo.Step(0x80);
+    Check(memo.list_ready() && memo.tab()==13 && memo.count()==437 &&
+          memo.selected_item()->row==165,"Wrong newest lesson in the full memo");
+    unsigned visible=0;
+    const auto focused=[&](unsigned index) {
+        ++visible;
+        const float y=22.f*index-memo.scroll();
+        Check(memo.selection()==index && y>=0.f && y+22.f<=132.f,
+              "Selected word left the visible paper");
+    };
+    memo.Step(0x10);
+    focused(436);
+    Check(memo.selected_item()->row==163,"Up did not wrap to the oldest lesson");
+    for(bool up:{true,false}) {
+        memo.Step(0);
+        unsigned index=up?436u:0u;
+        for(unsigned n=0;n<890;++n) {
+            memo.Step(up?0x10:0x40);
+            if(!n || (n>=10 && n%2==0)) {
+                if(up && index) --index;
+                if(!up && index<436) ++index;
+            }
+            focused(index);
+        }
+    }
+    memo.Step(0);
+    memo.Step(0x40);
+    focused(0);
+    memo.Step(0x2000);
+    for(unsigned n=0;n<10;++n) memo.Step(0);
+    focused(0);
+    Check(memo.actions_ready() && memo.selected_item()->row==165,
+          "The wrapped word lost focus on opening its actions");
+    std::cout<<"Visible focus memo actor "<<actor<<" rows "<<memo.count()<<" probes "<<visible<<" row "<<memo.selected_item()->row<<std::endl;
     std::cout<<"Dictionary "<<actor<<" lessons 439 answers 1319 capacity 437 recent 163 replacement 164"
                " cancel 165 cleared 19 flags 11 reuse 165 snapshots 6\n";
 }

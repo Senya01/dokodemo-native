@@ -4523,3 +4523,7 @@ Choosing katakana used to turn the Latin keys lowercase while the picker still s
 ## Show the selected gift before accepting it
 
 An immediate Up on a five-item offer used to leave the last item below the 186-pixel viewport. The offer now brings the selected item into view if the normal easing falls behind. Tests wrap both ways, keep the short scroll animated and confirm the item from storage slot 9. Confirmation leaves that item in storage for the owner of the transfer.
+
+## Keep notebook selection clear of the footer
+
+The paper has room for seven rows but the controls share the bottom row. Windows keeps the selected word within the six-row target on long repeats and wraps. After 439 lessons on each character the test follows all 437 words on the date tab, wraps from the newest to the oldest and back and opens the actions on the selected word.
