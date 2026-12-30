@@ -457,7 +457,7 @@ dialog #close {display:block}
 #track-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #track-heading {margin:0;font-size:15px}
 #track-key {margin:0}
-#track-measure-label[hidden],#track-walks[hidden],#pose-visits[hidden],#track-frames[hidden] {display:none}
+#track-measure-label[hidden],#track-walks[hidden],#pose-visits[hidden],#side-jumps[hidden],#track-frames[hidden] {display:none}
 #track-view [data-edge=shift] {--shade:#7abfff}
 #track-view [data-edge=off] {--shade:#efbe60}
 #track-frames {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;max-width:530px}
@@ -472,8 +472,8 @@ dialog #close {display:block}
 #track-frames .active .view-box {outline:1px solid var(--blue)}
 #track-frames .view-box i {position:absolute;background:#efbe6066;box-shadow:inset 0 0 0 1px #efbe60}
 #track-frames figcaption span {display:block;color:var(--ink)}
-#track-walks,#pose-visits {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
-#track-walks button,#pose-visits button {padding:4px 0}
+#track-walks,#pose-visits,#side-jumps {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
+#track-walks button,#pose-visits button,#side-jumps button {padding:4px 0}
 #pose-trip {grid-column:1/-1;border-left:3px solid var(--blue);padding:10px 14px;background:var(--panel);line-height:1.55}
 #pose-trip p {margin:4px 0;color:var(--muted)}
 #pose-trip div {font:600 16px/1.5 var(--mono)}
@@ -1213,6 +1213,11 @@ dialog #close {display:block}
         </div>
         <div id="track-walks" hidden></div>
         <div id="pose-visits" hidden></div>
+        <div id="side-jumps" hidden>
+          <span id="side-position" aria-live="polite"></span>
+          <button type="button" class="link" id="side-prev">Previous example</button>
+          <button type="button" class="link" id="side-next">Next example</button>
+        </div>
       </div>
       <div id="track-details">
         <div role="status" aria-atomic="true">
@@ -2839,6 +2844,7 @@ dialog #close {display:block}
         chart.replaceChildren();
         chart.hidden=isPose()||isSide();
         showSides(row,actor,scene);
+        updateExamples(item);
         showPoses(row,actor,scene);
         if(chart.hidden) return;
         for(const [which,label] of [["wide","Wide"],["follow","Follow"]]) {
@@ -3029,6 +3035,31 @@ dialog #close {display:block}
           };
           visits.append(link);
         }
+      }
+      const examples=[];
+      const browse=$("#side-jumps");
+      function updateExamples(item) {
+        browse.hidden=!isSide() || !examples.length;
+        if(browse.hidden) return;
+        const i=examples.findIndex(row=>row.item===item && row.lens===view.value);
+        $("#side-position").textContent=i<0?fmt(examples.length)+" examples":
+          "Example "+(i+1)+" of "+examples.length;
+      }
+      function stepExample(direction) {
+        const i=examples.findIndex(row=>row.item===picked && row.lens===view.value);
+        const j=i<0?(direction>0?0:examples.length-1):(i+direction+examples.length)%examples.length;
+        const example=examples[j];
+        view.value=example.lens;
+        paint(example.item);
+      }
+      if(sideData) {
+        for(const [lens] of byView) {
+          for(const item of choices) {
+            if(item.row.sides[lens].replay) examples.push({item,lens});
+          }
+        }
+        $("#side-next").onclick=()=>stepExample(1);
+        $("#side-prev").onclick=()=>stepExample(-1);
       }
       view.onchange=measure.onchange=()=>paint();
       $("#track-filter").onclick=()=>{

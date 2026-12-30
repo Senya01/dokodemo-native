@@ -4315,3 +4315,7 @@ Select a gold side tile to see the background comparison for that scene and came
 ## The command behind a cut
 
 Each scene comparison links to the action playing in that particular frame. The link opens both the matching ASC number and the correct companion. The camera selection remains available on returning to the scene grid.
+
+## All nine scene comparisons from the keyboard
+
+Use Previous example or Next example to visit all nine actor and scene comparisons. The controls change the camera and tile together, wrap at either end and retain keyboard focus.
