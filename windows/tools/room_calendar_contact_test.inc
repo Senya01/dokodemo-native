@@ -235,6 +235,50 @@ void Usagi(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& ac
     std::cout<<"Usagi month "<<month<<" season "<<season<<" lines 2 answers 0 returned 1\n";
 }
 
+// Sample Inu's morning catalogue independently of the live hourly roll.
+// Use each existing room's calendar unchanged for the month substitution.
+void InuSeasonQuestion(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                       const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                       unsigned month,ObservedProgram& seen) {
+    gameplay::RoomTopicTable topics;
+    std::string error;
+    if(!topics.Load(dir,gameplay::RoomTopicTable::Actor::inu,0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Inu morning catalogue");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<256 && choice.topic_pc!=0x5dd0e;++n)
+        choice=topics.Select(102,false,draws);
+    Check(choice.topic_pc==0x5dd0e && choice.selected_row==42 && !choice.queued &&
+          !choice.progress_on_success,"Missing Inu morning season question");
+    constexpr unsigned opening[]{0x5dd92,0x5dde9,0x5de49,0x5dea0,0x5dd35};
+    constexpr unsigned ending[]{0x5df23,0x5df64};
+    const auto season=month==6 ? 4u : (month%12)/3;
+    const auto& pool=talk_sweep::ReadSpeech(original).pool;
+    const auto& label=pool.at(month==6 ? 0xd765 : 0x9bdf+3*season);
+    for(unsigned answer:{0u,1u}) {
+        auto run=std::make_unique<gameplay::RoomTalkState>(original);
+        const auto trace=talk_sweep::Track(*run,true);
+        Counts totals;
+        Paths path{Draws::zero,false,true};
+        TopicProbe visit;
+        visit.balloons.try_emplace(ending[answer]);
+        RunPath(std::move(*run),actor,font,3,0,42,*choice.topic_pc,path,{answer},totals,&choice,nullptr,&visit);
+        Check(totals.direct==1 && totals.accepted==1 && totals.alternate==answer &&
+              visit.options.size()==1 && visit.options[0].size()==2 &&
+              visit.options[0][0]==pool.at(0xc4b3) && visit.options[0][1].find(label)!=std::string::npos,
+              "Wrong month on Inu's season buttons");
+        for(unsigned site:opening)
+            Check(visit.messages.count(site)==unsigned(site==opening[season]),"Wrong seasonal introduction from Inu");
+        std::string shown;
+        for(const auto& line:visit.balloons.at(ending[answer])) shown+=line;
+        Check(shown.find(label)!=std::string::npos && !visit.messages.count(ending[1-answer]) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x5df80 && step.opcode==0x31;
+              }),"Inu lost the season in the displayed reply or missed its return");
+        RecordProgram(seen,*trace);
+    }
+}
+
 void StudyOrSale(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
                  const recovered::PackageView& font,unsigned species,unsigned month,unsigned day,
                  ObservedProgram& seen) {

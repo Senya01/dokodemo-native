@@ -2196,6 +2196,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 initialize(state->talk,state->body,2,12);
                 if(species==0) calendar_contact::MonthBoundary(state->talk,state->body,font,month,day,seen);
                 else calendar_contact::StudyOrSale(state->talk,state->body,font,species,month,day,seen);
+                if(species==3 && day==9 && month!=11)
+                    calendar_contact::InuSeasonQuestion(dir,state->talk,state->body,font,month,seen);
                 std::cout<<"Calendar date "<<year<<'-'<<month<<'-'<<day
                          <<(species==0?" prompts 2 answers 4 returned 4\n":" prompts 1 answers 2 returned 2\n");
             };
@@ -2220,6 +2222,8 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 const auto check=species==0 ? calendar_contact::Clock :
                                  species==1 ? calendar_contact::RoboClock : calendar_contact::InuClock;
                 check(state->talk,state->body,font,hour,minute,seen);
+                if(species==3 && hour==7)
+                    calendar_contact::InuSeasonQuestion(dir,state->talk,state->body,font,11,seen);
             }
             profile.adopted_at=prior;
         }

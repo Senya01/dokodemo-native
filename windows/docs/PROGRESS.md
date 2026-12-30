@@ -5367,3 +5367,7 @@ The test confirms the word before selecting a rating. Two positive ratings show 
 ## Kaeru’s July activity
 
 An existing July fixture supplies row 56. Both replies use an initial entry on the first pass and the new spelling from row 163 on the second. Four conversations return through the end of procedure 1274.
+
+## Five morning greetings for Inu
+
+The eleven daytime fixtures select the morning catalogue explicitly. November uses the existing 07:07 room. The assertions cover all five greetings and both replies, including all 145 commands of procedure 1362. They check the scripted text before rendering.
