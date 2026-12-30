@@ -4915,3 +4915,7 @@ Giving Usagi a wearable before the monthly callback reaches the later question i
 ## A clothing question on the day before departure
 
 On day 13 Toro can offer a clothing conversation separately from the song. With no suitable word, the shorter question remains available. A clothing lesson provides the word for the other two answers. The test visits all 108 commands in this procedure, including 84 beyond the earlier return.
+
+## Robo at seven in the morning
+
+The morning topics use the earlier work or school answers and a learned action. Fourteen weekday and 24 seasonal replies cover all 272 commands in the two procedures and both outcomes at ten conditionals. The previous report saw 150 of these commands. The test uses separate dates and checks the actual return after each answer.

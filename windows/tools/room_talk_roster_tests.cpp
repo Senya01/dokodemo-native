@@ -908,6 +908,103 @@ void CalendarWordAt(const TopicProbe& probe,const gameplay::RoomVocabulary& v,
           "The calendar reply did not display the selected spelling");
 }
 
+// Row 28 can return either a weekday or a seasonal conversation at 07:00.
+// The first reuses the school and work replies and a liked action. The
+// second treats June separately even though the usual season is summer.
+template<class Initialize>
+void CheckRoboMornings(const std::filesystem::path& dir,gameplay::AcceptedProfile& profile,
+                       const Initialize& initialize,const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr int hour=7;
+    gameplay::RoomTopicTable table;
+    std::string error;
+    if(!table.Load(dir,gameplay::RoomTopicTable::Actor::robo,0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Robo morning conversations");
+    const auto select=[&](unsigned topic) {
+        gameplay::RoomEventSelection choice;
+        for(unsigned n=0;n<512 && choice.topic_pc!=topic;++n)
+            choice=table.Select(100+hour/3,false,draws);
+        Check(choice.selected_row==28 && choice.topic_pc==topic,"Wrong morning topic");
+        return choice;
+    };
+    const auto weekday=select(0x5d9a3),season=select(0x5dcc5);
+    const auto room=[&](unsigned month) {
+        auto state=std::make_unique<ReturnedVisit>();
+        const auto prior=profile.adopted_at;
+        profile.adopted_at={0,0,0,12,19,month,2026};
+        initialize(state->talk,state->body,2,12);
+        profile.adopted_at=prior;
+        return state;
+    };
+    unsigned returned=0;
+    const auto visit=[&](const ReturnedVisit& state,const gameplay::RoomEventSelection& choice,
+                          int month,int day,unsigned answer,const auto& check) {
+        auto talk=std::make_unique<gameplay::RoomTalkState>(state.talk);
+        talk->SetRoomDay(day-18);
+        talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,month,day,hour,0})));
+        const auto trace=talk_sweep::Track(*talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,true};
+        TopicProbe probe;
+        RunPath(std::move(*talk),state.body,font,1,0,0,*choice.topic_pc,path,{0,answer},totals,
+                &choice,nullptr,&probe);
+        const auto& pool=talk_sweep::ReadSpeech(state.talk).pool;
+        Check(totals.direct==1 && totals.accepted==2 && totals.alternate==answer &&
+              probe.options.size()==2 && probe.options.front().size()==2 &&
+              probe.options[0][0]==pool.at(0x9813) && probe.options.back().size()==2 &&
+              std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==(choice.topic_pc==0x5d9a3?0x5dcc4u:0x5dedeu) && step.opcode==0x31;
+              }),
+              "Incomplete morning questions");
+        check(probe,pool);
+        RecordProgram(seen,*trace);
+        ++returned;
+    };
+    for(unsigned mode=0;mode<3;++mode) {
+        auto state=room(11);
+        if(mode) state=FirstDayRobo(dir,font,state->talk,state->body,mode==2,false);
+        auto& words=state->talk.vocabulary();
+        constexpr unsigned occupations[]{0,0x100000,0x200};
+        Check((words.FieldInt(600,9)&0x100200)==int(occupations[mode]),"Wrong morning interview");
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,6);
+        words.BeginConversation();
+        Check(!words.CountMatches(0xbea2),"Action qualified without its trait");
+        if(mode) RepeatForTraits(state->talk,state->body,font,1,1,1,TraitPolicy::roles,"Robo morning traits");
+        words.BeginConversation();
+        Check(words.CountMatches(0xbea2)==unsigned(mode!=0) && words.MatchesPredicate(163,0xbea2)==(mode!=0),
+              "Wrong morning activity after the lesson");
+        // November 20-22, 2026 are Friday, Saturday and Sunday.
+        for(int day=20;day<=(mode?22:20);++day) for(unsigned answer:{0u,1u})
+            visit(*state,weekday,11,day,answer,[&](const TopicProbe& probe,const auto& pool) {
+                constexpr unsigned line[]{0x5da76,0x5da46,0x5da03},label[]{0xe1ff,0x7c3c,0xb2e5};
+                Check(probe.messages.count(line[mode]) && probe.options[1][0]==pool.at(label[mode]) &&
+                      probe.options[1][1]==pool.at(mode?0xe1f6:0xe208),"Wrong work or school question");
+                const unsigned ending[]{0x5dc8c,answer?0x5db48u:0x5db0fu,answer?0x5dc1du:0x5dbdau};
+                Check(probe.messages.count(ending[day-20]),"Wrong morning reply for the weekday");
+                if(day==20) {
+                    if(mode) CalendarWordAt(probe,words,0x5dc8c,2,163);
+                    else probe.Expect(0x5dc8c,pool.at(0xe1ed));
+                }
+            });
+    }
+    for(int month=1;month<=12;++month) {
+        auto state=room(month);
+        for(unsigned answer:{0u,1u})
+            visit(*state,season,month,20,answer,[&](const TopicProbe& probe,const auto& pool) {
+                constexpr unsigned line[]{0x5dd7a,0x5dde1,0x5de43,0x5de85};
+                const unsigned index=(month%12)/3;
+                const auto& name=pool.at(month==6?0xe211:0x9336+3*index);
+                Check(probe.messages.count(month==6?0x5dd24:line[index]) &&
+                      probe.options[1][0]==pool.at(0xbeaf) && probe.options[1][1].find(name)!=std::string::npos,
+                      "Wrong season in Robo's morning question");
+                probe.Expect(0x5debf,name);
+            });
+    }
+    Check(returned==38,"Missing morning reply");
+    std::cout<<"Robo mornings weekday 14 seasonal 24 returned "<<returned<<'\n';
+}
+
 // Calendar rows can lead straight into a request for a missing word. An
 // answered editor alone does not show whether the later dialogue runs.
 void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -1991,6 +2088,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckRoboSeries(base,base_actor,font,seen);
             CheckRoboBirthdays(dir,profile,initialize,font,seen);
             CheckRoboClasses(dir,profile,initialize,font,seen);
+            CheckRoboMornings(dir,profile,initialize,font,seen);
             known_word::RoboContest(base,base_actor,font,seen);
         }
         player_forms::Verify(profile,initialize,font,species,seen);
