@@ -4173,3 +4173,7 @@ Of 4,693,436 movement samples the Windows camera adjusted 18,558 wide views and 
 ## Matching camera summaries to rendered poses
 
 The journal binds each set of 20 movement summaries to the two endpoints in both views. The counters and pixel bounds survive independent checks for trial order, movement count, command, lens and rectangle size. A changed or incomplete set cannot populate a current map. Older records can still be read without those measurements. The first unit expectation counted 100 fields. The corrected test uses 20 triples and four sets of five bounds, or 80 fields per companion. A separate set rejected 1,215 incomplete, changed or outdated reports.
+
+## Inspecting the corrected view
+
+In the activity map, select Windows framing and switch between Wide and Follow. Each square counts camera adjustments in one scene. A gold square indicates that the actor origin would have left the unadjusted follow view. The endpoint controls open the measured rectangles in scenes 13 and 17. These rectangles describe the actor pixels that changed against a fixed background. They do not predict the bounds of every pose. The view and keyboard controls were checked at 25 widths.
