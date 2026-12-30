@@ -76,6 +76,7 @@ public:
         fraction_us_ = fraction_us;
     }
     const GuiTitleState& Title() const { return title_; }
+    bool EditingProfileText() const { return nickname_.editing(); }
     bool CommitNickname(std::string_view cp932) {
         return nickname_.AppendCommitted(cp932);
     }

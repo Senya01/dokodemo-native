@@ -15,10 +15,13 @@ public:
     bool CanPress(std::uintptr_t key, std::intptr_t flags) const;
     bool Press(std::uintptr_t key, std::intptr_t flags);
     bool Release(std::uintptr_t key, std::intptr_t flags);
+    // A held digit or Backspace must not start repeating in a new field.
+    // Keep both physical key variants, button holds and pending taps intact.
+    void BeginTextEntry() { repeatable_ = {}; }
     void Reset() { *this = {}; }
     std::uint32_t Read();
 private:
-    std::array<std::bitset<256>,2> down_{};
+    std::array<std::bitset<256>,2> down_{}, repeatable_{};
     std::uint32_t held_ = 0, taps_ = 0;
 };
 

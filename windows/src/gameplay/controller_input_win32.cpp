@@ -30,14 +30,16 @@ unsigned Variant(std::intptr_t flags) {
 } // namespace
 
 bool WindowsKeyboard::CanPress(std::uintptr_t key, std::intptr_t flags) const {
-    // When focus returns, a held key can send repeats without a fresh press.
-    return key < 256 && (!(flags & (1 << 30)) || down_[Variant(flags)][key]);
+    // A repeat needs a press since focus returned or text entry began.
+    return key < 256 && (!(flags & (1 << 30)) || repeatable_[Variant(flags)][key]);
 }
 
 bool WindowsKeyboard::Press(std::uintptr_t key, std::intptr_t flags) {
     const auto button = KeyButton(key);
     if (CanPress(key, flags)) {
-        down_[Variant(flags)].set(key);
+        const auto variant = Variant(flags);
+        down_[variant].set(key);
+        repeatable_[variant].set(key);
         taps_ |= button & ~held_;
         held_ |= button;
     }
@@ -49,6 +51,7 @@ bool WindowsKeyboard::Release(std::uintptr_t key, std::intptr_t flags) {
     const auto variant = Variant(flags);
     const auto button = KeyButton(key);
     down_[variant].reset(key);
+    repeatable_[variant].reset(key);
     if (!down_[variant ^ 1][key]) held_ &= ~button;
     return button != 0;
 }

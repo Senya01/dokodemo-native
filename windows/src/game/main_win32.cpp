@@ -485,6 +485,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
             }
             const auto time = state->clock.Snapshot();
             state->boot->SetUpdateCalendar(time.calendar_words, std::uint32_t(time.cached_psp_tick_us % 1000000));
+            const bool editing_text = state->boot->EditingProfileText();
             if (!state->boot->AdvanceTitle(buttons, state->effects.CharacterVoicePlaying(),
                                            gameplay::RoomPlayback(*state->boot, state->music))) {
                 std::fprintf(stderr, "GuiTitle stopped at BOOT+%05x on title frame %u\n",
@@ -495,6 +496,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
                 DestroyWindow(window);
                 return 0;
             }
+            // The final opening tick admits text. Include keys held during
+            // the animation, even if this timer runs several game updates.
+            if (!editing_text && state->boot->EditingProfileText())
+                state->keyboard.BeginTextEntry();
             ReportRoomActivity(*state);
             const auto report_audio_error = [](const char* format, auto... args) {
                 std::fprintf(stderr, format, args...);

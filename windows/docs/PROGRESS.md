@@ -4967,3 +4967,7 @@ After choosing a story, Tab goes directly to its test and source. Shift with Lef
 ## What a controller check establishes
 
 The report records the mapping and recovery checks. It does not record how many controllers were attached. The map now distinguishes these software results from a hands-on test with a physical controller.
+
+## Starting a new profile text field
+
+A repeated key from the previous screen could change a phone number as soon as the editor opened. The Windows input adapter now clears text repeat eligibility at the field boundary while preserving held buttons and pending taps. A new press can repeat normally in the same field. The controller part of this test uses simulated samples.

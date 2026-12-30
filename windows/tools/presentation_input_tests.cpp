@@ -1,6 +1,7 @@
 #include "gameplay/controller_input.h"
 #include "gameplay/controller_input_win32.h"
 #include "gameplay/profile_date.h"
+#include "gameplay/nickname_owner.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -136,6 +137,51 @@ void CheckBirthdayHandoff() {
     Require(editor.closing() && editor.cursor()==11,"Fresh pad Up and Circle failed to choose December");
 }
 
+void CheckPhoneHandoff() {
+    // Match the message loop's translation check before dispatching keydown.
+    // Use the phone editor directly, without posting any Windows messages.
+    constexpr int repeat=1<<30, extended=1<<24;
+    const auto circle=MapXInputGamepad(XINPUT_GAMEPAD_B,0,0).buttons;
+    WindowsKeyboard keys;
+    ControllerButtonLatch pad;
+    NicknameEditor phone;
+    const auto buttons=[&](unsigned sample) { return keys.Read() | pad.Read(sample); };
+    const auto type=[&](unsigned key,int flags) {
+        const bool translate=keys.CanPress(key,flags);
+        keys.Press(key,flags);
+        if (!translate) return false;
+        return key==VK_BACK ? phone.EraseLast() : phone.AppendCommitted("7");
+    };
+    keys.Press('7',0); // Held before the phone request.
+    keys.Press(VK_RETURN,0);
+    keys.Press(VK_RETURN,extended);
+    phone.OpenPhone("12",buttons(circle));
+    for (unsigned i=0;i<9;++i) {
+        if (i==4) keys.Press(VK_BACK,0);
+        const bool editing=phone.editing();
+        phone.Step(buttons(circle));
+        if (!editing && phone.editing()) keys.BeginTextEntry();
+    }
+    Require(phone.editing() && phone.text()=="12","Phone did not open on the previous digits");
+    Require(!type('7',repeat) && !type('7',repeat) && !type(VK_BACK,repeat) &&
+            phone.text()=="12","A held key changed the next profile field");
+    keys.Release(VK_RETURN,0);
+    const auto held=buttons(0);
+    Require(held==circle,"Text entry cleared the other Return key");
+    phone.Step(held);
+    keys.Release(VK_RETURN,extended);
+    phone.Step(buttons(0));
+    Require(phone.text()=="12","The original confirmation entered a digit");
+    keys.Release('7',0);
+    Require(type('7',0) && type('7',repeat) && phone.text()=="1277",
+            "A new digit did not repeat in the same field");
+    keys.Release(VK_BACK,0);
+    Require(type(VK_BACK,0) && type(VK_BACK,repeat) && phone.text()=="12",
+            "A new Backspace did not repeat in the same field");
+    phone.Step(buttons(circle));
+    Require(phone.text()=="125","Fresh pad confirmation did not type the center digit");
+}
+
 void CheckWindowsPad() {
     // Enumerate by input object bit. Each index ties an independent
     // physical position to the raw button consumed by 52DE4..52E70.
@@ -178,6 +224,7 @@ void CheckWindowsPad() {
     CheckAnalogTransfer();
     CheckReconnect(states);
     CheckBirthdayHandoff();
+    CheckPhoneHandoff();
     const auto low=MapXInputGamepad(0,-32768,32767), high=MapXInputGamepad(0,32767,-32768);
     Require(low.analog_x==0 && low.analog_y==0 && high.analog_x==255 && high.analog_y==255,
             "Wrong XInput endpoints or Y sign");
