@@ -5311,3 +5311,7 @@ A quick Right tap after focus returned could consume a later Escape. The input l
 ## Evidence for effects and motion triggers
 
 The open mixing check distinguishes stereo reference samples from aggregate playback and individual motion triggers. There is a keyboard path from the motion sound grid to the check and back to the same position. Neither a triggered motion nor a matched reference proves output on a physical device.
+
+## Going back to a filtered tile
+
+Back clears the filters when they would hide the previous selection. Filters that still match stay active. On a narrow display the restored tile also owns focus after the sheet closes. The check covers a search, a code tile and a test excluded by the open-check filter.

@@ -7373,7 +7373,17 @@ dialog #close {display:block}
   }
   $("#back").addEventListener("click",()=>{
     if (stack.length) {
-      select(stack.pop(),false,true);
+      const key=stack.pop(), tile=tiles.get(key);
+      const filtered=tile.disabled || tile.closest("[hidden]");
+      const reopen=filtered && sheet.open;
+      if (filtered) {
+        clearFilters();
+        // Reopen from the restored tile so Escape returns focus to it.
+        revealTile(key);
+      }
+      select(key,false,true);
+      if (reopen) sheet.showModal();
+      else if (filtered && stack.length) $("#back").focus({preventScroll:true});
       history.replaceState(null,"","#"+current);
     }
   });
