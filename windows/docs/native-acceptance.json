@@ -87,7 +87,7 @@
             "boot-title",
             "gfx-ui"
           ],
-          "expect": "The title reaches the carousel and nickname keyboard after both normal input and a low storage warning. Tests cover two independent capacity checks, all 319 opening frames after a warning, the circular reveal and returning to Select Menu.",
+          "expect": "The title reaches the carousel and nickname keyboard after both normal input and a low storage warning. Tests cover two independent capacity checks, all 319 opening frames after a warning, the circular reveal and returning to Select Menu. Verify 54 direction and confirm combinations on Select Menu and all 16 button masks at each of five companions.",
           "tests": [
             "game-title-transition",
             "radial_wipe"

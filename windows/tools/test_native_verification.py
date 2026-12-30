@@ -4472,7 +4472,7 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                     measurements(name, log.replace(before, after, 1))
 
     def test_title_free_space_requires_two_independent_probes_and_a_repeat(self):
-        from native_verification import title_storage
+        from native_verification import title_buttons, title_storage
         name = "game-title-transition"
         lines = [
             "Title capacity bytes 819200 819199 probes 2 prompts 0 1 1 panel 3",
@@ -4483,6 +4483,12 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             "Title capacity bytes 819199 819200 probes 2 prompts 1 0 0 panel 3",
             "Title capacity bytes 0 819199 probes 2 prompts 1 1 1 panel 3",
             "Title storage boot 2 logos 319 menu 6 strokes 2369 selections 14",
+            "Title priority menu 1 ......... NNNNNNNNN",
+            "Title priority menu 2 .M.MMMMMM CMCMMMMMM",
+            "Title priority menu 3 .MMMMM... PMMMMMPPP",
+            "Title menu inputs 54 moves 24 actions 15 conflicts 0",
+            *(f"Title priority carousel {actor} .RLRARLRBRLRARLR" for actor in range(5)),
+            "Title carousel inputs 80 moves 60 confirm 10 cancel 5 conflicts 0",
         ]
         output = "\n".join(lines)
         actual = measurements(name, "DOKODEMO_NULL_PCM_V1\n" + output)
@@ -4490,6 +4496,15 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         rows = title_storage({name: record})
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[1]["menu_warning"], 0)
+        actions = title_buttons({name: record})
+        self.assertEqual(sum(map(len, actions["menu"])), 54)
+        self.assertEqual(sum(map(len, actions["carousel"])), 80)
+        self.assertEqual(actions["menu"][5][7], "P")
+        self.assertEqual([row[12] for row in actions["carousel"]], ["A"]*5)
+        for before, after in (("PMMMMMPPP", "PMMMMMPMP"), ("BRLRARLR", "BRLRBRLR"),
+                              ("moves 60", "moves 61"), ("carousel 2", "carousel 3")):
+            with self.assertRaises(ValueError):
+                measurements(name, output.replace(before, after))
         self.assertEqual(rows[4]["menu_bytes"], 1 << 32)
         self.assertEqual([x["boot_warning"] for x in rows], [0, 0, 0, 0, 0, 1, 1])
         self.assertEqual([x["menu_warning"] for x in rows], [1, 0, 0, 1, 0, 0, 1])
@@ -4506,6 +4521,14 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             for replacement in (actual[key] + 1, float(actual[key])):
                 with self.assertRaises(ValueError, msg=key):
                     title_storage({name: dict(record, observations={**actual, key: replacement})})
+        previous = {k: v for k, v in actual.items() if not k.startswith("button_")}
+        legacy = {name: dict(record, observations=previous)}
+        self.assertEqual(title_storage(legacy, current=False), rows)
+        self.assertEqual(title_buttons(legacy, current=False), {})
+        with self.assertRaises(ValueError):
+            title_buttons(legacy)
+        with self.assertRaises(ValueError):
+            title_storage({name: dict(record, observations={**actual, "button_menu_6_0": 0})})
         old = {name: dict(record, observations={})}
         self.assertEqual(title_storage(old, current=False), [])
         with self.assertRaises(ValueError):

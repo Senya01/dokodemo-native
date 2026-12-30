@@ -22,6 +22,7 @@ from native_verification import (
     OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
+    TITLE_ACTION_KEYS, title_button_rows,
     TITLE_CLOCK_FIELDS, TITLE_MOUNT_FIELDS, TITLE_REACHED, TITLE_TIMES, check_title_changes,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
@@ -4561,6 +4562,28 @@ def read_title_changes(output):
     return counts
 
 
+def read_title_buttons(output):
+    rows = [s for s in output.splitlines() if s.startswith(("Title priority", "Title menu inputs",
+                                                             "Title carousel inputs"))]
+    require(len(rows) == 10 and rows[3] == "Title menu inputs 54 moves 24 actions 15 conflicts 0" and
+            rows[-1] == "Title carousel inputs 80 moves 60 confirm 10 cancel 5 conflicts 0",
+            "Missing title input controls")
+    counts = {}
+    for i, line in enumerate(rows[:3], 1):
+        m = re.fullmatch(rf"Title priority menu {i} ([.MNCP]{{9}}) ([.MNCP]{{9}})", line)
+        require(m, "Malformed title menu input row")
+        for press, outcomes in enumerate(m.groups()):
+            for j, outcome in enumerate(outcomes):
+                counts[f"button_menu_{2*(i-1)+press}_{j}"] = TITLE_ACTION_KEYS.index(outcome)
+    for i, line in enumerate(rows[4:-1]):
+        m = re.fullmatch(rf"Title priority carousel {i} ([.RLAB]{{16}})", line)
+        require(m, "Malformed carousel input row")
+        for j, outcome in enumerate(m[1]):
+            counts[f"button_carousel_{i}_{j}"] = TITLE_ACTION_KEYS.index(outcome)
+    title_button_rows(counts)
+    return counts
+
+
 def read_title_capacity(output):
     rows = [s for s in output.splitlines() if s.startswith(("Title capacity", "Title storage"))]
     require(len(rows) == len(TITLE_CAPACITIES) + 1, "Missing or duplicate title storage line")
@@ -5238,7 +5261,7 @@ def measurements(name, output):
     if name == "game-room-memories":
         return archive_measurements(output)
     if name == "game-title-transition":
-        return read_title_capacity(output)
+        return {**read_title_capacity(output), **read_title_buttons(output)}
     if name == "game-title-clock":
         return read_title_changes(output)
     if name == "game-readoption":

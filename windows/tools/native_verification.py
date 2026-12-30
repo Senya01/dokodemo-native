@@ -2115,6 +2115,48 @@ TITLE_CAPACITY_FIELDS = ("boot_bytes", "menu_bytes", "queries", "boot_warning",
                          "menu_warning", "repeat_warning", "last_panel")
 
 
+# Rows alternate release and a fresh Circle for each starting menu entry.
+# In each row Down is the outer loop, Up is the inner loop. Counter states
+# are released, new press, repeat. A changed row consumes Circle.
+TITLE_MENU_ACTIONS = (".........", "NNNNNNNNN", ".M.MMMMMM", "CMCMMMMMM",
+                      ".MMMMM...", "PMMMMMPPP")
+# Index bits from low to high are Right, Left, Circle, Cross.
+TITLE_CAROUSEL_ACTIONS = (".RLRARLRBRLRARLR",) * 5
+TITLE_ACTION_KEYS = ".MNCPRLAB"
+
+
+def title_button_rows(counts):
+    """Decode measured actions after checking each input combination."""
+    rows = {}
+    seen = set()
+    for where, labels in (("menu", TITLE_MENU_ACTIONS), ("carousel", TITLE_CAROUSEL_ACTIONS)):
+        rows[where] = []
+        for i, expected in enumerate(labels):
+            codes = []
+            for j, action in enumerate(expected):
+                key = f"button_{where}_{i}_{j}"
+                value = counts.get(key)
+                require(type(value) is int and value == TITLE_ACTION_KEYS.index(action),
+                        f"Unexpected title action for {key}")
+                seen.add(key)
+                codes.append(TITLE_ACTION_KEYS[value])
+            rows[where].append("".join(codes))
+    require(seen == counts.keys(), "Extra title button events")
+    return rows
+
+
+def title_buttons(tests, *, current=True):
+    test = tests.get("game-title-transition")
+    if not test or test["state"] != "passed":
+        return {}
+    counts = {k: v for k, v in test.get("observations", {}).items() if k.startswith("button_")}
+    if not counts and not current:
+        return {}
+    require(test["programs"] == ["title-transition-tests.exe"] and test["scripts"] == [],
+            "Unexpected title input runner")
+    return title_button_rows(counts)
+
+
 def title_storage(tests, *, current=True):
     """Report each decision only after the actual transition and repeat."""
     test = tests.get("game-title-transition")
@@ -2125,7 +2167,8 @@ def title_storage(tests, *, current=True):
         return []
     require(test["programs"] == ["title-transition-tests.exe"] and test["scripts"] == [],
             "Unexpected title storage test runner")
-    return check_title_storage(found)
+    title_buttons(tests, current=current)
+    return check_title_storage({k: v for k, v in found.items() if not k.startswith("button_")})
 
 
 def check_title_storage(found):

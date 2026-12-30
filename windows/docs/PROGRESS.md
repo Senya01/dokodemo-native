@@ -4433,3 +4433,7 @@ A repeat of Down at New Pokepi used to give way to Up in the same update. The re
 ## Confirm and Back at the character carousel
 
 The carousel checks Right, Left, Circle and Cross in order. With both face buttons newly pressed, 31AC0 enters character selection before 31AC8 reads Cross. Previously all five companions took Back. The input test now covers 16 button masks at each of five characters, including wraparound. It records 60 moves, 10 confirmations and five cancellations. In the full cold title path one simultaneous confirm and cancel reaches the nickname keyboard. Before and after renders started from the same 480 by 272 screen. After 180 more updates the old build showed Select Menu and the corrected build showed the nickname editor.
+
+## Input outcomes from both title panels
+
+The verifier reads six rows of nine Select Menu decisions and five rows of sixteen carousel actions. It checks row order, selection changes, action totals and conflicts, then stores 134 small numeric outcomes alongside the 54 storage measurements. An older title record with no input rows can still show its original storage tests. A current run requires the complete set from the title test program.
