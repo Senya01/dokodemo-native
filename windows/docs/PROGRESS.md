@@ -4803,3 +4803,7 @@ The second actor can remain visible while the resident is speaking. The room hol
 ## Two visits in one stay
 
 The live letter regression keeps Toro in the same room between the fourth and thirteenth days. The scheduled handoff reads the same per-resident camera value that the trip helper uses. The test checks the two sequences of guest commands and speaker switches, four questions during the second visit and the resumed activity. The count of twenty letter routes still describes the initial letters only.
+
+## Room input after closing Options
+
+The input test carries opposing directions and both confirmation buttons through Options. It keeps a shoulder held during the return transition. A new press must be distinguished from buttons already held when room navigation resumes.

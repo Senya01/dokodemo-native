@@ -1,5 +1,7 @@
 #include "gameplay/room_input_gate.h"
 #include "gameplay/room_options.h"
+#include "gameplay/room_menu.h"
+#include <optional>
 #include <iostream>
 #include <stdexcept>
 
@@ -219,6 +221,86 @@ void InventoryMenuReturn() {
     Check(gate, circle, open, E::ordinary);
 }
 
+void OptionsButtonHandoff() {
+    constexpr unsigned up=0x10, down=0x40, left=0x80, cross=0x4000;
+    constexpr unsigned leftShoulder=0x100, rightShoulder=0x200;
+    constexpr unsigned chord=rightShoulder|circle|cross, arrows=up|down;
+    constexpr RoomInputFrame covered{false,false,true};
+    RoomInputGate gate;
+    RoomMenu menu;
+    RoomOptions options;
+    DirectionRepeats room;
+    gate.SetMenuEnabled(true);
+    const auto poll=[&](unsigned keys,RoomInputFrame frame=open,E expected=E::none) {
+        room.Tick(keys);
+        std::optional<int> result;
+        if (menu.active()) result=menu.Step(keys);
+        if (gate.Step(keys,frame,result)!=expected || gate.camera_requested())
+            throw std::runtime_error("A modal button leaked into a room action");
+        if (expected==E::menu) menu.Open(keys,false,false,true,false,room.samples());
+    };
+    poll(right,open,E::menu);
+    for (unsigned i=0;i<10;++i) poll(rightShoulder);
+    poll(rightShoulder|up); // Wrap to System.
+    poll(rightShoulder|circle);
+    for (unsigned i=0;i<21;++i) poll(rightShoulder);
+    poll(chord); // Circle precedes Cross on the Options row.
+    for (unsigned i=0;i<9;++i) poll(chord);
+    poll(chord,open,E::options);
+
+    // AdvanceCover starts on the dispatch poll. Hold both arrows for the
+    // last four samples before the editor receives the room counters.
+    for (unsigned i=0;i<35;++i) poll(i<31 ? chord : chord|arrows,covered);
+    options.Open(chord|arrows,room.samples());
+    const auto step=[&](unsigned keys,bool ready=true) {
+        options.Step(keys,ready);
+        poll(keys,covered);
+    };
+    for (unsigned i=0;i<37;++i) step(chord|arrows,i==36);
+    step(chord|arrows); // Age 41. No new face edge or direction due.
+    if (!options.interactive() || options.cursor()!=0)
+        throw std::runtime_error("Options replayed an opening button");
+    step(chord|arrows); // Age 42. Down wins the tie.
+    if (options.cursor()!=1) throw std::runtime_error("Opposite arrow priority changed");
+    step(chord|up);
+    if (options.cursor()!=1) throw std::runtime_error("Releasing Down synthesized an Up edge");
+    step(chord|up); // Age 44. Up kept counting while Down had priority.
+    if (options.cursor()!=0) throw std::runtime_error("Options discarded the held Up repeat");
+
+    step(rightShoulder);
+    step(chord);
+    for (unsigned i=0;i<12;++i) step(chord);
+    if (!options.prompt().active() || options.prompt().cursor()!=0)
+        throw std::runtime_error("Apply dismissed itself with the opening face buttons");
+    step(rightShoulder);
+    step(chord|left|right); // Horizontal input consumes this confirmation edge.
+    step(chord);
+    if (!options.prompt().active() || options.prompt().cursor()!=1)
+        throw std::runtime_error("Apply accepted a pending press while moving to No");
+    step(rightShoulder);
+    step(chord);
+    for (unsigned i=0;i<12;++i) step(chord);
+    step(rightShoulder|cross);
+    if (!options.interactive() || options.prompt().result()!=2)
+        throw std::runtime_error("Held Cancel escaped from No into the editor");
+    step(rightShoulder);
+    step(rightShoulder|cross);
+    if (!options.closing()) throw std::runtime_error("Fresh Cancel did not close Options");
+
+    // Press Circle and Right under cover and keep R down across the return.
+    for (unsigned i=0;i<35;++i) step(chord|right,false);
+    gate.FinishOptions();
+    for (unsigned i=0;i<36;++i) poll(chord|right,{true,false,false});
+    poll(chord|right);
+    if (!gate.room_controls_ready()) throw std::runtime_error("Room did not regain control");
+    poll(0);
+    poll(leftShoulder|rightShoulder); // Simultaneous L masks R. An already held L does not.
+    poll(leftShoulder);
+    Check(gate,leftShoulder|rightShoulder,open,E::none);
+    if (!gate.camera_requested()) throw std::runtime_error("R did not rearm on room return");
+    poll(leftShoulder|rightShoulder); // One request per press.
+}
+
 void OptionsApplyRepeat() {
     // Right was held for two or three samples before Circle. Include the
     // opening press itself, one prepare tick and ten opening ticks.
@@ -277,6 +359,7 @@ int main() try {
     ReturnWaitsForScript();
     InventoryMenuReturn();
     OptionsApplyRepeat();
+    OptionsButtonHandoff();
     RoomInputGate options;
     options.SetMenuEnabled(true);
     Check(options,right,open,E::menu);
