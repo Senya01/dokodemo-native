@@ -580,13 +580,16 @@ RoomEventSelection RoomActivityEvent::CheckOutingGift(recovered::RngNativeOwner&
     if(outing_count_<outing_threshold) return {};
     constexpr unsigned due[]{0x1ddf,0x1de0,0x1df5,0x1df5,0x1df5};
     if(!outing_timer_start_) return Boundary(due[unsigned(actor_)]);
-    if(!CounterDue(outing_count_,outing_threshold,outing_interval_,*outing_timer_start_,minute_) ||
-       SignedMinute(CurrentMinute())-SignedMinute(*location_.transfer_minute)<1) return {};
+    // A previous topic can reject on a later update. Sample the live
+    // minute when 89B85 tests the counter, as for both home offers.
+    const auto now=CurrentMinute();
+    if(!CounterDue(outing_count_,outing_threshold,outing_interval_,*outing_timer_start_,now) ||
+       SignedMinute(now)-SignedMinute(*location_.transfer_minute)<1) return {};
     // 89B85 and its four counterparts reset the timer before calling the gift script.
     const bool short_interval=rng.NextC3234()%5==0;
     outing_interval_=(short_interval?30u:60u)+rng.NextC3234()%(short_interval?31u:240u);
     outing_count_=0;
-    outing_timer_start_=CurrentMinute();
+    outing_timer_start_=now;
     pending_topic_=outing_gift_entries.at(unsigned(actor_));
     return Routine(*pending_topic_);
 }

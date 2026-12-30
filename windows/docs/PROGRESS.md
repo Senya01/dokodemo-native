@@ -4787,3 +4787,7 @@ The trip tests follow the posted command through the menu closing, the return sc
 ## The first input of an invitation
 
 The music rotation scenario holds Right through an invitation that starts on the same update. The invitation keeps the input turn and the next room menu still needs a fresh edge. The earlier guard caught a loss of control at that point.
+
+## The minute of a roof gift decision
+
+A conversation can cross a minute boundary before the partner declines the previous topic. The gift test now samples the current minute once to check both waiting periods and restart the timer. Adjacent runs compare a steady clock and a minute change on the same itinerary.

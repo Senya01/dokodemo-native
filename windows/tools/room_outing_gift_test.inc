@@ -225,6 +225,38 @@ void CheckOutingGift(gameplay::RoomTalkState& talk,const recovered::PackageView&
         originals.push_back(*old);
     }
     if(!full) Check(!inventory->slot_item(occupied),"Expected a vacant delivery slot");
+    if(!actor && route.prepared && !route.draw && route.answer==1) {
+        // Resume the selector after an unavailable partner topic. Both
+        // runs use the same roof, count and RNG, varying only the clock.
+        const auto due=talk.outing_return_deadline().value()+1;
+        for(unsigned advance:{0u,1u}) {
+            auto now=due-1;
+            auto place=talk.contact_location();
+            place.current_minute=[&]{return now;};
+            auto draws=rng;
+            gameplay::RoomActivityEvent events;
+            if(!events.Load(game/"post-profile",0x19900101u,error)) throw std::runtime_error(error);
+            events.StartActorScript(due-30); // Normal 30-minute gift interval.
+            events.FinishIntroduction(now);
+            auto counter=events.OutingCounterSaveTable();
+            auto& cells=counter.children.at(0).children;
+            cells.at(0).word=cells.at(1).word;
+            events.RestoreOutingCounter(counter);
+            events.BindPartnerTopic([]{return 0x89a8au;});
+            const auto prior=events.SelectConversation(11,19,now,draws,{},{},place);
+            Check(prior.topic_pc==0x89a8a,"Missing partner before the roof timer");
+            now+=advance;
+            const auto gift=events.ResumeAfterRejectedTopic(*prior.topic_pc,draws,[]{return false;});
+            Check(events.last_location_check()==expected.caller &&
+                  (gift.topic_pc==expected.entry)==bool(advance),"Roof gift used the contact start minute");
+            if(advance) {
+                const auto after=events.OutingCounterSaveTable();
+                const auto& timer=after.children.at(0).children;
+                Check(timer.at(0).word==0x20000000u && timer.at(3).word==(0x30000000u|now),
+                      "Gift counter did not restart at selection");
+            }
+        }
+    }
     const auto source=talk.outing_descriptor()->word;
     if(route.linked) {
         Check(source==163,"Expected the learned location");
