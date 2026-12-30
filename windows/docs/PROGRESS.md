@@ -4979,3 +4979,7 @@ An independent room opens on the same day 23 state as the full last-day test. It
 ## A different reply to Kaeru before departure
 
 A second room on day 23 chooses the other reply to the last question. The test checks the motion, the reply and the player name through the common line. Together the recorded paths reach 196 of 223 commands in procedure 1428. The alternate probe is separate from the complete ending.
+
+## Starting another word chain in the same room
+
+The test follows three local word chain sessions in a single restored room. Each exit must return control and start a new activity. No abandoned channel may be polled again. These checks cover local control and presentation, with no second Windows host.

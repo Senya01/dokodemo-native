@@ -160,6 +160,95 @@ void CheckExit(const std::filesystem::path& install,const RetailUtilityContents&
     Require(closed==1 && !run.saves && link.attempts==sent && link.sent==sent,"Exit replayed the pass");
 }
 
+// Keep the room alive through a withdrawal, a repeated word and an
+// early exit. Only the in-memory channel and guest change on each visit.
+void CheckBoardReentry(const std::filesystem::path& install,const RetailUtilityContents& saved,
+                       int day,const Reference& reference) {
+    std::array<Link,3> links;
+    std::array<unsigned,3> opens{};
+    ResumeDayRoom run(install,saved,saved.profile.SavedAt());
+    const auto own=SavedPlayer(saved);
+    const auto center=[&]{ return Box(run,210,119,212,16); };
+    const auto rally=[&]{ return Box(run,409,233,51,17); };
+    const auto slots=[&]{ return std::array<Pixels,2>{Box(run,10,59,109,16),Box(run,10,149,109,16)}; };
+    Pixels blank,zero,opening;
+    std::array<Pixels,2> empty_slots;
+    for(unsigned round=0;round<3;++round) {
+        auto& link=links[round];
+        Connect(run,link,opens[round],day,reference);
+        const auto activity=run.room.activity_snapshot().serial;
+        const MeetingPlayer guest{round+1,"Guest"+std::to_string(round),"Robin"+std::to_string(round)};
+        link.incoming=Greeting(1);
+        run.Step();
+        Require(!reference.Visible(run),"Old board appeared before the new introduction");
+        link.incoming=Identity(guest);
+        run.Step();
+        run.Step(); // first board frame
+        Require(reference.Visible(run),"Missing board after the new introduction");
+        reference.Roster(run,0,0,1,false);
+        reference.Panel(run,0,90,own);
+        reference.Panel(run,1,0,guest);
+        if(!round) { blank=center(); zero=rally(); empty_slots=slots(); }
+        else Require(center()==blank && rally()==zero && slots()==empty_slots,
+                     "Reopened board retained a word or count");
+
+        std::vector<Packet> sent{Greeting(0),Identity(own)};
+        const auto advance=[&](unsigned input,unsigned turn=0,int closure=-1) {
+            run.Step(input);
+            unsigned words=0,closed=0;
+            for(const auto& event:run.room.departure_events()) {
+                const std::string_view name=event.name;
+                Require(name!="meeting-shiritori-finished" && name!="meeting-shiritori-incompatible",
+                        "An interrupted game scored or rejected a valid introduction");
+                if(name=="meeting-shiritori-word") {
+                    const auto& text=turn==1 ? first_word : reply_word;
+                    Require(turn && ++words==1 && event.values.at(0).second==int(turn) &&
+                            event.values.at(1).second==int(turn==1) &&
+                            event.text==std::vector<std::string>{text,text},"Wrong word after reentry");
+                }
+                if(name=="meeting-closed")
+                    Require(closure>=0 && ++closed==1 && event.values.at(0).second==closure,
+                            "Wrong close reason or repeated close");
+            }
+            Require(words==unsigned(turn!=0) && closed==unsigned(closure>=0),"Missing word or close");
+        };
+        if(round<2) {
+            for(unsigned tick=2;tick<36;++tick) advance(0);
+            advance(0,1);
+            sent.push_back(Play(first_word));
+            if(!round) opening=center();
+            Require(opening!=blank && center()==opening && slots()[1]!=empty_slots[1] && rally()==zero,
+                    "The opening word did not start a new rally");
+            if(!round) {
+                link.incoming=Play(reply_word);
+                advance(0,2);
+                Require(center()!=opening && center()!=blank && slots()[0]!=empty_slots[0],
+                        "Missing valid reply before withdrawal");
+                for(unsigned tick=38;tick<=68;++tick) advance(0);
+                Require(rally()!=zero,"Withdrawal never exercised a counted word");
+                reference.Roster(run,0,1,68,false);
+            } else {
+                // Momo links to itself by kana. Repeating it still ends this game.
+                link.incoming=Play(first_word);
+            }
+        }
+        const bool cancel=round!=1;
+        advance(cancel ? 0x4000u : 0u,0,int(cancel));
+        Require(!reference.Visible(run),"Abandoned board persisted for a frame");
+        for(unsigned tick=0;tick<5500;++tick) {
+            const auto view=run.room.activity_snapshot();
+            if(view.serial>activity && view.started_command) break;
+            advance(0);
+            Require(!reference.Visible(run),"Abandoned board returned during the farewell");
+        }
+        const auto view=run.room.activity_snapshot();
+        Require(view.serial>activity && view.started_command && !run.saves && !link.incoming &&
+                link.sent==sent && link.attempts==sent,"Exit did not return to activity cleanly");
+    }
+    Require(run.restored==1 && links[0].polls==3+68 && links[1].polls==3+37 && links[2].polls==3+1,
+            "The room restarted or an abandoned channel was polled again");
+}
+
 void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents& left,
                 const RetailUtilityContents& right,int day,const Reference& reference) {
     std::array<Link,2> links;
@@ -269,6 +358,7 @@ int CheckShiritoriBoard(const std::filesystem::path& install,const std::filesyst
         (side ? right : left)->actor=owners.ToActorGraph();
     }
     CheckRooms(install,*left,*right,day,reference);
+    CheckBoardReentry(install,*left,day,reference);
     CheckPeerSeals(install,*left,day,reference);
     for (bool cancel:{false,true}) CheckExit(install,*right,day,reference,cancel);
     Require(ReadRetailSlot(source)==input,"Shiritori board changed the source slot");
