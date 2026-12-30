@@ -76,11 +76,17 @@ public:
         fraction_us_ = fraction_us;
     }
     const GuiTitleState& Title() const { return title_; }
-    bool EditingProfileText() const { return nickname_.editing(); }
-    bool CommitNickname(std::string_view cp932) {
-        return nickname_.AppendCommitted(cp932);
+    // The title and local visitor display the same phone keypad. Only
+    // the visible editor receives Windows text and starts a repeat session.
+    bool EditingProfileText() const {
+        return next_scene_ready_ ? next_scene_.EditingVisitorPhone() : nickname_.editing();
     }
-    bool BackspaceNickname() { return nickname_.EraseLast(); }
+    bool CommitNickname(std::string_view cp932) {
+        return next_scene_ready_ ? next_scene_.CommitVisitorPhone(cp932) : nickname_.AppendCommitted(cp932);
+    }
+    bool BackspaceNickname() {
+        return next_scene_ready_ ? next_scene_.BackspaceVisitorPhone() : nickname_.EraseLast();
+    }
     unsigned TitleFrame() const { return title_frame_; }
     bool Ready() const { return bool(vram_); }
     std::uint32_t FrontierPc() const { return frontier_; }

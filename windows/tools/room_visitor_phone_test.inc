@@ -132,7 +132,8 @@ struct Dialogue {
     void EnterNumber(ResumeDayRoom& run,unsigned choices) {
         Require(prompts==1 && answer!=VisitorAnswer::phone_private &&
                 (!editors || (editors==1 && answer==VisitorAnswer::phone_revise)) &&
-                reviews==editors && choices==5+reviews && run.room.teaching_snapshot().written.empty(),
+                reviews==editors && choices==5+reviews && run.room.EditingVisitorPhone() &&
+                run.room.teaching_snapshot().written.empty(),
                 "Missing phone prompt, unexpected retry or uncleared phone editor");
         ++editors;
         const auto tap=[&](unsigned button){ run.Step(); run.Step(button); run.Rest(4); };
@@ -159,7 +160,21 @@ struct Dialogue {
         } else if(editors==1) {
             commit(); tap(0x10); commit();
         } else {
-            tap(0x40); commit(); tap(0x40); commit();
+            // On the second review attempt, correct a typed draft, then
+            // finish with the same on-screen key and ordinary confirmation.
+            Require(!run.room.BackspaceVisitorPhone() && !run.room.CommitVisitorPhone("X") &&
+                    run.room.CommitVisitorPhone("5") && run.room.CommitVisitorPhone("-"),
+                    "Visitor keypad ignored valid typing or admitted a letter");
+            tap(0x40);
+            Require(run.room.teaching_snapshot().written=="5-" &&
+                    run.room.BackspaceVisitorPhone() && run.room.BackspaceVisitorPhone() &&
+                    run.room.CommitVisitorPhone(Entry().substr(0,1)),
+                    "Backspace did not edit the displayed visitor draft");
+            run.Rest(6); // Same six updates as the first Circle tap.
+            written=1;
+            Require(run.room.teaching_snapshot().written==Entry().substr(0,written),
+                    "Typed correction did not reach the active keypad");
+            tap(0x40); commit();
         }
         Require(written==Entry().size(),"Incomplete phone entry");
         tap(0x8000); // Bottom right, OK.
@@ -167,7 +182,9 @@ struct Dialogue {
             tap(0x80); tap(0x80); // Bottom left, cancel a nonempty draft.
         }
         tap(0x2000);
-        Require(!run.room.conversation_snapshot().word_entry_interactive,"Phone editor did not close");
+        Require(!run.room.conversation_snapshot().word_entry_interactive &&
+                !run.room.EditingVisitorPhone() && !run.room.CommitVisitorPhone("0") &&
+                !run.room.BackspaceVisitorPhone(),"Closed phone editor still accepted input");
     }
 
     void Observe(unsigned actor,const RoomConversationSnapshot& view,unsigned choices) {

@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <utility>
 
@@ -116,6 +117,9 @@ class PostProfile {
     RoomActivitySnapshot activity_snapshot() const;
     RoomConversationSnapshot conversation_snapshot() const;
     RoomTeachingSnapshot teaching_snapshot() const;
+    bool EditingVisitorPhone() const;
+    bool CommitVisitorPhone(std::string_view text);
+    bool BackspaceVisitorPhone();
     RoomInventorySnapshot inventory_snapshot() const;
     RoomOptionsSnapshot options_snapshot() const;
     RoomNotebookSnapshot notebook_snapshot() const;

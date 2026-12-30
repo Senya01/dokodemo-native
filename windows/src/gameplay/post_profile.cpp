@@ -3100,6 +3100,19 @@ RoomConversationSnapshot PostProfile::conversation_snapshot() const {
     return status;
 }
 
+bool PostProfile::EditingVisitorPhone() const {
+    return data_ && data_->current_view == Data::View::room && data_->word_open &&
+           data_->talk.visitor_phone_requested() && data_->phone_editor.editing();
+}
+
+bool PostProfile::CommitVisitorPhone(std::string_view text) {
+    return EditingVisitorPhone() && data_->phone_editor.AppendCommitted(text);
+}
+
+bool PostProfile::BackspaceVisitorPhone() {
+    return EditingVisitorPhone() && data_->phone_editor.EraseLast();
+}
+
 RoomTeachingSnapshot PostProfile::teaching_snapshot() const {
     RoomTeachingSnapshot result;
     if (!data_) return result;

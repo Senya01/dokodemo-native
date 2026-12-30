@@ -5235,3 +5235,7 @@ Toro receives a mixed reading. In one path the player defers the correction. In 
 ## Inventory button guides
 
 A third row covered the upper halves of the confirm and back hints. The backing stays behind the rows and the legends now draw just below the last status. The settled frame checks all 242 central pixels of the two icons, with the first and last row selected. The comparison also checks the third status against the unobstructed row.
+
+## Typing on a visiting character’s phone keypad
+
+The visitor keypad now accepts digits, hyphens and Backspace like the title keypad. Only the visible editor handles each command. A repeat visit corrects a typed draft, finishes with on-screen input and checks the reply after saving and reopening. The input test drives the room methods directly without opening a desktop window.

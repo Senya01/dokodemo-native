@@ -378,6 +378,8 @@ int CheckNewVisitor(VisitorProgram& script,const std::filesystem::path& game,con
             }
             Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
                     "Unexpected name editor for visitor");
+            Require(!run.room.EditingVisitorPhone() && !run.room.CommitVisitorPhone("0") &&
+                    !run.room.BackspaceVisitorPhone(),"Visitor name editor received phone input");
             editor=tick;
             const auto tap=[&](unsigned key){ run.Step(); run.Step(key); run.Step(); };
             tap(0x10); tap(0x20); tap(0x20);

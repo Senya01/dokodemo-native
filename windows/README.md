@@ -21,8 +21,10 @@ to open the menu. Use **Esc** to go back when the current screen allows it.
 | Space | Start / Menu | Start |
 
 A button's effect depends on the active screen. When entering a nickname,
-you can also type supported characters or use Backspace. If you switch away
-from the game, release held keys and press them again after returning.
+you can also type supported characters or use Backspace. On the profile and
+visitor phone keypads, you can type digits and hyphens and use Backspace.
+If you switch away from the game, release held keys and press them again
+after returning.
 
 ## Room camera
 
