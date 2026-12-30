@@ -4603,3 +4603,7 @@ The word connection test reports one accepted ending and one rejected ending for
 ## Evidence for both returns in Toro topic 914
 
 The starting word test records the decision and the return reached by each lesson visit. The reader checks both destinations in the original profile 32 mask before combining traces. It then verifies both outcomes again in the published procedure. The two other rating topics still have eligible words after the lesson series.
+
+## How a lesson changes a conversation
+
+Find lesson result in the ordinary topic conditions cycles through three measured word checks. The detail explains why changing a rating opens a second return for Toro. Two other lookups still have matching entries and retain their separate checks. Only the original execution masks determine the tile colors.

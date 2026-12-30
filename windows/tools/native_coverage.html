@@ -2097,6 +2097,7 @@ dialog #close {display:block}
     <button class="link" id="decision-review" hidden>Find reviewed topic</button>
     <button class="link" id="decision-control" hidden>Find separate check</button>
     <button class="link" id="decision-source" hidden>Find source note</button>
+    <button class="link" id="decision-lesson" hidden>Find lesson result</button>
     <button class="link" id="decision-empty">Find unseen</button>
     <button class="link" id="decision-owner">Show procedure</button>
   </div>
@@ -6244,10 +6245,21 @@ dialog #close {display:block}
         for(const {n,pc,reason} of byRank.get(rank)||[]) {
           const status=ledger.marks[start+n];
           const controlled=status==="H" || status==="W";
-          if((reason==="H" || reason==="W") && !controlled) continue;
+          const ratings=v.word_ratings?.["game-"+actor.toLowerCase()+"-lesson-categories"];
+          const changed=reason==="W" && status==="3" && ratings?.choice_rank===rank;
+          if((reason==="H" || reason==="W") && !controlled && !changed) continue;
+          let explanation=reasons[reason];
+          const other=reason==="W" && controlled && ratings?.choice_fallback;
+          if(changed) {
+            explanation="After "+(ratings.choice_starting-1)+" lessons Toro used the last matching word twice. "+
+              "After lesson "+ratings.choice_starting+" there was no match. The script took both paths.";
+          } else if(other) {
+            explanation+=" Changing "+ratings.choice_opinions+" ratings still leaves "+other+" matches.";
+          }
           row.inputNotes??=new Map();
           const site="0x"+pc.toString(16).toUpperCase();
-          row.inputNotes.set(n,{control:controlled?status:null,text:"Rank "+rank+" · "+site+" · "+reasons[reason]});
+          row.inputNotes.set(n,{control:controlled?status:null,lesson:!!(changed || other),
+            text:"Rank "+rank+" · "+site+" · "+explanation});
         }
         start+=row.decisions.length;
       }
@@ -6466,6 +6478,7 @@ dialog #close {display:block}
     } else {
       finder("control",c=>!!c.note?.control);
       finder("source",c=>c.note && !c.note.control);
+      finder("lesson",c=>c.note?.lesson);
       part("history").hidden=!visits.some(c=>c.note?.control==="H");
       part("stock").hidden=!visits.some(c=>c.note?.control==="W");
       part("total").textContent=count(totals.both,visits.length)+" tested both ways";

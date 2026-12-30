@@ -11,7 +11,7 @@ from native_verification import (ROOT, activity_tables, actor_command_summary, c
                                  hall_camera, title_buttons, title_changes, title_replacement, title_storage,
                                  selection_focus,
                                  CONTROLLER_BUTTONS, KEYBOARD_KEYS, controller_input, cue_summary, first_moves, load_json, menu_dispatch, new_year_contacts,
-                                 contact_endings, outing_lessons, near_walks, outing_greetings, program_summary, store_camera, store_greeting, topic_condition_groups, topic_exit_groups, verification)
+                                 checked_ratings, contact_endings, outing_lessons, near_walks, outing_greetings, program_summary, store_camera, store_greeting, topic_condition_groups, topic_exit_groups, verification)
 from render_native_status_images import (
     acceptance_counts, badge_svg, code_badge_svg, format_progress_percent, map_badge_svg, map_svg,
 )
@@ -369,6 +369,7 @@ def build(boot=None, record=RUN, local=None):
     status["actor_commands"] = (actor_command_summary(run["tests"])
                                 if run and not status["stale"] and status["verified_targets"] else [])
     status["contact_endings"] = contact_endings(run["tests"]) if status["programs"] else {}
+    status["word_ratings"] = checked_ratings(run["tests"], current=False) if status["programs"] else {}
     status["topic_exits"] = (topic_exit_groups(run["tests"], run["script_coverage"])
                              if status["programs"] else {})
     status["topic_conditions"] = (topic_condition_groups(run["tests"], run["script_coverage"])
