@@ -3,6 +3,7 @@
 #include "gameplay/room_motion_effects.h"
 #include "gameplay/room_activity_phase.h"
 #include "gameplay/room_camera.h"
+#include "gameplay/room_talk_renderer.h"
 #include "gameplay/pokepi_raster.h"
 #include "gameplay/room_activity_selector.h"
 #include "gameplay/roof_scene.h"

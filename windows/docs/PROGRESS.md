@@ -4197,3 +4197,7 @@ Under Windows framing, select Toro at the store to inspect scene 17. The actor b
 ## Greetings beside the speaker
 
 Calling a companion at the right edge of an outing could cover their face or move the greeting off screen. Windows now projects a point to the left of the speaker at ground depth and uses the existing yellow panel with a right-facing tail. This only changes placement for the five-column attention message while the camera is framing a lone walker on the right. It leaves the script, palette, timing and other speakers alone. The extra clearance is a Windows adaptation. It carries no claim of matching the handheld layout.
+
+## The greeting at the last stop
+
+Each companion now renders the attention panel in scenes 13 and 17 in both camera modes. With the earlier placement, two of the twenty panels disappeared. Sixteen more covered a total of 7,062 actor pixels. With the adjusted placement all twenty panels appear with the speaker fully visible. The nearest panel ends 13 pixels before the actor. These are endpoint tests of the panel and tail. The text and conversation have a separate check.

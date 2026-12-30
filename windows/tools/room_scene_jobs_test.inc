@@ -220,6 +220,7 @@ struct ActivityCameras {
     float low=10000.f,high=-10000.f;
     const OutingScene* model=nullptr;
     unsigned command=0, endpoint=0;
+    std::filesystem::path game;
     bool inspected=false;
 
     void CheckEndpoint(const ColdRoomActor& actor,const RoomCameraState& shot,const char* name) const {
@@ -256,6 +257,45 @@ struct ActivityCameras {
               "Actor reached the edge of the destination view");
         std::cout<<"Walk extent "<<endpoint<<' '<<command<<' '<<name<<' '<<count<<' '
                  <<left<<' '<<right<<' '<<top<<' '<<bottom<<'\n';
+        // Use the ordinary in-game projection. Compare layers before and
+        // after adding the five-column attention panel, including its tail.
+        matrix=RoomCamera(shot.ViewX(),shot.z,shot.fov);
+        const auto street=draw(false);
+        const auto walk=draw(true);
+        RoomTalkRenderer gui;
+        std::string error;
+        if(!gui.Load(game/"assets/game",error)) throw std::runtime_error(error);
+        const auto xy=actor.draw_position();
+        std::array<float,3> body{};
+        RoomSpeechPlacement speech;
+        Check(actor.SpeechAnchor(body) &&
+              RoomTalkRenderer::Project(matrix,shot.fov,body,{xy[0],xy[1],0.f},speech,2),"Missing projected speech");
+        struct Panel { unsigned pixels=0,cover=0,x0=480,x1=0,y0=272,y1=0; };
+        auto panel=[&] {
+            auto speech_frame=walk;
+            Check(gui.DrawMessage(speech,1.f,{},speech_frame,0,{},5,2),"Missing greeting panel");
+            Panel result;
+            for(unsigned y=0;y<272;++y)for(unsigned x=0;x<480;++x) {
+                const auto p=4*(x+512*y);
+                if(std::equal(walk.data()+p,walk.data()+p+3,speech_frame.data()+p)) continue;
+                ++result.pixels;
+                if(!std::equal(walk.data()+p,walk.data()+p+3,street.data()+p)) ++result.cover;
+                result.x0=std::min(result.x0,x);
+                result.x1=std::max(result.x1,x);
+                result.y0=std::min(result.y0,y);
+                result.y1=std::max(result.y1,y);
+            }
+            return result;
+        };
+        const auto original=panel();
+        Check(RoomTalkRenderer::Project(matrix,shot.fov,body,{xy[0],xy[1],0.f},speech,2,shot.framing>0.f),
+              "Missing framed greeting");
+        const auto shown=panel();
+        Check(speech.style==3 && shown.pixels>5000 && shown.cover==0 && shown.x1<left &&
+              shown.x0>0 && shown.y0>0 && shown.y1<271,"Greeting covered the actor or left the screen");
+        std::cout<<"Walk greeting "<<endpoint<<' '<<name<<' '<<original.pixels<<' '<<original.cover<<' '
+                 <<shown.pixels<<' '<<shown.cover<<' '<<shown.x0<<' '<<shown.x1<<' '
+                 <<shown.y0<<' '<<shown.y1<<'\n';
     }
 
     void Begin(bool outside) {
@@ -632,6 +672,21 @@ void Verify(const std::filesystem::path& game,unsigned species) {
     Check(species<5,"Unknown companion");
     CheckLensEdges();
     CheckFollowEdges();
+    const auto camera=RoomCamera(0.f,600.f,18.f);
+    auto unchanged=[&](unsigned style,float x) {
+        const std::array<float,3> point{x,0.f,0.f};
+        RoomSpeechPlacement direct,framed;
+        direct.style=framed.style=style;
+        Check(RoomTalkRenderer::Project(camera,18.f,point,point,direct,2) &&
+              RoomTalkRenderer::Project(camera,18.f,point,point,framed,2,true) &&
+              direct.style==framed.style && direct.center_x==framed.center_x &&
+              direct.center_y==framed.center_y && direct.tail_x==framed.tail_x,
+              "Moved an unrelated panel while fitting a greeting");
+    };
+    unchanged(0,0.f);
+    unchanged(0,-1000.f);
+    unchanged(1,800.f);
+    unchanged(3,800.f);
     const auto directory=game/"assets/game/post-profile";
     RoomActivitySelector selector;
     std::string error;
@@ -659,6 +714,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         if(scene==13||scene==17) {
             routes.cameras.endpoint=scene;
             routes.cameras.model=&model;
+            routes.cameras.game=game;
         }
         routes.Load(directory,scene);
         Walk(rows,selector,rng,species,scene,v,totals,routes);
