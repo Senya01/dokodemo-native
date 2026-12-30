@@ -2026,6 +2026,14 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     });
     if(mode=="earned-trips") return verify(Route::earned,[&]{
         CheckEarnedTrips(base,font,species,tracked);
+        if(species==1) {
+            const auto prior=profile.gender;
+            for(unsigned gender:{0u,1u}) {
+                profile.gender=gender;
+                CheckRoboSouvenirName(dir,font,gender,initialize,seen);
+            }
+            profile.gender=prior;
+        }
     });
     if(mode=="trip-series") return verify(Route::series,[&]{
         CheckCumulativeTrips(base,base_actor,font,species,tracked);

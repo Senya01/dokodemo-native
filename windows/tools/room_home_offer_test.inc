@@ -675,6 +675,123 @@ void CheckCumulativeTrips(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor&
     std::cout<<"Tour "<<actor<<" retained 14 words after 28 returns, cancellations "<<cancelled<<std::endl;
 }
 
+// The first two souvenir candidates at scene 9 (rows 97 and 96)
+// share a filter for a person of the opposite gender to the player. The
+// second lookup should find the word just entered for the first.
+template<typename Initialize>
+void CheckRoboSouvenirName(const std::filesystem::path& dir,const recovered::PackageView& font,
+                           unsigned gender,const Initialize& initialize,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>();
+    auto& talk=state->talk;
+    initialize(talk,state->body,2,12);
+    talk.SetOutingEnvironment(false,false,2,0);
+    recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Robo invitation before souvenir lesson");
+    const auto pool=invitation_cases::Pool(1,2);
+    unsigned id=0;
+    for(unsigned draw=0;draw<2048 && id!=51;++draw) {
+        auto probe=rng;
+        id=pool.at(probe.NextC3234()%pool.size()).first;
+        if(id!=51) rng.NextC3234();
+    }
+    Check(id==51 && talk.SelectHomeInvitation(0,2,rng)==id,"Missing Robo destination invitation");
+    DriveHomeOffer(talk,state->body,font,rng,id,2,1);
+    auto& words=talk.vocabulary();
+    Check(talk.contact_location().scene==9 && words.FieldInt(600,9)==(gender?1:2) &&
+          words.FirstOutingMatch(0x156c)<0 && words.FirstOutingMatch(0x1553)<0,
+          "Expected a new person lesson at Robo's destination");
+
+    auto bag=std::make_unique<gameplay::RoomInventory>();
+    gameplay::RoomWordEntry keyboard;
+    std::string error;
+    if(!bag->Load(dir.parent_path(),error) || !keyboard.Load(dir.parent_path()/"title",error))
+        throw std::runtime_error(error);
+    Check(bag->AwardGift(0,0,"Robo",2026,1,1)==0,"Missing opening gift");
+    const auto before=*bag->slot_item(0);
+    const auto serial=talk.learned_word_serial();
+    const auto trace=talk_sweep::Track(talk,true);
+    unsigned returned=0,editors=0,prompts=0;
+    bool answered=false,named=false;
+    talk.BindOutingGiftReturn([&](bool handled) {
+        Check(handled,"Robo abandoned the lesson");
+        ++returned;
+    });
+    Check(talk.BeginOutingGift(*bag),"Robo souvenir lesson unavailable");
+    const std::string written="\x83\x69\x83\x4a",reading="\x82\xc8\x82\xa9";
+    for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+        if(talk.random_requested()) talk.SupplyRandom(0);
+        if(talk.word_entry_requested()) {
+            Check(!editors && prompts==1 && !talk.keyboard_initial_reading(),"Unexpected souvenir editor");
+            ++editors;
+            keyboard.Open(0);
+            const auto tap=[&](unsigned key) {
+                keyboard.Step(key,&font);
+                for(unsigned n=0;n<10;++n) keyboard.Step(0,&font);
+                Check(!keyboard.boundary_pc(),"Souvenir conversion boundary");
+            };
+            for(unsigned key:{0u,0x2000u,0x2000u,0x10u,0x2000u,0x2000u,0x1000u}) tap(key);
+            const auto& choices=keyboard.candidate_texts();
+            const auto choice=std::find(choices.begin(),choices.end(),written);
+            Check(keyboard.choosing_candidate() && choice!=choices.end(),"Missing souvenir name spelling");
+            const auto index=unsigned(choice-choices.begin());
+            for(unsigned i=0;i<index;++i) tap(0x20);
+            tap(0x2000);
+            tap(0x8000);
+            tap(0x8000);
+            Check(keyboard.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+                  keyboard.written()==written && keyboard.reading()==reading,"Incorrect souvenir name");
+            talk.FinishWordEntry(keyboard.written(),keyboard.reading());
+        }
+        if(!talk.answer_visible()) answered=false;
+        unsigned keys=0;
+        if(talk.answer_interactive() && !answered) {
+            if(talk.message_pc()==0x93d4) {
+                Check(talk.answer_options().size()==3,"Missing lesson offer");
+                ++prompts;
+            }
+            if(talk.message_pc()==0x442c) {
+                Check(talk.answer_options().size()==5 && talk.text().find(written)!=std::string_view::npos,
+                      "Robo did not use the entered name in the follow-up");
+                named=true;
+            }
+            keys=0x2000;
+            answered=true;
+        }
+        talk.Step(keys,true,true,&font,false,{},nullptr,true);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        Check(!talk.ordinary_frontier() && !talk.outing_scene_request() && !talk.inventory_requested(),
+              "Souvenir lesson escaped into delivery");
+    }
+    talk.BindOutingGiftReturn({});
+    const auto* original=bag->slot_item(0);
+    Check(talk.finished() && talk.ordinary_source_return() && returned==1 && prompts==1 && editors==1 && named &&
+          talk.learned_word_serial()==serial+1 && words.FieldText(164,1)==written && words.FieldText(164,2)==reading &&
+          (words.FieldInt(164,9)&15)==(gender?10:9) && words.FirstOutingMatch(0x156c)==164 &&
+          words.FirstOutingMatch(0x1553)==164 && bag->count()==1 && original && original->id==before.id &&
+          original->fields==before.fields && !bag->slot_item(1),"Wrong Robo lesson, recipient or inventory");
+
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    auto cursor=trace->program.begin();
+    const auto step=[&](unsigned site,unsigned op) {
+        while(cursor!=trace->program.end() && cursor->site!=site) ++cursor;
+        Check(cursor!=trace->program.end() && cursor->opcode==op,"Missing Robo souvenir instruction");
+        return (cursor++)->outcome;
+    };
+    step(0x13395,0x20);
+    step(0x8427,0x30);
+    Check(step(0x8510,0x11)==(gender?Outcome::jump:Outcome::fallthrough),"Wrong opposite gender branch");
+    step(gender?0x851b:0x8517,0x31);
+    Check(step(0x8163,0x11)==Outcome::fallthrough && step(0x816d,0x20)==Outcome::target_frame,
+          "Robo ignored the suggested gender");
+    step(0x7282,0x30);
+    // The second call finds the new row through 0F30 and returns
+    // before 13395 could request another name.
+    step(0x13414,0x20);
+    Check(step(0x13329,0x11)==Outcome::fallthrough,"Second souvenir missed the new person");
+    step(0x13330,0x31);
+    RecordProgram(seen,*trace);
+}
+
 // Descriptor pairs and opening periods are independent test expectations.
 // Use the normal selector and advance the component stream one draw at a time.
 // A fresh accepted lesson, never a pre-set progress bit, must unlock each place.

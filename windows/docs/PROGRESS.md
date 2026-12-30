@@ -5219,3 +5219,7 @@ Kaeru’s selector reaches row 1 in day group 1. The test compares two ratings o
 ## Usagi’s first-day food question
 
 Food and animal lessons open the longer path at row 7. The test verifies the three responses, both randomized endings and the words used. Together with the early return this reaches all 98 commands of procedure 1184.
+
+## Suzuki’s second souvenir
+
+The first trip opens the kana keyboard and conversion list. A second lookup reuses the saved word in the same game state. Both directions at 0x8510 now appear in the trip record. These paths add 22 commands to procedure 304, bringing the observed total to 111 of 161.
