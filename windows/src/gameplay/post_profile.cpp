@@ -353,7 +353,7 @@ struct PostProfile::Data {
     MeetingMode meeting_mode=MeetingMode::cards;
     void UpdateMeeting(MeetingPlace request,std::uint32_t buttons,std::uint32_t minute,
                        recovered::RngNativeOwner* rng);
-    void UpdateShiritori(MeetingPlace request,std::uint32_t minute);
+    void UpdateShiritori(MeetingPlace request,std::uint32_t minute,bool cancel);
     void FinishMeeting(bool cancelled);
     RoomOptions options;
     RoomOptionsRenderer options_gui;
@@ -977,9 +977,10 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     const auto edges=buttons&~std::exchange(meeting_buttons,buttons);
     if (request.mode==MeetingMode::gifts && !talk.gift_offer()) return;
     if (request.mode==MeetingMode::cards && !record_exchange && story_review.Update(edges,talk,rng)) return;
-    if ((edges&0x4000) && (!shiritori || shiritori->can_cancel())) { FinishMeeting(true); return; }
+    const bool cancel=(edges&0x4000) && (!shiritori || shiritori->can_cancel());
+    if (cancel && (!shiritori || !shiritori->awaiting_result())) { FinishMeeting(true); return; }
 
-    if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute); return; }
+    if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute,cancel); return; }
 
     if (!record_exchange) {
         if (request.mode==MeetingMode::gifts) {
@@ -1103,7 +1104,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         FinishMeeting(false);
 }
 
-void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minute) {
+void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minute,bool cancel) {
     const auto reject=[&](bool incompatible) {
         shiritori_incompatible=incompatible;
         if (incompatible) DepartureEvent("meeting-shiritori-incompatible",{});
@@ -1131,6 +1132,12 @@ void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minut
     const bool waiting=shiritori->state()==ShiritoriState::waiting;
     const auto previous=shiritori->turns();
     shiritori_result=shiritori->Poll(effects);
+    // The partner may already have scored on the previous update. A final
+    // acknowledgement wins this tie, but an unresolved game can still close.
+    if (cancel && shiritori_result!=ShiritoriState::won && shiritori_result!=ShiritoriState::lost) {
+        FinishMeeting(true);
+        return;
+    }
     if (shiritori->repeated_introduction()) { reject(true); return; }
     if (shiritori_result!=ShiritoriState::waiting && shiritori_result!=ShiritoriState::failed) {
         if (shiritori_board->local()!=shiritori->local_seat()) { reject(true); return; }

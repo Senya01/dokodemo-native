@@ -57,6 +57,8 @@ public:
     bool CommitScore(RoomExchangeSave& progress, RoomSceneModels& models, std::uint32_t bcd_date);
     ShiritoriState state() const { return state_; }
     bool can_cancel() const { return state_==ShiritoriState::waiting || state_==ShiritoriState::playing; }
+    // The remaining poll can settle a result without sending any new move.
+    bool awaiting_result() const { return state_==ShiritoriState::playing && (passed_ || acknowledged_); }
     unsigned turns() const { return unsigned(history_.size()); }
     const Word& last_word() const { return history_.back(); }
     bool last_word_local() const { return last_local_; }

@@ -125,8 +125,11 @@ void Connect(ResumeDayRoom& run,Link& link,unsigned& opens,int day,const Referen
 
 #include "room_shiritori_identity_test.inc"
 
+enum class ExitAction { disconnect, cancel, cancel_on_drain };
+
 void CheckExit(const std::filesystem::path& install,const RetailUtilityContents& saved,int day,
-               const Reference& reference,bool cancel) {
+               const Reference& reference,ExitAction action) {
+    const bool cancel=action!=ExitAction::disconnect;
     Link link;
     link.first=false;
     unsigned opens=0;
@@ -145,6 +148,23 @@ void CheckExit(const std::filesystem::path& install,const RetailUtilityContents&
     link.pending=true;
     run.Step();
     Require(reference.Visible(run),"Missing board during an outstanding acknowledgement");
+    const std::vector<Packet> sent{Greeting(1),Identity(SavedPlayer(saved)),Packet{3}};
+    if (action==ExitAction::cancel_on_drain) {
+        const auto polls=link.polls;
+        link.pending=false;
+        run.Step(0x4000);
+        unsigned won=0;
+        for (const auto& event:run.room.departure_events()) {
+            const std::string_view name=event.name;
+            Require(name!="meeting-closed","Cross overtook a delivered acknowledgement");
+            if (name=="meeting-shiritori-finished")
+                Require(++won==1 && event.values.at(0).second==1 && event.values.at(1).second==0,
+                        "Wrong result on acknowledgement delivery");
+        }
+        Require(won==1 && !run.saves && reference.Visible(run) && link.polls==polls+1 &&
+                link.attempts==sent && link.sent==sent,"Missing win or repeated acknowledgement");
+        return;
+    }
     if (!cancel) link.connection=MeetingConnection::disconnected;
     unsigned closed=0;
     for (unsigned i=0;i<65;++i) {
@@ -156,7 +176,6 @@ void CheckExit(const std::filesystem::path& install,const RetailUtilityContents&
         Require(!reference.Visible(run),"Abandoned board persisted");
         Completion(install,run.room.requested_effects(),0,false);
     }
-    const std::vector<Packet> sent{Greeting(1),Identity(SavedPlayer(saved)),Packet{3}};
     Require(closed==1 && !run.saves && link.attempts==sent && link.sent==sent,"Exit replayed the pass");
 }
 
@@ -277,10 +296,14 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
         if (resumed[side]) continue;
         auto& run=*rooms[side];
         const unsigned count=side ? 72u : 103u, end=side ? 137u : 138u;
-        // The two peers commit a frame apart. Start after each commit and
-        // hold the final Circle through the first frame without the board.
+        // The winner committed on 137. Cross on 138 must not discard the
+        // losing room's queued acknowledgement and two word points.
+        const bool late_exit=burst && !side && tick==end;
+        if(late_exit) Require(finished[1]==1 && links[0].incoming==Packet{3},
+                              "Partner did not commit before the final Cross");
         const unsigned age=tick>end ? tick-end : 0u;
-        run.Step(burst && age && age<=90 ? (age%2 || age==90 ? 0x2000u : 0x4000u) : 0u);
+        const unsigned buttons=burst && age && age<=90 ? (age%2 || age==90 ? 0x2000u : 0x4000u) : 0u;
+        run.Step(late_exit ? 0x4000u : buttons);
         if (burst && tick>=end) {
             const auto view=run.room.conversation_snapshot();
             Require(view.serial==contact[side] && !view.boundary_pc && !view.option_count &&
@@ -396,7 +419,8 @@ int CheckShiritoriBoard(const std::filesystem::path& install,const std::filesyst
     CheckRooms(install,*left,*right,day,reference);
     CheckBoardReentry(install,*left,day,reference);
     CheckPeerSeals(install,*left,day,reference);
-    for (bool cancel:{false,true}) CheckExit(install,*right,day,reference,cancel);
+    for (auto action:{ExitAction::disconnect,ExitAction::cancel,ExitAction::cancel_on_drain})
+        CheckExit(install,*right,day,reference,action);
     // With two accepted words only the survivor's bonus reaches 20.
     for (auto* saved:{left.get(),right.get()}) {
         auto seeded=RoomSaveOwners::FromActorGraph(saved->actor);

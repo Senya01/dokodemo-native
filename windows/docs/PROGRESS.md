@@ -5291,3 +5291,7 @@ The recorder follows all 29 cues in the bag session. The regression covers movin
 ## Repeated arrows in Options
 
 Keyboard and controller directions share a repeat timer. The test follows a second input joining an existing hold, the last volume changes down to zero and the quiet repeats at the limit. The confirmation prompt keeps its own repeat behavior. Stereo comparisons use the silent player.
+
+## The last word and the Back button
+
+Back used to erase an outcome already received by the room. When the last pass or acknowledgement has been sent, one poll can now settle that update. If the result is still pending, Back closes the match. The local pair checks both scores, a single promotion, the 90-update board and return to normal activity. The test also covers cancellation during the final send and disconnects. It does not simulate two physical machines.
