@@ -4763,3 +4763,7 @@ The test holds Right through the transition and confirms on the first repeat. Th
 ## Conversion at the last available position
 
 The keyboard test appends a converted candidate to six and seven committed kana. It checks the accepted spelling, retained reading and learned candidate after the length warning. A separate refusal at full capacity and cancellation leave the prior text intact.
+
+## Unavailable commands in a selectable submenu
+
+Eight travel choices have no visible row. Four memory choices and eight save choices are unavailable while the parent row still works. The details now name the skipped column or hidden row. The same 212 selectable positions account for all recorded button checks.

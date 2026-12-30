@@ -1254,7 +1254,7 @@ dialog #close {display:block}
 <section id="menus" aria-labelledby="menus-heading" hidden>
   <div class="header-line"><h2 id="menus-heading">Room menu commands</h2><span id="menus-total" class="muted"></span></div>
   <div id="menus-dispatch" hidden>
-  <p class="description" id="menus-help">Each row changes the location, previous profiles and storage. Each column follows one command. Pick a square or use the arrow keys to see which controller received it. The check ends at the handoff.</p>
+  <p class="description" id="menus-help">Each grid row is a setup and each column is a command. Pick a square or use the arrow keys to see the receiving controller. The details use the menu’s own row and column numbers, starting at zero. Submenu commands also show the parent row controls. The check ends at the handoff.</p>
   <p class="description" id="menus-buttons"></p>
   <div class="legend" aria-label="Delivery of a menu command">
     <span><i class="swatch" data-delivery="now"></i>On close</span>
@@ -2873,11 +2873,16 @@ dialog #close {display:block}
         const moves=$("#menus-moves");
         const child=slots.some(x=>x.flags===s.flags && x.row===s.row && x.column>0);
         const parent=child ? describe(s.flags,s.row)+" " : "";
-        moves.textContent=parent+(s.skip?"This command has no selectable position in this setup.":
-          describe(s.flags,child?7+4*s.row+s.column:s.row));
+        if(s.skip) {
+          moves.textContent=child?
+            "The parent row is still selectable. "+parent+"The submenu skips column "+s.column+".":
+            "The menu skips row "+s.row+" in this setup.";
+        } else {
+          moves.textContent=parent+describe(s.flags,child?7+4*s.row+s.column:s.row);
+        }
         const row="Row "+s.row+" · Column "+s.column+" · Result "+s.result;
         const path=hex(s.primary)+(s.secondary?" → "+hex(s.secondary):"");
-        $("#menus-path").textContent=row+(s.skip?" · No input event":" · "+s.owner+" · BOOT "+path);
+        $("#menus-path").textContent=row+(s.skip?" · No command sent":" · "+s.owner+" · BOOT "+path);
       }
       linkGrid(field,grid,choose);
       choose(0,false);

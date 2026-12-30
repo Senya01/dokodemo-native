@@ -2198,6 +2198,27 @@ class JournalTests(unittest.TestCase):
                          (212, 1272, 424, 80, 264, 160, 172, 172))
         self.assertTrue(all(0 <= value < 2**36 for value in observed.values()))
         self.assertEqual({k: n for k, n in observed.items() if k.startswith("buttons_")}, expected_routes)
+        # The grid has one square per command. A blocked submenu command still
+        # describes its parent row, whereas a hidden travel row has no cursor.
+        parents = {(s["flags"], s["row"]) for s in layout if s["column"] > 0}
+        described = set()
+        blocked = []
+        for slot in layout:
+            flags, menu_row, column = slot["flags"], slot["row"], slot["column"]
+            child = (flags, menu_row) in parents
+            if child:
+                described.add(f"buttons_{flags}_{menu_row}")
+            state = 7+4*menu_row+column if child else menu_row
+            key = f"buttons_{flags}_{state}"
+            if slot["skip"]:
+                self.assertNotIn(key, observed)
+                blocked.append((child, slot["result"]))
+            else:
+                described.add(key)
+        self.assertEqual(len(parents), 40)
+        self.assertCountEqual(blocked, [(False, 1)]*4 + [(False, 2)]*4 +
+                              [(True, 7)]*4 + [(True, 14)]*8)
+        self.assertEqual(described, set(expected_routes))
         # Swapping Up and Down leaves every aggregate unchanged. Reject a
         # combined Right + Circle mask even if the endpoints look correct.
         first = buttons[0]
