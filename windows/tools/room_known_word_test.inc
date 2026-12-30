@@ -858,10 +858,66 @@ void KaeruResident(const gameplay::RoomTalkState& room,const gameplay::ColdRoomA
     }
 }
 
+// The evening question asks for a learned residence. Start each answer
+// from the completed address lesson and the same eligible calendar row.
+void KaeruEvening(const std::filesystem::path& dir,ReturnedVisit& state,
+                  const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x5e59a, hour=19;
+    auto& talk=state.talk;
+    talk.SetRoomDay(2);
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+        {2026,11,20,hour,0})));
+    auto& words=talk.vocabulary();
+    words.BeginConversation();
+    Check(words.CountMatches(0x8cae)==1 && words.MatchesPredicate(163,0x8cae),
+          "Kaeru needs the learned address for the evening question");
+
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::kaeru)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,5,"Kaeru evening after the address lesson");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<128 && choice.topic_pc!=topic;++n) {
+        auto available=events;
+        choice=available.SelectCatalogTopic(100+hour/3,false,draws);
+    }
+    Check(choice.topic_pc==topic && choice.selected_row==78 && !choice.progress_on_success,
+          "Missing Kaeru evening row");
+
+    for(unsigned answer:{0u,1u}) {
+        auto replay=std::make_unique<gameplay::RoomTalkState>(talk);
+        const auto trace=talk_sweep::Track(*replay,true);
+        Counts result;
+        TopicProbe visit;
+        visit.draws[0x92a4]={1,0,0,talk_sweep::Kind::lookup};
+        Paths path{Draws::zero,false,true};
+        RunPath(std::move(*replay),state.body,font,4,0,0,topic,path,{answer},result,&choice,nullptr,&visit);
+        const auto& names=visit.operands.at(0x5e624);
+        Check(result.direct==1 && result.accepted==1 && visit.draws.at(0x92a4).used==1 &&
+              PromptReturns(*trace,4,1,false)==Answers{0x5e5f8} &&
+              std::count_if(names.begin(),names.end(),[&](const auto& word) {
+                  return word.row==163 && word.local==1 && word.field==1 && word.control_pc==0x5e626 &&
+                         visit.messages.at(0x5e624).substr(word.offset,word.length)==words.FieldText(163,1);
+              })==1,"Kaeru did not use the learned address in the evening");
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        Check(visit.options.size()==1 && visit.options.front().size()==2 &&
+              visit.messages.count(0x5e755)==unsigned(!answer) && visit.messages.count(0x5e8e8)==answer &&
+              std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==0x5e65f && step.opcode==0x11 &&
+                         step.outcome==(answer?Outcome::jump:Outcome::fallthrough);
+              })==1 && std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x5e911 && step.opcode==0x31;
+              }),"Wrong Kaeru evening answer or return");
+        RecordProgram(seen,*trace);
+    }
+}
+
 // The calendar asks where the player lives. Its entry supplies both the
 // place class and the residence flag. A free place lesson alone cannot
 // substitute for the answer to this question.
-void Residence(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+void Residence(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+               const gameplay::ColdRoomActor& actor,
                const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     struct Script {
         unsigned entry,lookup,first,yes,no;
@@ -904,7 +960,11 @@ void Residence(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
               "The residence reply lost the town or took the wrong answer");
         visit.Expect(route.first,name);
         RecordProgram(seen,*trace);
-        if(species==4) KaeruResident(after->talk,after->body,font,true,seen);
+        if(species==4) {
+            Check(!original.vocabulary().CountMatches(0x8cae),"Unexpected starting address for Kaeru");
+            KaeruResident(after->talk,after->body,font,true,seen);
+            KaeruEvening(dir,*after,font,seen);
+        }
     }
     if(species==4) {
         KaeruResident(original,actor,font,false,seen);
