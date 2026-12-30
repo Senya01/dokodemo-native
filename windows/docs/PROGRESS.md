@@ -4951,3 +4951,7 @@ After meeting two contacts with the same name, the player previews and withdraws
 ## A visit while the travel menu closes
 
 The last frame of the travel menu can coincide with a visit becoming due on day 13. The game used to dispatch the travel request after the visit had taken over. The input gate now drops the delayed menu result. Circle answers the visit once, and the menu becomes available again on return.
+
+## The last cell of a converted word
+
+Selecting AB after six kana fills all eight cells. After seven kana the editor accepts A and keeps its length warning. The first accepted frame used to retain the preview scroll and clip the initial kana. The test checks the unchanged prefix and the final character in each case.

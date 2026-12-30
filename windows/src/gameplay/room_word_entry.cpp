@@ -256,6 +256,9 @@ void RoomWordEntry::Step(std::uint32_t buttons,const recovered::PackageView* fon
                 return;
             }
             choosing_candidate_=false;
+            // DONE can follow immediately. Show the full eight-cell spelling
+            // without retaining the pending candidate's horizontal offset.
+            if (!reading_edit_ && UnitCount(written_)==word_limit) text_scroll_=0;
             UpdateCandidates();
             se_mask_=1u<<4;
             if(!*fit) se_mask_|=1u<<9;

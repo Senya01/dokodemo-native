@@ -37,7 +37,11 @@ void Enter(RoomWordEntry& editor, unsigned count, const Text& reading) {
     check(editor.choosing_candidate(),"Could not open conversion list");
 }
 
-void Select(const std::filesystem::path& directory) {
+void Select(const std::filesystem::path& directory,const char* path) {
+    const auto font=dokodemo::load_test_font(path);
+    TitleRenderer renderer;
+    Text load_error;
+    check(renderer.LoadSoftkey(directory,load_error),"Cannot load joined conversion UI");
     for(unsigned n:{6,7,8}) {
         Text reading,katakana;
         for(unsigned j=0;j<n;++j) { reading+=prefix; katakana+="\x83\x69"; }
@@ -83,6 +87,12 @@ void Select(const std::filesystem::path& directory) {
         check(resumed.candidate_texts().front()==katakana,"Lost the latest conversion");
         if(n<8) {
             Tap(resumed,circle);
+            const auto draw=[&] {
+                Bytes frame(512*272*4);
+                check(resumed.Draw(renderer,frame,0,&font),"Joined conversion drawing failed");
+                return frame;
+            };
+            const auto before=draw();
             const auto prior=resumed.SaveHistory();
             for(unsigned k:{right,right,right,up,circle,circle,circle,right,circle,triangle}) Tap(resumed,k);
             check(resumed.choosing_candidate() && resumed.candidate_texts()==std::vector<Text>{"AB"},
@@ -91,7 +101,13 @@ void Select(const std::filesystem::path& directory) {
             check(!resumed.choosing_candidate() && resumed.composition()=="AB" && resumed.written()==katakana &&
                   resumed.reading()==reading && resumed.SaveHistory()==prior,"Cross changed a pending join");
             Tap(resumed,triangle);
-            resumed.Step(circle);
+            // Tap alone advances input without rendering the scrolled field.
+            for(unsigned i=0;i<10;++i) {
+                resumed.Step(0,&font);
+                draw();
+            }
+            resumed.Step(circle,&font);
+            const auto accepted=draw();
             // 20A20 learns the full selection before 20910 clips the joined spelling.
             const auto learned=resumed.SaveHistory();
             const auto spelling=katakana+(n==6?"AB":"A");
@@ -99,6 +115,19 @@ void Select(const std::filesystem::path& directory) {
                   resumed.reading()==reading+"AB" && resumed.composition().empty() &&
                   !resumed.choosing_candidate() && !resumed.candidate_count() && learned!=prior,
                   "Wrong fit, reading or history for a joined conversion");
+            // Compare the unchanged prefix at its original position on the
+            // very first frame. The eighth cell holds B on fit or A on overflow.
+            const auto brown=[](const Bytes& frame,unsigned x,unsigned y) {
+                const auto p=4*((97+y)*512+28+x);
+                return frame[p]==85 && frame[p+1]==47 && frame[p+2]==13;
+            };
+            unsigned last_ink=0;
+            for(unsigned y=0;y<16;++y) {
+                for(unsigned x=0;x<16*n;++x)
+                    check(brown(before,x,y)==brown(accepted,x,y),"Joined spelling shifted its prefix");
+                for(unsigned x=112;x<128;++x) last_ink+=brown(accepted,x,y);
+            }
+            check(last_ink>0,"Last accepted letter missing from cell eight");
             resumed.Step(0);
             resumed.Step(circle);
             check(resumed.se_mask()==warning && !resumed.picking() && resumed.written()==spelling &&
@@ -510,7 +539,7 @@ int Run(const std::filesystem::path& directory,const char* font) {
     MixedInput(directory,font);
     FullPage(directory,font);
     KeyboardPrediction(directory,font);
-    Select(directory);
+    Select(directory,font);
     RegisterSpelling(directory);
     Predictions(directory);
     Saturate();
