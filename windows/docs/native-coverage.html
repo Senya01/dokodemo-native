@@ -519,6 +519,11 @@ dialog #close {display:block}
 #track-compare i b {display:block;height:100%;background:var(--blue)}
 #track-compare .active {color:var(--blue);font-weight:bold}
 #track-compare[hidden],#track-poses[hidden] {display:none}
+#track-speech[hidden] {display:none}
+.speech-bar {display:flex;height:9px;margin:6px 0}
+.speech-bar i[data-edge="east"] {background:#efbe60}
+.speech-bar i[data-edge="west"] {background:#7abfff}
+.speech-bar i[data-edge="none"] {background:#39b873}
 #track-sides[hidden] {display:none}
 .side-pair {margin-top:14px;padding-top:12px;border-top:1px solid var(--line);line-height:1.55}
 .side-pair p {color:var(--muted);margin:2px 0 10px}
@@ -1226,6 +1231,7 @@ dialog #close {display:block}
           <div id="track-compare"></div>
           <div id="track-poses" hidden></div>
           <div id="track-sides" hidden></div>
+          <div id="track-speech" hidden></div>
           <div id="track-frames" hidden></div>
         </div>
         <div class="question-actions">
@@ -2638,6 +2644,36 @@ dialog #close {display:block}
       if(sideData) measure.add(new Option("Side edges","side"));
       const isSide=()=>sideData && measure.value==="side";
       const sideKey={none:"Already inside",west:"Motion adjusted",east:"Cut before"};
+      const speechView=$("#track-speech");
+      const speechData=measured && actorNames.every(actor=>v.activities[actor].cameras.every(
+        row=>row.speech?.wide && row.speech.follow));
+      if(speechData) measure.add(new Option("Greeting visibility","speech"));
+      const isSpeech=()=>speechData && measure.value==="speech";
+      const speechKey={none:"Already clear",west:"Extra clearance",east:"Overlap before"};
+      function showSpeech(row,actor,scene) {
+        speechView.replaceChildren();
+        speechView.hidden=!isSpeech();
+        if(speechView.hidden) return;
+        $("#track-name").textContent=actor+" · "+locationName(scene)+" · Greeting visibility";
+        $("#track-range").textContent=fmt(row.sequence.walks)+" activities · 31 frames per view";
+        for(const [lens,label] of byView) {
+          const s=row.speech[lens], line=el("div",undefined,"side-row");
+          line.classList.toggle("chosen",lens===view.value);
+          const title=el("div",undefined,"side-heading"), bar=el("div",undefined,"speech-bar");
+          title.append(el("strong",label),el("span",fmt(s.frames)+" clear now"));
+          bar.setAttribute("aria-hidden","true");
+          for(const [key,n] of [["east",s.overlap],["west",s.adjusted-s.overlap],["none",s.frames-s.adjusted]]) {
+            const segment=el("i");
+            segment.dataset.edge=key;
+            segment.style.width=(100*n/s.frames)+"%";
+            bar.append(segment);
+          }
+          line.append(title,bar,el("div",fmt(s.overlap)+" overlaps before · 0 now"),
+            el("small",fmt(s.hidden)+" actor pixels covered before · "+fmt(s.adjusted)+" panels moved"),
+            el("small",fmt(s.switches)+" side changes avoided · "+fmt(s.lifted)+" frames raised"));
+          speechView.append(line);
+        }
+      }
       function showSides(row,actor,scene) {
         sideView.replaceChildren();
         sideView.hidden=!isSide();
@@ -2842,7 +2878,8 @@ dialog #close {display:block}
         if(!highlight && jumps.length) jumps[0].cell.tabIndex=0;
         const chart=$("#track-compare");
         chart.replaceChildren();
-        chart.hidden=isPose()||isSide();
+        chart.hidden=isPose()||isSide()||isSpeech();
+        showSpeech(row,actor,scene);
         showSides(row,actor,scene);
         updateExamples(item);
         showPoses(row,actor,scene);
@@ -2927,8 +2964,8 @@ dialog #close {display:block}
         $("#greeting-count").textContent=jumps.length+" clear views";
       }
       function paint(next=picked) {
-        const adjust=isFraming(), height=isPose(), side=isSide();
-        const legendText=side?sideKey:height?heightKey:adjust?corrections:edges;
+        const adjust=isFraming(), height=isPose(), side=isSide(), speech=isSpeech();
+        const legendText=speech?speechKey:side?sideKey:height?heightKey:adjust?corrections:edges;
         $("#greeting-panel").hidden=!adjust || !jumps.length;
         const counts={none:0,west:0,east:0,both:0,shift:0,off:0};
         $("#track-guide").textContent=adjust?
@@ -2938,6 +2975,11 @@ dialog #close {display:block}
           "Bars show the share of updates with a framing adjustment. The endpoint diagrams compare scene renders with and without the actor at one pose per view. The pixel check covers two destinations.":guides[1];
         walks.hidden=!adjust;
         visits.hidden=!height || !visits.childElementCount;
+        if(speech) {
+          $("#track-guide").textContent="Each square covers one companion and scene. Gold marks earlier overlaps. Blue marks extra clearance without an earlier overlap.";
+          $("#track-key").setAttribute("aria-label","Greeting visibility");
+          $("#track-note").textContent="The bars split the sampled frames by the same colours. Each test draws the full panel and tail from readiness through 30 more updates. A separate outing test covers the actual conversation.";
+        }
         if(side) {
           $("#track-guide").textContent="Each square covers one companion and scene. Gold marks earlier cuts at the sides. Blue marks a camera adjustment without a measured cut.";
           $("#track-key").setAttribute("aria-label","Side clearance");
@@ -2951,6 +2993,17 @@ dialog #close {display:block}
         const follow=view.value==="follow";
         let outside=0,updates=0;
         for(const {row,actor,scene,button} of choices) {
+          if(speech) {
+            const s=row.speech[view.value], edge=s.overlap?"east":s.adjusted?"west":"none";
+            counts[edge]++;
+            outside+=s.overlap;
+            updates+=s.frames;
+            button.dataset.edge=edge;
+            button.title=actor+" · "+locationName(scene)+" · "+view.value+" · "+speechKey[edge]+
+              " · "+fmt(s.overlap)+" of "+fmt(s.frames)+" frames overlapped before · 0 now";
+            button.setAttribute("aria-label",button.title);
+            continue;
+          }
           if(side) {
             const s=row.sides[view.value], edge=s.clipped?"east":s.adjusted?"west":"none";
             counts[edge]++;
@@ -2993,7 +3046,8 @@ dialog #close {display:block}
           span.append(dot,title+" "+counts[edge]);
           legend.append(span);
         }
-        $("#track-count").textContent=side?
+        $("#track-count").textContent=speech?
+          fmt(outside)+" of "+fmt(updates)+" frames overlapped before · 0 now":side?
           fmt(outside)+" of "+fmt(updates)+" samples cut before · 0 after":height?
           counts.east+" corrected views · "+fmt(outside)+" px outside before":
           fmt(outside)+" of "+fmt(updates)+(adjust?" updates adjusted":" updates beyond a limit");

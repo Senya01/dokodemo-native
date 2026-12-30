@@ -4341,3 +4341,7 @@ The tests follow Toro to the shrine and the waterfall, then call him on the righ
 ## What the four visits establish
 
 Each place needs a wide view and a follow view of the same approach. The record identifies the activity, the stop, the first visible text, the answers, the next activity and the trip home. The two waterfall conversations can differ in length. The reader refused all 64 single omissions from a complete test run.
+
+## Greeting visibility on the activity map
+
+Choose Greeting visibility in the camera panel to see the 31 frames sampled per activity in each view. Gold counts frames that previously hid part of the speaker. Blue counts other frames where the panel moved for clearance or stability. Green counts frames left alone. Selecting a tile shows both lenses, including the number of actor pixels that the old layout covered and the number of side changes avoided.
