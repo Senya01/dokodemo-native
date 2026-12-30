@@ -5027,3 +5027,7 @@ On the walk from activity 993 into 1014, call Robo before the path clears. The r
 ## An accessible place to answer
 
 In scene 8 a conversation area can be partly free while the point Robo needs to reach lies inside a closed rectangle. The Windows route selector now ignores that point when approaching from outside. It still accepts a direct route within the rectangle. An extra check follows the walk from activity 657 into 683, the attention line and arrival at the second target.
+
+## Places and activities Usagi dislikes
+
+On day 13, Usagi looks for a disliked place and a disliked solo activity. The checks decline each missing word in turn, then verify both answers when the words are available. Teaching an occupation replaces the starting occupation in the reply. All 99 commands in procedure 1194 now run across the controlled cases, up from 24.

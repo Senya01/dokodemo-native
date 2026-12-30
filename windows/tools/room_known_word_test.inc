@@ -373,6 +373,86 @@ void ToroBonus(const gameplay::RoomTalkState& original,const gameplay::ColdRoomA
     std::cout<<"Toro bonus groups 4 returned "<<shown<<'\n';
 }
 
+// Row 17 asks separately for a disliked place and a disliked activity.
+// Once both are known, a third lookup can replace a starting occupation.
+void UsagiDislikes(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                   const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                   const TeachingPaths& ratings,ObservedProgram& seen) {
+    constexpr unsigned topic=0x50af5;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::usagi)) throw std::runtime_error(error);
+    calendar.SetStayDay(13,14,2);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Usagi penultimate day");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<10 && choice.topic_pc!=topic;++n)
+        choice=calendar.SelectPenultimateTopic(draws);
+    Check(choice.topic_pc==topic && choice.selected_row==17 && choice.progress_on_success==0x200,
+          "Missing Usagi's penultimate day topic");
+
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& words=state->talk.vocabulary();
+    constexpr std::pair<int,int> kinds[]{{64,32},{16,34},{8,4}};
+    constexpr unsigned filters[]{0x847b,0x848d,0x849c};
+    std::set<unsigned> commands;
+    for(unsigned n=0;n<=3;++n) {
+        if(n) {
+            auto path=ratings.at(kinds[n-1]);
+            path.push_back(3); // Fourth answer in the five-way preference menu.
+            capacity_test::Lesson(state->talk,state->body,font,n-1,162+n,false,path.front()+1,&path);
+        }
+        words.BeginConversation();
+        Check(words.CountMatches(filters[0])==unsigned(n>=1) && words.CountMatches(filters[1])==unsigned(n>=2),
+              "Wrong number of disliked places or activities");
+        for(unsigned i=0;i<n;++i)
+            Check(words.MatchesPredicate(163+i,filters[i]) && (words.FieldInt(163+i,12)&0x1e)==8,
+                  "Usagi lost a negative rating");
+        const bool complete=n>=2;
+        for(unsigned answer=complete?0u:1u;answer<2;++answer) {
+            auto visit=std::make_unique<gameplay::RoomTalkState>(state->talk);
+            visit->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+                {2026,12,1,12,0})));
+            visit->SetRoomDay(13);
+            auto flags=visit->ProgressFlagWords();
+            flags[0].word|=2;
+            visit->RestoreContactHistory(visit->ContactHistoryTables(),flags);
+            const auto trace=talk_sweep::Track(*visit,true);
+            Counts totals;
+            Paths paths{Draws::zero,false,true};
+            TopicProbe probe;
+            probe.draws[0x9379]={1,0,0,talk_sweep::Kind::lookup,0u};
+            RunPath(std::move(*visit),state->body,font,2,0,17,topic,paths,{answer},totals,&choice,nullptr,&probe);
+            const unsigned known=complete?2u:n;
+            const auto gates=PromptReturns(*trace,2,known,!complete);
+            const auto exit=n==0?0x50b5au:n==1?0x50bc7u:0x50d38u;
+            Check(totals.direct==1 && totals.accepted==1 && totals.alternate==answer &&
+                  gates==(n?Answers{0x50b54,0x50bc1}:Answers{0x50b54}) &&
+                  probe.draws.at(0x9379).used==known && probe.messages.count(0x50cf6)==unsigned(complete) &&
+                  std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                      return step.site==exit && step.opcode==0x31;
+                  }),"Usagi stopped at the wrong word or return");
+            if(complete) {
+                const auto expect=[&](unsigned site,unsigned local,unsigned row) {
+                    const auto form=words.ResolveDisplayName(row);
+                    const auto& uses=probe.operands.at(site);
+                    Check(std::any_of(uses.begin(),uses.end(),[&](const auto& word) {
+                        return word.local==local && word.row==int(row) && word.field==form.field &&
+                               probe.messages.at(site).substr(word.offset,word.length)==form.text;
+                    }),"Usagi substituted the wrong name in the departure story");
+                };
+                expect(0x50be7,4,n==3?165u:10u);
+                expect(0x50cb1,1,163);
+                expect(0x50cb1,3,164);
+            }
+            for(const auto& step:trace->program)
+                if(step.site>=topic && step.site<=0x50d38) commands.insert(step.site);
+            RecordProgram(seen,*trace);
+        }
+    }
+    Check(commands.size()==99,"Usagi missed a command in the three departure paths");
+}
+
 // Usagi switches from a generic description to a pronoun. A matching
 // name must be preserved through the second mention instead.
 void UsagiParty(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,

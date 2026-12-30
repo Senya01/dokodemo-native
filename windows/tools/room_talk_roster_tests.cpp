@@ -2136,7 +2136,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             Check(trace && !trace->program.empty(),"Missing the three lessons after re-adoption");
             RecordProgram(seen,*trace);
         }
-        CheckLessonChoices(base,base_actor,font,species,nullptr,nullptr,nullptr,&seen);
+        TeachingPaths types,ratings;
+        CheckLessonChoices(base,base_actor,font,species,species==2?&types:nullptr,
+                           species==2?&ratings:nullptr,nullptr,&seen);
+        if(species==2) known_word::UsagiDislikes(dir,base,base_actor,font,ratings,seen);
         CheckRepeatedTrait(base,base_actor,font,species);
         if(species<2) known_word::StartingPreference(base,base_actor,font,species,seen);
         if(species==1) {
