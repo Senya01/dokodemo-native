@@ -4507,3 +4507,7 @@ The actor test records seven values per character, covering the elapsed updates,
 ## The entrance hall on the camera map
 
 The activity map shows the hall entry and return updates, the time the camera held at the doorway, both door cycles and six actor commands per character. Selecting a square links the same character to ASC 162. Keyboard users can move across measurements or down to the next character. Old or stale reports supply no squares.
+
+## The five walks on the README map
+
+A compact row for each of the five measurements now appears in the README camera section. Each column covers one character. Entry and return are update numbers. Hold is a duration. The two bottom rows count the background actions and actor commands. These controlled walks total 6,959 updates. They do not increase the number of registered features or acceptance requirements.

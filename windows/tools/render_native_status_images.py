@@ -1303,6 +1303,30 @@ def map_svg(data: dict) -> str:
             note = "Roof edges from west to east. Each companion has a separate gift encounter for each of the two answers."
             svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
+        hall = verification.get("hall_camera")
+        if hall and not progress["stale"]:
+            legend = (("#39b873", "Update"), ("#7abfff", "Duration"), ("#efbe60", "Checked"))
+            count = sum(row['samples'] for row in hall)
+            top = section(bottom+18, f"Entrance hall    ASC 162 · {count:,} updates", legend)
+            steps = ("Entry", "Hold", "Return", "Door actions", "Commands")
+            tile = (width-2*margin-104)//5
+            for i, label in enumerate(steps):
+                svg.append(text(margin, top+38+i*22, label, 12, "#aec6db"))
+            for j, (actor, row) in enumerate(zip(("Toro", "Robo", "Usagi", "Inu", "Kaeru"), hall, strict=True)):
+                x = margin+104+tile*j
+                svg.append(text(x+(tile-2)/2, top+14, actor, 12, center=True))
+                values = (row["entry"], row["held"], row["release"],
+                          str(row["doors"].bit_count())+"/4", str(row["commands"].bit_count())+"/6")
+                for i, value in enumerate(values):
+                    y = top+24+22*i
+                    color = legend[(0, 1, 0, 2, 2)[i]][0]
+                    tip = f"{actor} · {steps[i]} · {value} · {row['samples']:,} updates in the walk"
+                    svg.append(f'<g data-series="hall"><title>{escape(tip)}</title>')
+                    svg.append(rectangle(x, y, tile-2, 20, color))
+                    svg.append(text(x+(tile-2)/2, y+14, str(value), 12, "#0b1720", center=True))
+                    svg.append("</g>")
+            svg.append(text(margin, top+149, "Entry and return mark the update on each walk. Hold counts updates at the door.", 12, "#aec6db"))
+            bottom = top+158
         excursions = outing_lessons(card_tests, current=False)
         if excursions:
             replaced = all("retries" in menu for group in excursions.values() for menu in group.values())
