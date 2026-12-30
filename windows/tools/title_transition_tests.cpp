@@ -654,7 +654,7 @@ int wmain(int argc, wchar_t** argv) try {
         std::this_thread::sleep_for(2ms);
     auto boot = session->BootDisplay();
     check(bool(boot), "Boot timeout");
-    if (rotation) gameplay::RoomAudioFrameTests::Rotate(*session, *boot, root);
+    if (rotation) gameplay::RoomAudioFrameTests::Rotate(*session, root);
     else if (frame) CheckRoomAudioFrame(*session, *boot, root);
     else if (music) gameplay::TitleMusicTests::Run(*session, root / "assets/audio");
     else test_transition(*session, *boot, root);

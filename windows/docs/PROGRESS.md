@@ -4863,3 +4863,7 @@ Robo now cancels an actual speed change, reopens Options and declines the first 
 ## A deferred invitation at midnight
 
 An invitation can become due while Word Memo owns the room. When the menu closes on another day, the game now runs calendar registration before admitting that pending action. The test keeps the same room across the boundary and checks the new date before the invitation starts.
+
+## Music during an outing invitation
+
+The trip regression starts with the same one-tick pause on both sides of the invitation deadline. It opens the menu before the deadline, follows the trip and lets the invitation expire by advancing the test calendar by two minutes. This removes a dependence on the local launch time.

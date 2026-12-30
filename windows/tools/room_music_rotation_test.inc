@@ -1,17 +1,15 @@
 // Included in RoomAudioFrameTests. Follow the actual room voice after
 // the gift screen has restored it. Only the test's clocks advance.
-    static void Rotate(StartupCoordinator& session, BootToDisplay& boot, const std::filesystem::path& game) {
+    static void Rotate(StartupCoordinator& session, const std::filesystem::path& game) {
         check(Player::UsesNullOutput() && !Player::DeviceCount(), "Rotation requires null output");
         const auto directory = game / "assets/audio";
         TitleEffects reference(directory);
         reference.LoadRoomNotes();
         CheckPicker();
         CheckRotationQueues(session,directory,reference);
-        Natural(session, boot, directory, reference, RotationCase::menu);
-
-        // Independent local calendar input. The first idle pause expires just
-        // before the next deadline, so an invitation owns the room controls.
-        for (const auto scenario : {RotationCase::invitation, RotationCase::expiry}) {
+        // Use the same one-tick pause on both sides of the deadline.
+        // Finishing it early lets the menu defer the invitation until arrival.
+        for (const auto scenario : {RotationCase::menu, RotationCase::invitation, RotationCase::expiry}) {
             auto invited = std::make_unique<BootToDisplay>();
             const std::array<std::uint8_t,16> date{0xea,0x07,12,0,28,0,17,0,13,0,6};
             check(invited->Initialize() && invited->InitializeClock(date,1798477986u) &&
@@ -154,6 +152,7 @@
         unsigned silent_ticks[2]{};
         int destination = 0, scene = 0;
         int banks[3]{pending, -1, -1};
+        bool offered = false, hidden = false, returned = false;
         const auto frame = [&](unsigned buttons = 0) {
             now += 33367;
             check(clock.SetMicroseconds(now), "Trip audio clock reversed");
@@ -167,7 +166,24 @@
                     throw std::runtime_error("Missing travel music field");
                 };
                 const std::string_view name = event.name;
-                if (name == "selected") {
+                if (name == "scheduled-navigation") {
+                    if (field("show")) {
+                        const auto call = boot.RoomConversation();
+                        check(scene && scene == destination && call.running && call.argument == 6 && !offered,
+                              "Expected one deferred invitation at the destination");
+                        offered = true;
+                        // The invitation expires in game minutes. Audio keeps its own cursor.
+                        auto calendar = boot.Calendar();
+                        calendar[2] += 2;
+                        boot.SetUpdateCalendar(calendar, 456789);
+                    } else {
+                        check(offered && !hidden, "Unexpected trip invitation dismissal");
+                        hidden = true;
+                    }
+                } else if (name == "scheduled-room-return") {
+                    check(hidden && !returned && field("event") == 0, "Unexpected trip invitation return");
+                    returned = true;
+                } else if (name == "selected") {
                     check(!destination && field("kind") > 0 && field("kind") <= 19, "Invalid trip choice");
                     destination = field("kind");
                 } else if (name == "requested") {
@@ -252,6 +268,7 @@
         check(boot.RoomConversation().option_count > 1, "No available destination after music change");
         press(circle);
         const auto away = activity(before, 2);
+        check(returned, "Away activity bypassed the deferred invitation");
         check(scene && scene == destination, "Activity not on selected outing");
         const auto prior = boot.RoomActivity().serial;
         for (unsigned i = 0; i < 80 && !boot.RoomTeaching().menu_open; ++i) press(0x20);
