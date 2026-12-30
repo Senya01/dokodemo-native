@@ -12,9 +12,10 @@ RoomInputEvent RoomInputGate::Step(std::uint32_t buttons, const RoomInputFrame& 
     camera_requested_ = false;
 
     switch (phase_) {
+    case Phase::scheduled_start: // Keep the normal request timing without posting a competing room event.
     case Phase::room: // BOOT 23B24/23BD8
         if (!frame.room_active) break;
-        if (!frame.vm_busy && frame.fade_open) {
+        if (phase_ == Phase::room && !frame.vm_busy && frame.fade_open) {
             // 23C90 calls 1B3EC. A disabled menu falls through to Circle.
             if ((pressed & right) && menu_enabled_) {
                 phase_ = Phase::menu;

@@ -79,6 +79,22 @@ void AdjacentActions() {
     std::cout<<"GAME0/3 scheduled handoffs "<<transitions<<" busy polls "<<busy_polls<<'\n';
 }
 
+void ScheduledStart() {
+    for (const auto edge : {circle, right, right | circle}) {
+        RoomInputGate gate;
+        gate.SetMenuEnabled(true);
+        gate.RequestScheduledAction();
+        Check(gate,edge,open,E::none); // scheduled scene starts before this poll
+        Check(gate,edge,open,E::none);
+        Check(gate,0,open,E::none);
+        Check(gate,circle,open,E::during_action);
+        gate.FinishAction();
+        Check(gate,0,open,E::none);
+        Check(gate,0,open,E::none);
+        Check(gate,right,open,E::menu);
+    }
+}
+
 void Eligibility() {
     RoomInputGate gate;
     gate.SetMenuEnabled(true);
@@ -295,6 +311,7 @@ int main() try {
     Eligibility();
     PendingOrder();
     AdjacentActions();
+    ScheduledStart();
     MenuPermission();
     std::cout<<"Room event (0,0), (12,5), GAME0/3 ordering, modal edges and Right priority passed\n";
     return 0;

@@ -4555,3 +4555,7 @@ The menu grid now has a row of six controls and five character notebooks. Green 
 ## Stand before a blocked approach
 
 The corner check used to request the walk directly. It now follows the contact controller from both a standing start and seated activity 539. In the seated case the actor must stand with command 151 before starting 186. The test checks the saved center through both commands and waits for arrival before allowing the next topic.
+
+## Reserve the first scheduled scene poll
+
+An accepted scheduled action owns the first open poll, including when the player presses Circle, Right or both. Previously the room could consume the action as a contact or open its menu. The input test verifies the handoff and a fresh menu request after release. This is a controlled timing check on Windows.

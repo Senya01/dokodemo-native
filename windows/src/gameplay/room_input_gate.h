@@ -32,7 +32,11 @@ public:
     // consumed it. Keep the action until the new scene's own return.
     void RequestScheduledAction() {
         if (phase_ == Phase::action && request9_) request9_ = false;
-        else RequestAction();
+        else {
+            RequestAction();
+            // The scene already started before this frame's room input poll.
+            if (phase_ == Phase::room) phase_ = Phase::scheduled_start;
+        }
     }
     void FinishAction() { request9_ = true; }
     void ReleaseUnavailableContact() {
@@ -58,7 +62,7 @@ public:
 private:
     // Only the uninterrupted room's source phases are used here. A Right
     // request transfers control to the separate menu owner.
-    enum class Phase { room, await_request, begin_action, action, return_room, menu, inventory, notebook, options, post_menu_action, finish_menu, after_menu, cancel_menu, other_menu, save };
+    enum class Phase { room, scheduled_start, await_request, begin_action, action, return_room, menu, inventory, notebook, options, post_menu_action, finish_menu, after_menu, cancel_menu, other_menu, save };
     Phase phase_ = Phase::room;
     int menu_action_ = -1;
     std::uint32_t previous_ = 0;
