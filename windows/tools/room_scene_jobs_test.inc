@@ -216,6 +216,7 @@ struct ActivityCameras {
     RoomCameraState wide,follow;
     bool away=false;
     unsigned plays=0,updates=0,west=0,east=0,far_west=0,far_east=0;
+    unsigned framed_wide=0, framed=0, outside_frame=0;
     float low=10000.f,high=-10000.f;
     const OutingScene* model=nullptr;
     unsigned command=0, endpoint=0;
@@ -302,6 +303,11 @@ struct ActivityCameras {
             CheckEndpoint(actor,follow,"follow");
             inspected=true;
         }
+        // Projection of the actor origin, independent of pose and pixels.
+        // A visible adjustment can precede the origin leaving the viewport.
+        framed_wide+=wide.ViewX()!=normal;
+        framed+=follow.ViewX()!=zoom;
+        outside_frame+=distance>span;
         ++updates;
         west+=x < -limit;
         east+=x > limit;
@@ -312,6 +318,8 @@ struct ActivityCameras {
     }
     void Report(unsigned scene) const {
         Check(plays && updates>plays && far_west<=west && far_east<=east,"Empty activity camera run");
+        Check(framed_wide<=updates && outside_frame<=framed && framed<=updates,"Unexpected follow framing totals");
+        std::cout<<"Activity framing "<<scene<<' '<<framed_wide<<' '<<framed<<' '<<outside_frame<<'\n';
         std::cout<<"Activity camera "<<scene<<' '<<plays<<' '<<updates<<' '<<int(std::floor(low))<<' '
                  <<int(std::ceil(high))<<' '<<west<<' '<<east<<' '<<far_west<<' '<<far_east<<'\n';
     }

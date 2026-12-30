@@ -4165,3 +4165,7 @@ An off-axis rendering of the two wide views showed 63 pixels beyond the last col
 ## Checking past the right edge
 
 Each companion walks to the stalls in scene 13 and the shops in scene 17. At the endpoint the test shifts the projection by 144 pixels, preserving depth. Comparing the same view with and without the actor detects pixels that would fall outside the normal viewport. The 20 samples cover two views, two poses per companion and five companions. Their last occupied columns were 412 to 474 with a 480 pixel viewport. This checks those specific poses with daytime lighting. It does not certify every animation frame.
+
+## Where the Windows camera moves
+
+Of 4,693,436 movement samples the Windows camera adjusted 18,558 wide views and 32,415 follow views. In 13,984 of the follow samples the actor origin alone would have fallen beyond the viewport. The adjustment keeps space for the pose, so it can also act before the origin reaches an edge. Counts refer to actor updates, not unique player sessions. The 100 original travel summaries are unchanged.
