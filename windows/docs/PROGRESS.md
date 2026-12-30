@@ -4267,3 +4267,7 @@ Under Camera limits by scene, choose Full pose. The grid compares two Windows pr
 ## What the camera did between samples
 
 Each Full pose tile links to counts from the continuous walks in that scene. Height and lens counts show how many updates adjusted each quantity. They can overlap. The Follow estimate projects the change at the actor and counts shifts over four pixels, skipping boundaries between commands. The peak rounds up to tenths of a pixel. The sampled poses and all the update counts have separate totals.
+
+## Full poses on the repository map
+
+The two Full pose sections show twenty scenes per character. Gold means the previous projection lost pixels at the top or bottom. In the Wide sample that affected 18 of 100 views. In Follow it affected 30 of 100. The two totals count camera views, so a scene can occur in both. Each sample uses the same pose for the earlier projection and the adjusted one.

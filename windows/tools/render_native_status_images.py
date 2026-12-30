@@ -120,6 +120,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
         accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM",
                     "mood-times": ("same", "ready", "approach", "both"),
                     "wide-limit": "NWEB", "follow-limit": "NWEB", "walk-frame": "NWFB", "greet-gap": "CFR",
+                    "pose-wide": "NF", "pose-follow": "NF",
                     "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
@@ -687,6 +688,25 @@ def map_svg(data: dict) -> str:
                             f"at least {min(gaps)} px beside the actor. Colour compares the earlier placement.")
                     svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
                     bottom += 19
+            if all("poses" in t and all(v in t["poses"] for v in ("wide", "follow"))
+                   for bank in rows.values() for t in bank["cameras"]):
+                palette = {"N": ("#39b873", "Already inside"), "F": ("#efbe60", "Needed framing")}
+                for lens, name in (("wide", "Wide"), ("follow", "Follow")):
+                    marks, lost = {}, 0
+                    for actor in grid:
+                        counts = [t["poses"][lens]["outside"] for t in rows[actor]["cameras"]]
+                        lost += sum(counts)
+                        marks[actor] = "".join("F" if n else "N" for n in counts)
+                    cells = "".join(marks.values())
+                    legend = [(color, f"{label}  {cells.count(kind)}")
+                              for kind, (color, label) in palette.items()]
+                    title = f"{name} full pose    {lost:,} px outside before"
+                    top = section(bottom+18, title, legend)
+                    bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, "pose-"+lens)
+                note = ("One near pose per scene and companion. Gold marks vertical cuts in the earlier Windows view. "
+                        "Both views now fit the sampled poses.")
+                svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+                bottom += 19
     if verification.get("run") and not progress["stale"]:
         from native_verification import attention_contacts
         contacts = attention_contacts(verification["run"]["tests"], current=False)
