@@ -305,6 +305,55 @@ def draw_controller(svg, left, top, counts, buttons, keys):
     return top+height
 
 
+def title_panels(svg, verification, top, width, margin, gap):
+    """Show the same three decisions per route as the interactive startup grid."""
+    capacity, changes = verification["title_storage"], verification["title_changes"]
+    colors = {"warn": "#efbe60", "next": "#39b873", "load": "#7abfff"}
+    box = (width-2*margin-gap)//2
+    step, cell = 23, 91
+
+    def panel(x, series, name, columns, rows):
+        svg.append(rectangle(x, top, box, 8*step+41, "#1b242c"))
+        svg.append(text(x+12, top+21, name, 12))
+        left = x+box-3*cell-9
+        for j, caption in enumerate(columns):
+            svg.append(text(left+j*cell+43, top+21, caption, 12, "#aec6db", center=True))
+        for i, (label, steps) in enumerate(rows):
+            y = top+31+step*i
+            svg.append(text(x+12, y+14, label, 12, "#aec6db"))
+            for j, (word, kind) in enumerate(steps):
+                px = left+j*cell
+                tip = escape(f"{label} · {columns[j]} · {word}")
+                svg.append(f'<g data-series="title-{series}" data-storage="{kind}"><title>{tip}</title>')
+                svg.append(rectangle(px, y, cell-4, step-3, colors[kind]))
+                svg.append(text(px+43, y+14, word, 12, "#10161d", center=True))
+                svg.append("</g>")
+
+    notice, saved = ("Notice", "warn"), ("Saved", "load")
+    labels = ("1 byte short", "800 KiB", "1 byte over", "Full disk", "4 GiB", "Freed space", "Still low")
+    probes = ("boot_warning", "menu_warning", "repeat_warning")
+    empty = [(label, [notice if state[k] else ("Direct", "next") for k in probes])
+             for label, state in zip(labels, capacity, strict=True)]
+    panel(margin, "space", "Empty slot", ("Boot", "Menu", "Back"), empty)
+    svg.append(text(margin+12, top+8*step+22, "Low space means less than 800 KiB.", 11, "#aec6db"))
+
+    rows = []
+    kinds = ("Slot appears", "Slot removed", "Late removal")
+    for label, row in zip(kinds, changes["mount"], strict=True):
+        boot = saved if row["initial"] else notice if row["boot_warning"] else ("Empty", "next")
+        rows.append((label, (boot, notice if row["menu_warning"] else saved,
+                             ("Room", "load") if row["room"] else ("Select", "next"))))
+    kinds = ("Earlier date", "Equal time", "Clock back", "Clock ahead", "Later time")
+    times = ("Earlier", "Equal", "Later")
+    outcomes = (("Menu", "warn"), ("Select", "next"), ("Start", "load"), ("Room", "load"))
+    for label, row in zip(kinds, changes["clock"], strict=True):
+        rows.append((label, ((times[row["start"]], "load"),
+                             (times[row["finish"]], "warn" if row["notices"] else "load"),
+                             outcomes[row["reached"]])))
+    panel(margin+box+gap, "saved", "Saved slot and clock", ("Boot", "Menu", "Result"), rows)
+    return top+8*step+45
+
+
 def map_svg(data: dict) -> str:
     """Draw the implementations, acceptance checks and code inventory in one tile map."""
     features, verification, code = data["groups"], data["verification"], data["code"]
@@ -494,6 +543,12 @@ def map_svg(data: dict) -> str:
         svg.append(text(margin, bottom, "Columns show how long the arrow was held before entry. "
                         "Colors show when the cursor or page first moved after control returned.", 12, "#aec6db"))
         bottom += 11
+    if verification.get("title_storage") and verification.get("title_changes") and not progress["stale"]:
+        changes = verification["title_changes"]
+        count = len(verification["title_storage"])+len(changes["mount"])+len(changes["clock"])
+        legend = (("#39b873", "Direct"), ("#efbe60", "Confirm notice"), ("#7abfff", "Saved profile"))
+        top = section(bottom+18, f"Starting a game    {count} routes · {count*3} decisions", legend)
+        bottom = title_panels(svg, verification, top, width, margin, gap)
     if verification.get("menu_dispatch") and not progress["stale"]:
         slots = verification["menu_dispatch"]
         sent = sum(not r["skip"] for r in slots)

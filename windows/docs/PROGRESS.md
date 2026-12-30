@@ -4421,3 +4421,7 @@ The Windows record keeps three slot changes and five clock comparisons. Each com
 ## Inspect startup decisions on the interactive map
 
 Startup groups the seven empty-volume cases and eight cases involving a saved slot. Select any of the 45 stages to read the observed outcome and the corresponding test and source links. For an empty slot, Back uses the menu reading again. The saved routes separate clock notices, character selection, the start of a transition and arrival in the room. These tiles describe checks within the existing title requirements.
+
+## Startup decisions on the README map
+
+The static map shows the same 45 steps as Startup. Green shows direct input, gold a notice to confirm and blue a profile read or continuation. The two sets of rows separate the empty-volume measurements from the completed-stay and clock tests. Each square carries the case, input stage and outcome. Stale runs leave this section out.
