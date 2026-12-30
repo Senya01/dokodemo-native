@@ -30,6 +30,7 @@ void CheckLights(const RoomLighting& image,const RoomLighting& reference) {
         const auto& b=reference.points[i];
         Require(finite(a.position) && finite(a.color) && finite(a.spot_direction) &&
                 std::isfinite(a.spot_exponent) && std::isfinite(a.quadratic_attenuation) &&
+                std::isfinite(a.linear_attenuation) && a.linear_attenuation==b.linear_attenuation &&
                 a.position==b.position && a.color==b.color && a.spot_direction==b.spot_direction &&
                 a.spot_exponent==b.spot_exponent && a.quadratic_attenuation==b.quadratic_attenuation,
                 "Unexpected scene light transform or intensity");

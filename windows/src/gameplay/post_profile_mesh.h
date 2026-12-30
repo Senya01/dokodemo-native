@@ -20,6 +20,7 @@ struct RoomLight {
     std::array<float, 3> spot_direction{};
     float spot_exponent = -1, quadratic_attenuation = 0;
     bool casts_shadow = false;
+    float linear_attenuation = 0;
     float SpotFactor(const std::array<float,3>& unit_to_light, float distance_squared) const;
 };
 

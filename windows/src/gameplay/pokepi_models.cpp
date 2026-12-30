@@ -219,7 +219,7 @@ struct Actor {
     struct LightNode {
         unsigned index;
         float spot_exponent = -1;
-        float quadratic_attenuation = 0;
+        float quadratic_attenuation = 0, linear_attenuation = 0;
         bool casts_shadow = false;
     };
     std::vector<LightNode> lights;
@@ -279,7 +279,7 @@ struct TitleLighting {
             const auto& light=lights[i];
             const Vec3 delta{light.position[0]-pos[0],light.position[1]-pos[1],light.position[2]-pos[2]};
             const auto l=Unit(delta);
-            add(l,light.color,light.spot_exponent<0 ? 1.f : light.SpotFactor(l,Dot(delta,delta)));
+            add(l,light.color,light.SpotFactor(l,Dot(delta,delta)));
         }
     }
     explicit TitleLighting(const model::Bytes &dvs) {
@@ -308,7 +308,7 @@ struct TitleLighting {
             const float diffuse = Dot(n, l);
             if (diffuse <= 0)
                 continue;
-            const float weight = light.spot_exponent < 0 ? 1.f : light.SpotFactor(l,Dot(delta,delta));
+            const float weight = light.SpotFactor(l,Dot(delta,delta));
             // The GE applies the light attenuation to both diffuse and separate specular.
             // The infinite viewer direction is expressed in the scene's world axes.
             const auto half = Unit({l[0]+viewer[0], l[1]+viewer[1], l[2]+viewer[2]});
@@ -619,18 +619,25 @@ void ReadMesh(Reader& reader, Actor& actor, unsigned clip_count, bool build_acto
         if (n.type==5) {
             const auto at=n.commonSource.offset+n.commonSource.bytes;
             const auto descriptor = Word(bytes,at);
-            const bool television_spot = descriptor == 0x00200002;
-            if ((descriptor & 65535) == 1 || television_spot) {
+            const bool spot = descriptor == 0x00200002 || descriptor == 0x00100002;
+            if ((descriptor & 65535) == 1 || spot) {
                 Actor::LightNode light{static_cast<unsigned>(actor.bind.size())};
                 light.casts_shadow = (descriptor & 0x10000) != 0;
-                if (television_spot) {
-                    // Loader 7EDC8 and GE writer 8EC60. Bit 0x20 chooses
-                    // quadratic falloff, and the DVS cone angle is full-width
-                    // at half intensity. The GE spot cutoff is zero.
+                // Both point lights and spots can have a range before the
+                // type-specific fields. The point and spot setters
+                // (8EBBC, 8ED30) send reciprocal range for 0x10 and
+                // reciprocal squared range for 0x20 to 91220.
+                const auto falloff = (descriptor >> 16) & 0x30u;
+                if (falloff != 0) {
                     const float range = FloatWord(Word(bytes,at+12));
+                    Need(range > 0 && std::isfinite(range), "invalid DVS light range");
+                    if (falloff & 0x10) light.linear_attenuation = 1.f / range;
+                    else light.quadratic_attenuation = 1.f / (range*range);
+                }
+                if (spot) {
+                    // The DVS cone angle is full-width at half intensity.
                     const float angle = FloatWord(Word(bytes,at+16));
-                    Need(range > 0 && angle > 0 && angle < 3.14159265f, "invalid DVS spotlight");
-                    light.quadratic_attenuation = 1.f / (range*range);
+                    Need(angle > 0 && angle < 3.14159265f, "invalid DVS spotlight");
                     light.spot_exponent = -1.f / std::log2(std::cos(.5f*angle));
                 }
                 actor.lights.push_back(light);
@@ -860,12 +867,12 @@ bool DrawMesh(const Actor& actor,const std::vector<Pose>& pose, const GameMatrix
 } // namespace
 
 float RoomLight::SpotFactor(const std::array<float,3>& unit_to_light, float distance_squared) const {
-    if (spot_exponent < 0)
-        return 1;
+    const float denominator = linear_attenuation > 0 ? std::sqrt(distance_squared)*linear_attenuation
+                                                     : distance_squared*quadratic_attenuation;
+    const float attenuation = denominator > 1.f ? 1.f/denominator : 1.f;
+    if (spot_exponent < 0) return attenuation;
     // PSP GE compares the direction register to the vertex-to-light vector.
     const float cosine = std::clamp(Dot(spot_direction,unit_to_light),0.f,1.f);
-    const float denominator = distance_squared * quadratic_attenuation;
-    const float attenuation = denominator > 0 ? std::min(1.f,1.f/denominator) : 0.f;
     return std::pow(cosine,spot_exponent) * attenuation;
 }
 
@@ -1271,12 +1278,13 @@ RoomLighting RoomMesh::Lighting(const std::vector<std::pair<unsigned, uint32_t>>
         for (auto& c:rgb) c=std::floor(c*255.f*pose[n].light_level);
         RoomLight light{{world[n][12],world[n][13],world[n][14]},rgb};
         light.casts_shadow = descriptor.casts_shadow;
+        light.linear_attenuation = descriptor.linear_attenuation;
+        light.quadratic_attenuation = descriptor.quadratic_attenuation;
         if (descriptor.spot_exponent >= 0) {
             // 8C450 initializes +Z. 8ECD8 transforms this vector using
             // the light's three world-space basis vectors.
             light.spot_direction = Unit({world[n][8],world[n][9],world[n][10]});
             light.spot_exponent = descriptor.spot_exponent;
-            light.quadratic_attenuation = descriptor.quadratic_attenuation;
         }
         out.points.push_back(light);
     }
@@ -1354,7 +1362,8 @@ struct RoomMesh::BackgroundCache {
     static bool SameLight(const RoomLight& a, const RoomLight& b) {
         return SameBits(a.position,b.position) && SameBits(a.color,b.color) &&
                SameBits(a.spot_direction,b.spot_direction) && SameBits(a.spot_exponent,b.spot_exponent) &&
-               SameBits(a.quadratic_attenuation,b.quadratic_attenuation) && a.casts_shadow==b.casts_shadow;
+               SameBits(a.quadratic_attenuation,b.quadratic_attenuation) &&
+               SameBits(a.linear_attenuation,b.linear_attenuation) && a.casts_shadow==b.casts_shadow;
     }
 };
 

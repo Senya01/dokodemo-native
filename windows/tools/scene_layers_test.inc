@@ -52,8 +52,8 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
     for(unsigned p=0;p<pitch*height;++p)
         for(unsigned c=0;c<3;++c) scene[page+4*p+c]=Tint(p,c);
     RoomBlendHistory history;
-    auto draw=[&](Memory& v, RoomBlendHistory* trace=nullptr) {
-        auto rig=light;
+    auto draw=[&](Memory& v, RoomBlendHistory* trace=nullptr, const RoomLighting* alternate=nullptr) {
+        auto rig=alternate ? *alternate : light;
         RoomDrawQueue queue;
         rig.history=trace;
         rig.queue=&queue;
@@ -72,6 +72,35 @@ void Inspect(const ColdRoomActor& actor,const RoomLighting& light,unsigned place
     };
     auto initial=scene;
     draw(scene,&history);
+    // Compare the same live traveller and scenery with one lamp muted.
+    // Keep its slot so that environment mapping still sees the same indices.
+    if (!season && (place==7 || resource==87)) {
+        auto muted=light;
+        auto spot=std::find_if(muted.points.begin(),muted.points.end(),[](const auto& lamp) {
+            return lamp.spot_exponent>0 && lamp.linear_attenuation>0;
+        });
+        Require(spot!=muted.points.end(),"Missing destination spotlight");
+        const auto axis=spot->spot_direction;
+        const float range=place==7 ? 3009.f : 5000.f;
+        Require(std::abs(spot->SpotFactor(axis,4*range*range)-.5f)<.001f &&
+                !spot->SpotFactor({-axis[0],-axis[1],-axis[2]},range*range),
+                "Destination beam lost its direction or distance falloff");
+        spot->color={};
+        auto control=initial;
+        draw(control,nullptr,&muted);
+        Require(std::equal(scene.begin()+2*surface,scene.end(),control.begin()+2*surface),
+                "Muting a spotlight changed depth");
+        Require(scene!=control,"Destination beam had no visible effect");
+    }
+    if (!season && resource==36) {
+        unsigned linear=0,quadratic=0;
+        for (const auto& lamp:light.points) {
+            if (lamp.spot_exponent>=0) continue;
+            if (lamp.linear_attenuation>0 && std::abs(lamp.SpotFactor({},5000.f*5000.f)-.5f)<.001f) ++linear;
+            if (lamp.quadratic_attenuation>0 && std::abs(lamp.SpotFactor({},4000.f*4000.f)-.25f)<.001f) ++quadratic;
+        }
+        Require(linear==1 && quadratic==1,"Missing destination point light falloff");
+    }
     Replay(history,initial,page);
     Require(initial==scene,"Incorrect blend or depth in the first draw");
     std::vector<unsigned> front(pitch*height);

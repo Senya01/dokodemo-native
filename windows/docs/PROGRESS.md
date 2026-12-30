@@ -4711,3 +4711,7 @@ For each of three scene 11 variants the test keeps the actor and shadow owner fo
 ## Grass over a moving shadow
 
 On the daytime Toro trip to scene 11 the check rebuilds the scene at the observed handoff. It compares the final grass with references on lit and shaded ground. It tests exposed ground and the covered pixels without assuming a fixed hash for the screen.
+
+## Lamp range and destination spotlights
+
+The point and spot setters at 8EBBC and 8ED30 use the reciprocal of the range or of its square. Windows applies the corresponding term to the light and uses the cone for spots. The tests compare the three scene 7 variants and the construction site with the beam muted, require unchanged depth and check a pair of distance terms at the counter. Pixel equivalence to the original hardware remains open.
