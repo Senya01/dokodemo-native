@@ -4687,3 +4687,7 @@ The notebook hands the horizontal repeat samples from the closing action list to
 ## Visible selection at either end of the contact list
 
 The six visible rows follow the selected index during long jumps. The paper timer keeps running underneath. The test exercises 99 names with distinct meeting times, including visitors in kana, and inspects the highlight through wrapping, deletion and changes of sort order.
+
+## Birthday and blood type on a visitor card
+
+The Windows notebook distinguishes a missing answer from a tagged numeric zero. A visitor who gives a month and day keeps those values without an invented year. A complete card keeps its year. The scripted guest and visitor checks cover the formatted answers, including a February 29 reply and the blood group choices.

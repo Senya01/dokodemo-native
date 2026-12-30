@@ -11,6 +11,13 @@ namespace dokodemo::recovered { class PackageView; class RngNativeOwner; }
 namespace dokodemo::gameplay {
 class RoomVocabulary;
 
+// Notebook fields from the two tagged answers in columns 23 and 24.
+struct FriendCardAnswers {
+    std::string birthday;
+    std::string_view zodiac, blood;
+};
+FriendCardAnswers FormatFriendCardAnswers(std::uint32_t birthday_word,std::uint32_t blood_word);
+
 // The player's own card remains independent of the saved contact rows.
 class RoomFriendNotebook {
 public:

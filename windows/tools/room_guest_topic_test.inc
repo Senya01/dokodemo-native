@@ -181,6 +181,10 @@ struct GuestBloodQuestion {
               card[19].word==0x28001000 && card[20].word==0x20000002 && card[23].word==0x20800101 &&
               card[24].word==values[answer] && !card[25].word && card[29].word==(birthday?0x20000804u:0x20000004u),
               "Wrong guest card after the interview");
+        const auto labels=gameplay::FormatFriendCardAnswers(card[23].word,card[24].word);
+        const auto group=answer<4 ? recorded : answer==4 ? std::string{} : std::string(groups[1])+"\x8c\x5e";
+        Check(labels.blood==group && labels.birthday.find("1980")==0,
+              "Notebook lost the guest's blood choice or the year on the received card");
         Check(v.QuestionField(0,0)==0x20001014 && v.QuestionField(0,1)==0x20000259 &&
               !v.QuestionText(0,3).empty() && !v.QuestionText(0,4).empty() &&
               !v.QuestionField(0,5) && !v.QuestionField(0,6) && !v.QuestionField(1,0) &&

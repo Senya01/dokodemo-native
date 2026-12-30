@@ -4,6 +4,7 @@
 #include "gameplay/room_pending_topics.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_notebook.h"
+#include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_friends.h"
 #include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_solar_time.h"

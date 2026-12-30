@@ -61,6 +61,11 @@ void CheckVisitorCard(const dokodemo::gameplay::RoomSaveOwners& state,VisitorAns
             answer.at(4).text==expected && answer.at(5).word==guest[23].word && !answer.at(6).word &&
             next.at(0).word==0x2020040a && !next.at(1).word && next.at(2).word==minute,
             "Missing answer for visitor 601 or the next question");
+    const auto labels=dokodemo::gameplay::FormatFriendCardAnswers(guest[23].word,guest[24].word);
+    Require(labels.blood.empty() && (dated ?
+            labels.birthday==" "+answer.at(4).text && !labels.zodiac.empty() :
+            labels.birthday.empty() && labels.zodiac.empty()),
+            "Notebook invented a guest answer or dropped the month and day");
 }
 
 void CheckAutomaticQuestion(const dokodemo::gameplay::RoomSaveOwners& state,unsigned actor,

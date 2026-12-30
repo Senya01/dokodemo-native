@@ -19,6 +19,21 @@ constexpr Cb2aMedia note{"NOTE.CB2A",23129,"bb08a19dc8f597f2fdc2421ba8697b2622a7
     "note-textures.bin",477800,"2d84b736adc9cc93f2ad45007e396f14e6dd336d75612cbfb708407f9ad90d3c"};
 int Bcd(unsigned n) { return int((n&15)+10*((n>>4)&15)+100*((n>>8)&15)); }
 
+FriendCardAnswers FormatAnswers(unsigned date,unsigned group,bool guest) {
+    // 144E8 has a separate unknown label at index four.
+    constexpr std::string_view blood[]{"\x82\x60\x8c\x5e","\x82\x61\x8c\x5e","AB\x8c\x5e","\x82\x6e\x8c\x5e","\x81\x48"};
+    FriendCardAnswers result{};
+    if(group<5) result.blood=blood[group];
+    if(date==UINT32_MAX) return result;
+    const int month=Bcd((date>>8)&255), day=Bcd(date&255);
+    // NEKO EDD3+72 supplies 1999 for a month/day reply. 1CE0 skips
+    // the subtraction of 1900, leaving the three BCD year digits 999.
+    const int year=guest && (date>>16)==0x999 ? -1 : 1900+Bcd(date>>16);
+    result.birthday=ProfileDateText({year,month,day,-1});
+    result.zodiac=ProfileZodiacText(ProfileZodiac(month,day));
+    return result;
+}
+
 // BOOT 2CFA8 and 2D120 exchange equal keys while partitioning around
 // the middle key. The order of ties matters because the selected row is
 // used directly for invitation, card details, and removal.
@@ -37,6 +52,12 @@ void SortCards(std::vector<unsigned>& rows,int lo,int hi,Key key,Before before) 
     SortCards(rows,last+1,hi,key,before);
 }
 }
+FriendCardAnswers FormatFriendCardAnswers(std::uint32_t birthday_word,std::uint32_t blood_word) {
+    // On Windows a withheld answer stays blank. Tagged zero is blood type A.
+    const auto value=[](std::uint32_t word) { return word ? word&0x0fffffffu : UINT32_MAX; };
+    return FormatAnswers(value(birthday_word),value(blood_word),true);
+}
+
 bool RoomFriendNotebook::Load(const std::filesystem::path& dir,std::string& error) {
     std::array<std::uint8_t,52> text{};
     std::ifstream input(dir/"friend-labels.bin",std::ios::binary);
@@ -319,20 +340,15 @@ bool RoomFriendNotebook::Draw(const AcceptedProfile& profile,std::string_view sa
     if (!own_card_) card=vocabulary_->FriendCard(contacts_.at(selected_));
     const auto field=[&](unsigned i) -> std::string_view { return card.children.at(i).text; };
     const auto numeric=[&](unsigned i) { return card.children.at(i).word & 0x0fffffffu; };
-    const unsigned date=own_card_ ? profile.packed_birthday : numeric(23);
-    const int month=Bcd((date>>8)&255), day=Bcd(date&255);
-    const std::string birthday=date==UINT32_MAX ? std::string{} :
-        ProfileDateText({1900+Bcd(date>>16),month,day,-1});
-    // 144C0/144E8 read the CP932 names from the BOOT profile tables.
+    const auto answers=own_card_ ? FormatAnswers(profile.packed_birthday,unsigned(profile.blood),false) :
+        FormatFriendCardAnswers(card.children.at(23).word,card.children.at(24).word);
+    // 144C0 reads the CP932 names from the BOOT profile table.
     constexpr std::string_view genders[]{"\x81\x48","\x92\x6a","\x8f\x97"};
-    constexpr std::string_view blood[]{"\x82\x60\x8c\x5e","\x82\x61\x8c\x5e","AB\x8c\x5e","\x82\x6e\x8c\x5e","\x81\x48"};
     const unsigned gender=own_card_ ? unsigned(profile.gender) : numeric(9)&3;
-    const unsigned blood_group=own_card_ ? unsigned(profile.blood) : numeric(24);
     const std::array<std::string_view,8> fields{
         own_card_ ? profile.player.text() : field(1), own_card_ ? profile.nickname.text() : field(21),
         gender<3 ? genders[gender] : std::string_view{},
-        blood_group<5 ? blood[blood_group] : std::string_view{},birthday,
-        ProfileZodiacText(ProfileZodiac(month,day)),
+        answers.blood,answers.birthday,answers.zodiac,
         own_card_ ? profile.phone.text() : field(25), own_card_ ? saying : field(26)};
     const auto draw_field=[&](unsigned node,int x,int y){
         if (node<211 || node>218) return;
