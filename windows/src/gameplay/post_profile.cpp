@@ -1233,8 +1233,18 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
     // transition. Count each sampled frame once, including the opening tick.
     room.directions.Tick(buttons);
     room.music = false;
-    if (calendar)
+    if (calendar) {
+        const bool changed_day = room.clock[4] != (*calendar)[4] ||
+                                 room.clock[5] != (*calendar)[5] ||
+                                 room.clock[6] != (*calendar)[6];
         room.clock = *calendar;
+        // A suspension can skip midnight even when both dates share
+        // a solar row. Only the seasonal clock follows the date change.
+        if (changed_day) {
+            room.season = RoomSolarSeason(room.clock[5], room.clock[4]);
+            room.light_time = room.clock[3]*216000 + room.clock[2]*3600 + room.clock[1]*60;
+        }
+    }
     room.effects.clear();
     room.departure_events.clear();
     room.fade_music = false;

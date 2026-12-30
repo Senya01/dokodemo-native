@@ -5007,3 +5007,7 @@ The opening question now has a check for each reply. In the alternate case the g
 ## A word chain after editing a reading
 
 Two copies of the same lesson state follow an invitation. The first runs out of replies again. In the second, changing the reading of なか to あか makes it a match for the next turn. Toro uses the original spelling, and both conversations release their temporary state.
+
+## Light after midnight
+
+When an outing menu spans a change of date, the first update now advances the sky from the current local time. Kaeru crosses from December into January within the same lighting interval and keeps the existing lamp animation. Three Robo returns also check the morning and evening period boundaries. The test uses an in-memory calendar.

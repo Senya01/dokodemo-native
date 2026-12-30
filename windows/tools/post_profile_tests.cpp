@@ -1265,12 +1265,16 @@ void FirstConversation(const std::filesystem::path &game, const std::array<uint3
 
 void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView& font,
                         dokodemo::recovered::RngNativeOwner& rng,std::vector<uint8_t>& vram,
-                        dokodemo::gameplay::RetailSaveProfile::Calendar calendar,unsigned frame) {
+                        dokodemo::gameplay::RetailSaveProfile::Calendar calendar,unsigned frame,
+                        unsigned return_minute) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000, cross=0x4000, up=0x10, right=0x20, down=0x40;
     unsigned placed=0,stored=0;
     int trip_minutes=-1;
     unsigned memo_open=0,memo_return=0,home_arrivals=0;
+    int arrival_period=-1;
+    unsigned switches=0,lit_receipts=0;
+    bool advanced=false,returned=false;
     bool diary_stamped=false;
     const auto step=[&](unsigned held=0) {
         const auto offset=(frame++%2)*surface;
@@ -1278,6 +1282,27 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
             throw std::runtime_error("Robo home menu at update "+std::to_string(frame)+": "+room.last_error());
         for(const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
+            if(return_minute) {
+                const auto field=[&](std::string_view key) {
+                    for(const auto& [label,value]:event.values) if(key==label) return int(value);
+                    throw std::runtime_error("Missing return light field");
+                };
+                if(name=="requested" && field("scene")==0) {
+                    Require(!advanced && calendar[4]==6,"Unexpected home transition");
+                    calendar[4]=7;
+                    calendar[3]=return_minute/60;
+                    calendar[2]=return_minute%60;
+                    advanced=true;
+                } else if(name=="consumed" && field("scene")==0) {
+                    arrival_period=field("period");
+                } else if(home_arrivals && name=="task" && field("command")==153) {
+                    Require(!field("lamp"),"Robo already lit the lamp");
+                    ++switches;
+                } else if(home_arrivals && name=="ready" && field("command")==153) {
+                    Require(field("lamp")==1,"Lamp request failed to reach the actor");
+                    ++lit_receipts;
+                } else if(name=="return" && field("scene")==0) returned=true;
+            }
             if(name=="consumed" || name=="notebook-open" || name=="notebook-return") {
                 const auto field=[&](std::string_view key) {
                     for(const auto& [label,value]:event.values) if(key==label) return value;
@@ -1429,6 +1454,21 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
     Require(trip.argument==3 && trip.completed && trip_minutes>=5 && trip_minutes<=10,
             "Missing actual Robo outing deadline");
     key(right); rest(11);
+    if(return_minute) {
+        rest(20);
+        key(down);
+        Require(room.teaching_snapshot().menu_cursor==2,"No manual Home option");
+        key(circle);
+        until([&]{return returned;},"No completed solar homecoming",4800);
+        const auto page=((frame-1)%2)*surface;
+        const auto image=Visible(vram,page);
+        const int expected=return_minute==345 ? 0 : return_minute==1095 ? 4 : 1;
+        const unsigned lit=expected==1 ? 0u : 1u;
+        Require(advanced && home_arrivals==1 && arrival_period==expected && image.visible>0,
+                "Home adopted an incorrect solar period");
+        Require(switches==lit && lit_receipts==lit,"Unexpected lamp switch on returning home");
+        return;
+    }
     const auto pause=room.activity_snapshot();
     Require(room.teaching_snapshot().menu_open && pause.remaining_ticks>1,"No menu before outing expiry");
     rest(pause.remaining_ticks-1);
@@ -2278,12 +2318,67 @@ void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay
     Require(!restarted.scheduled,"Day 13 repeated after its protected save");
 }
 
+int HeldKaeruOuting(PostProfile& room,
+                    const dokodemo::recovered::PackageView& font,dokodemo::recovered::RngNativeOwner& rng,
+                    std::vector<uint8_t>& vram,std::array<uint32_t,7> calendar,unsigned frame) {
+    using namespace dokodemo::gameplay;
+    const auto step=[&](unsigned held=0) {
+        if(!room.Draw(vram,(frame++%2)*surface,held,&font,&rng,&calendar))
+            throw std::runtime_error(room.last_error());
+    };
+    const auto key=[&](unsigned held) { step(); step(held); step(); };
+    const auto rest=[&](unsigned ticks) { while(ticks--) step(); };
+    const auto until=[&](auto predicate,const char* message) {
+        for(unsigned i=0;i<4800 && !predicate();++i) step();
+        Require(predicate(),message);
+    };
+    until([&]{return room.room_controller_free() && room.activity_snapshot().remaining_ticks>=30;},
+          "Kaeru did not settle at home");
+    key(0x20); rest(20); key(0x40);
+    Require(room.teaching_snapshot().menu_cursor==1,"Missing outing command");
+    key(0x2000);
+    until([&]{return room.conversation_snapshot().option_count==2;},"No first-day outing choice");
+    key(0x2000);
+    until([&]{
+        const auto a=room.activity_snapshot();
+        return a.inputs.scene==11 && a.remaining_ticks>=30 && room.room_controller_free();
+    },"Kaeru never reached scene 11");
+    key(0x20); rest(15);
+    const auto serial=room.activity_snapshot().serial;
+    // Sample the sky above the trees, clear of the menu and the actor.
+    const auto sky=[&] {
+        Require(room.teaching_snapshot().menu_open && !room.room_controller_free() &&
+                room.activity_snapshot().inputs.scene==11 && room.activity_snapshot().serial==serial,
+                "The outing menu and activity must stay on the same scene");
+        const auto page=((frame-1)%2)*surface;
+        std::array<unsigned,3> sum{};
+        for(unsigned y=9;y<16;++y)
+            for(unsigned x=384;x<474;++x)
+                for(unsigned channel=0;channel<3;++channel)
+                    sum[channel]+=vram[page+4*(512*y+x)+channel];
+        return sum;
+    };
+    const auto day=sky();
+    // Resume across New Year on a date with the same solar row.
+    calendar={0,0,1,0,1,1,2027};
+    step();
+    const auto night=sky();
+    step();
+    const auto next=sky();
+    for(const auto& sample:{night,next})
+        Require(sample[0]<day[0] && sample[1]<day[1] && sample[2]<day[2] &&
+                sample[1]*4<day[1]*3 && sample[2]*5>day[2]*4,"The destination sky did not turn to night");
+    return 0;
+}
+
 int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,bool menus=false,unsigned dated_answer=0,
                           std::optional<RoomMenuLesson> menu_lesson={},ActorSlotCheck slot_check=ActorSlotCheck::none,
-                          unsigned actor=1,ending_program::Visits* visits=nullptr) {
+                          unsigned actor=1,ending_program::Visits* visits=nullptr,
+                          unsigned return_minute=0) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000,cross=0x4000;
     std::array<uint32_t,7> calendar{0,0,32,11,18,11,2026};
+    if(return_minute) calendar[4]=6;
     if (dated_answer && dated_answer!=3) {
         calendar[4]=dated_answer==2?26:22;
         calendar[5]=dated_answer==2?7:2;
@@ -2293,6 +2388,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
     Require(actor>=1 && actor<std::size(names),"Invalid named introduction fixture");
     const auto name=names[actor];
     Require(nickname.Assign(name) && player.Assign("AKI") && phone.Assign("123"),"Test profile setup");
+    if(menus && actor==4) calendar={0,0,32,11,31,12,2026};
     const auto profile=AdoptProfile(actor,nickname,player,2,1980,2,29,1,phone,calendar);
     const auto font=RoomFont(game);
     dokodemo::recovered::RngNativeOwner rng;
@@ -2393,6 +2489,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
                         "The character did not finish the greeting, gift, diary and farewell");
                 Require(Visible(vram,offset).visible>0,"The room did not render after the first contact");
                 std::cout<<name<<" finished the greeting and returned after the diary\n";
+                if(menus && actor==4) return HeldKaeruOuting(room,font,rng,vram,calendar,frame+1);
                 introduction_checked=true;
                 continue;
             }
@@ -2436,7 +2533,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
                     if (slot_check==ActorSlotCheck::penultimate || slot_check==ActorSlotCheck::final_day)
                         CheckNamedPenultimate(game,calendar,visits);
                 }
-                if(menus) CheckRoboHomeMenus(room,font,rng,vram,calendar,frame+1);
+                if(menus) CheckRoboHomeMenus(room,font,rng,vram,calendar,frame+1,return_minute);
                 if(dated_answer || menu_lesson) {
                     TitleRenderer keyboard;
                     std::string keyboard_error;
@@ -2825,7 +2922,14 @@ int main(int argc, char **argv) try {
             }
         }
     }
-    if(argc==3 && std::string_view(argv[2])=="--robo-home") return CheckNamedIntroduction(argv[1],0,true);
+    if(argc==3 && std::string_view(argv[2])=="--robo-home") {
+        if(auto status=CheckNamedIntroduction(argv[1],0,true)) return status;
+        for(unsigned minute:{345u,1095u,360u}) {
+            if(auto status=CheckNamedIntroduction(argv[1],0,true,0,{},ActorSlotCheck::none,1,nullptr,minute))
+                return status;
+        }
+        return CheckNamedIntroduction(argv[1],0,true,0,{},ActorSlotCheck::none,4);
+    }
     if((argc==5 || argc==6) && (std::string_view(argv[2])=="--return-letter-slot" ||
                                std::string_view(argv[2])=="--return-letter-live")) {
         std::optional<unsigned> sender;
