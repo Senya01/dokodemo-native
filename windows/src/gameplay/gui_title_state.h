@@ -106,6 +106,7 @@ private:
     void UpdateActors();
     void UpdateEntranceVisibility();
     void AdvanceColdMedia();
+    void ConfirmContinue();
     void BeginSwitch(unsigned panel, int bank);
     void MoveCarousel(int direction);
     void AdvanceProfileList(std::uint32_t pressed, unsigned down, unsigned up);
@@ -119,6 +120,7 @@ private:
     unsigned menu_variant_ = 1;
     enum class SlotPrompt { none, overwrite, clock_notice, space_notice, boot_space };
     SlotPrompt slot_prompt_ = SlotPrompt::none;
+    bool continue_after_clock_ = false;
     bool clock_notice_required_ = false, low_space_ = false, replacing_slot_ = false;
     unsigned panel_ = 5, next_ = 5, frame_ = 0, selected_ = 0;
     float radius_ = -50;

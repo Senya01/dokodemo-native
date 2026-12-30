@@ -182,6 +182,22 @@ void GuiTitleState::SubmitTitleClock(bool current) {
     // result until the next media query, even if the date has changed.
     clock_notice_required_ = !current;
     media_request_ = GuiTitleMediaRequest::none;
+    if (continue_after_clock_) ConfirmContinue();
+}
+
+void GuiTitleState::ConfirmContinue() {
+    // The slot choice is already visible when mode 5 finishes. Resolve a
+    // fresh Continue on this update only after 34244 returns its result.
+    continue_after_clock_ = media_request_ == GuiTitleMediaRequest::check_clock;
+    if (continue_after_clock_) return;
+    if (clock_notice_required_) {
+        slot_prompt_ = SlotPrompt::clock_notice; // 31568 -> 31590
+        return;
+    }
+    profile_mode_ = ProfileMode::leaving;
+    fade_requested_ = true;
+    phase_ = Phase::switch_panel;
+    wipe_ = Wipe::closing;
 }
 
 void GuiTitleState::EnterSavedRoom() {
@@ -521,11 +537,12 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
         queued_bank_ = pending_bank_;
         pending_bank_ = -1;
         if (panel_ == 0) {
-            const bool menu_input_enabled = media_phase_ == MediaPhase::ready;
+            const bool empty_menu_ready = media_phase_ == MediaPhase::ready;
+            const bool awaiting_clock = media_request_ == GuiTitleMediaRequest::check_clock;
             AdvanceColdMedia();
             UpdateEntranceVisibility(); // 30ED4 runs after 31274.
-            if (slot_prompt_ != SlotPrompt::none || media_request_ == GuiTitleMediaRequest::check_clock) return;
-            if (menu_input_enabled && menu_variant_ != 1) {
+            if (slot_prompt_ != SlotPrompt::none || awaiting_clock) return;
+            if (media_phase_ == MediaPhase::ready && menu_variant_ != 1) {
                 // A Down repeat on the last row still consumes this direction
                 // sample. Only test Up when Down had no event (312DC).
                 std::uint32_t choice;
@@ -542,19 +559,12 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
                         slot_prompt_ = SlotPrompt::overwrite; // 314E4, separate confirmation
                         return;
                     }
-                    if (clock_notice_required_) {
-                        slot_prompt_ = SlotPrompt::clock_notice; // 31568 -> 31590
-                        return;
-                    }
-                    profile_mode_ = ProfileMode::leaving;
-                    fade_requested_ = true;
-                    phase_ = Phase::switch_panel;
-                    wipe_ = Wipe::closing;
+                    ConfirmContinue();
                 }
                 return;
             }
             // No saved profile: 315E4 enforces F4=1 even on vertical navigation.
-            if (menu_input_enabled && (pressed & circle)) {
+            if (empty_menu_ready && (pressed & circle)) {
                 se_mask_ = 1u<<4;
                 if (low_space_) {
                     slot_prompt_ = SlotPrompt::space_notice; // 3143C -> 31470

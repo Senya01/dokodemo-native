@@ -87,7 +87,10 @@ void CheckTitleSlotChanges(const std::filesystem::path& install,
         const auto step=[&](unsigned buttons=0) {
             Require(boot.AdvanceTitle(buttons) && !boot.SaveReadBoundary(),"Slot change blocked the title");
         };
-        for (unsigned i=0;i<24;++i) step();
+        // One arrival carries Circle from boot. The other gets a fresh
+        // press on the first update after Continue has been drawn.
+        const unsigned boot_buttons=change==Change::arrive ? circle : 0u;
+        for (unsigned i=0;i<24;++i) step(boot_buttons);
         if (gone) transfer(live,held); else transfer(held,live);
         if (early) {
             Require(title.boot_notice_requested(),"A new file dismissed the first warning");
@@ -96,8 +99,9 @@ void CheckTitleSlotChanges(const std::filesystem::path& install,
             Require(!title.boot_notice_requested(),"Cannot confirm the first warning");
             ++first;
         }
-        for (unsigned i=0;i<620 && !title.interactive();++i) step();
-        for (unsigned i=0;i<28;++i) step();
+        for (unsigned i=0;i<620 && !(gone ? title.interactive() : title.menu_variant()==2);++i)
+            step(boot_buttons);
+        if (gone) for (unsigned i=0;i<28;++i) step();
         const auto selected=title.menu_variant();
         Require(title.panel()==0 && title.interactive() && title.menu_variant()==(gone?1u:2u) &&
                 !title.space_notice_requested() && !title.replacing_slot() && queries==1 &&
@@ -108,6 +112,13 @@ void CheckTitleSlotChanges(const std::filesystem::path& install,
             ++withdrawn;
         }
         const auto present=unsigned(fs::exists(live));
+        if (boot_buttons) {
+            step(circle);
+            Require(title.interactive() && title.menu_variant()==2 && !title.bgm_fade_requested() &&
+                    !title.clock_notice_requested() && !boot.RequestedEffects(),
+                    "A held boot button activated Continue");
+            step(); // release before a fresh press
+        }
         step(circle);
         if (gone) {
             Require(title.space_notice_requested() && !title.boot_notice_requested() &&
@@ -120,14 +131,19 @@ void CheckTitleSlotChanges(const std::filesystem::path& install,
                     !fs::exists(live),"A missing slot still requested replacement");
             ++fresh;
         } else {
-            bool room=false;
-            for (unsigned i=0;i<160 && !room;++i) {
-                step();
-                for (const auto& event:boot.DepartureEvents())
-                    if (std::string_view(event.name)=="departed-room") room=true;
+            Require(!title.interactive() && title.bgm_fade_requested() && boot.RequestedEffects()==(1u<<4),
+                    "Fresh Continue did not start its transition on this update");
+            unsigned entries=0, views=0;
+            for (unsigned i=0;i<160;++i) {
+                step(circle);
+                Require(!title.bgm_fade_requested() && !boot.RequestedEffects(),"Continue fired twice");
+                for (const auto& event:boot.DepartureEvents()) {
+                    if (std::string_view(event.name)=="departed-room") ++entries;
+                    if (std::string_view(event.name)=="view" && event.values.at(0).second==0) ++views;
+                }
             }
-            Require(room && title.title_complete() && !title.clock_notice_requested() &&
-                    !title.overwrite_requested(),"The menu did not consume the staged completed profile");
+            Require(entries==1 && views==1 && title.title_complete() && !title.clock_notice_requested() &&
+                    !title.overwrite_requested(),"Staged Continue did not open exactly one empty room");
             ++rooms;
             if (!early) transfer(live,held);
         }
@@ -222,7 +238,16 @@ int CheckTitleClock(const std::filesystem::path& install) {
         Require(menu(2),"Continue did not appear after the second slot read");
         // 3409C has returned, 341A8/34244 still owns the next update.
         boot.SetUpdateCalendar(finish);
-        rest(4);
+        if (initial==later && expect_notice) {
+            // Moving off Continue consumes a simultaneous fresh Circle.
+            action(down|circle,move);
+            Require(menu(3) && !boot.Title().overwrite_requested(),"Validation lost direction priority");
+            action(0,0);
+            action(down,move);
+            action(0,0);
+        } else if (initial!=equal) {
+            rest(4);
+        } // Equality exercises a blocked Continue on the first visible choice.
         Require(menu(2) && !boot.SaveReadBoundary() && boot.Options().values==saved->profile.Options(),
                 "The title lost its saved profile or options at clock validation");
         unchanged();

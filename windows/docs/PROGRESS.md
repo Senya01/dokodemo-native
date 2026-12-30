@@ -4631,3 +4631,7 @@ The replacement and profile confirmation prompts inherit the direction ages from
 ## Tied kana endings
 
 The conversion check groups terminal rows by reading and preceding class. It distinguishes 247 ties across 20 keys from two groups with different scores. Four tied groups are checked with a learned spelling and three with a registered spelling, including a history reload.
+
+## The first visible Continue choice
+
+A fresh press on the first visible Continue choice now waits for the clock reply. It can start one transition or open the clock notice. A press held from boot still requires release. Direction changes take priority when they coincide with confirmation.
