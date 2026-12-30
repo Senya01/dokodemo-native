@@ -4971,3 +4971,7 @@ The report records the mapping and recovery checks. It does not record how many 
 ## Starting a new profile text field
 
 A repeated key from the previous screen could change a phone number as soon as the editor opened. The Windows input adapter now clears text repeat eligibility at the field boundary while preserving held buttons and pending taps. A new press can repeat normally in the same field. The controller part of this test uses simulated samples.
+
+## The other farewell answer for Inu
+
+An independent room opens on the same day 23 state as the full last-day test. It answers the second question differently and follows the motion and response to the common line. The two paths reach all 403 commands in procedure 1426. The alternate probe stops at that line, so the count of full scenes stays at six.

@@ -1075,6 +1075,60 @@ int CheckExtendedPenultimate(const std::filesystem::path& install, const std::fi
     return 0;
 }
 
+// Re-enter event 5 with the same day-23 state. Stop at the next question,
+// before the farewell changes the stay or starts the credits.
+void CheckInuFarewellReply(const std::filesystem::path& install,
+                           const dokodemo::gameplay::RetailUtilityContents& saved,
+                           const ResumeDayRoom::Calendar& now,ending_program::Visits& visits) {
+    ResumeDayRoom probe(install,saved,now);
+    visits.inu_reply=probe.room.TraceCurrentScript(3);
+    const auto resident=saved.profile.ReadProfile();
+    unsigned keys=0, questions=0;
+    bool accepted=false, reaction=false, named=false, motion=false, response=false, joined=false;
+    for (unsigned tick=0;tick<5200 && questions<2;++tick) {
+        const auto held=std::exchange(keys,0u);
+        probe.Step(held);
+        const auto talk=probe.room.conversation_snapshot();
+        for (const auto& event:probe.room.departure_events()) {
+            const std::string_view name=event.name;
+            Require(name!="farewell-cover-closed" && name!="scheduled-stay-written" &&
+                    name!="scheduled-room-return","Inu left before the second question");
+            if (name=="scheduled-room-event")
+                Require(event.values.at(0).second==5 && event.values.at(1).second==24,
+                        "Wrong Inu farewell callback");
+            if (name=="scheduled-room-choice") {
+                Require(talk.option_count==2,"Expected two Inu farewell replies");
+                if (++questions==1) keys=0x4000;
+            }
+            if (name=="scheduled-actor-command") {
+                const auto command=event.values.at(0).second;
+                if (command==48) probe.calendar[2]=59;
+                if (named && command==31 && event.values.at(1).second==0) motion=true;
+            }
+        }
+        // Cross cannot dismiss this SELECT. Down then Circle selects reply two.
+        if (held==0x4000) {
+            Require(talk.option_count==2,"Cross dismissed Inu's farewell question");
+            keys=0x40;
+        } else if (held==0x40) keys=0x2000;
+        else if (held==0x2000) {
+            Require(talk.chosen_option==2,"Inu's second reply was not accepted");
+            accepted=true;
+        }
+        if (!accepted || !talk.message_revealed) continue;
+        // The jump at 64D24 calls 996B, whose random three lines share a return.
+        if (talk.message_pc==0x9981 || talk.message_pc==0x99a1 || talk.message_pc==0x99be)
+            reaction=true;
+        if (talk.message_pc==0x64d3c && reaction)
+            named=!resident.player.text().empty() && talk.message.find(resident.player.text())!=std::string::npos;
+        if (talk.message_pc==0x64d5a && motion) response=true;
+        if (talk.message_pc==0x64d79 && response) joined=true;
+    }
+    Require(probe.previous==23 && probe.day==24 && probe.scheduled==1 && questions==2 && joined &&
+            !probe.saves && !probe.room.return_to_title_requested(),
+            "Inu's alternate farewell missed the named reply, gesture or return to the common scene");
+}
+
 int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesystem::path& donor,
                          ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
@@ -1094,6 +1148,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     }
     now[3]=14;
     now[2]=53;
+    if (species==3 && visits) CheckInuFarewellReply(install,saved,now,*visits);
     ResumeDayRoom run(install,saved,now);
     if(visits) visits->Start(run.room,ending_program::Visits::last);
     const std::array<std::string_view,4> sequence{

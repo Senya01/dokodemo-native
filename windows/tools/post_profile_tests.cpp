@@ -144,8 +144,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 
 #include "roof_scene_test.inc"
 #include "room_solar_test.inc"
-// Track only the six explicitly attached rooms, even when the same
-// executable later loads a different actor or an independent save.
+// Keep the six full ending scenes separate from Inu's alternate reply probe.
 namespace ending_program {
 namespace gameplay = dokodemo::gameplay;
 void Check(bool ok,const char* why) { Require(ok,why); }
@@ -155,6 +154,7 @@ struct Visits {
     enum Scene : unsigned { before, departure, extension, resume, eve, last, count };
     unsigned actor;
     std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,count> rooms{};
+    std::shared_ptr<const gameplay::RoomScriptVisits> inu_reply{};
     template<class Owner>
     void Start(Owner& room,Scene which) {
         auto& current=rooms.at(which);
@@ -170,6 +170,11 @@ struct Visits {
             std::cout<<' '<<log->program.size();
         }
         std::cout<<'\n';
+        if (actor==3) {
+            Require(inu_reply && !inu_reply->program.empty(),"Missing Inu farewell reply trace");
+            RecordProgram(seen,*inu_reply);
+            std::cout<<"Inu alternate farewell dispatches "<<inu_reply->program.size()<<'\n';
+        }
         roster_sweep::WriteCommands(seen,actor,roster_sweep::Profile::ending);
     }
 };
