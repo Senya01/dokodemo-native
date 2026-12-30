@@ -4731,3 +4731,7 @@ The title model keeps the outgoing dance time when the player confirms a selecti
 ## Two people with the same reading
 
 Two keyboard lessons teach different people with the same reading, one in hiragana and one in katakana. The test follows repeat questions and checks the distinct name fields in a story involving both people.
+
+## Reading and spelling during the invitation
+
+A keyboard choice of katakana keeps its hiragana reading. The invitation must display the selected spelling. The test also follows the reply and the restoration of temporary word marks.

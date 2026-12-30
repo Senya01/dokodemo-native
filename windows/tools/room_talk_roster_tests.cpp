@@ -4,6 +4,7 @@
 #include "gameplay/room_pending_topics.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_notebook.h"
+#include "gameplay/room_word_entry.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_friends.h"
 #include "gameplay/room_conversation_flow.h"
@@ -674,11 +675,12 @@ void CheckStayDays(const std::filesystem::path& dir, const recovered::PackageVie
 #include "room_news_test.inc"
 #include "room_calendar_contact_test.inc"
 
-void CheckInvitations(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& base_actor,
+void CheckInvitations(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
+                      const gameplay::ColdRoomActor& base_actor,
                       const recovered::PackageView& font,unsigned actor,ObservedProgram& seen) {
     const auto now=recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,19,12,0}));
     if(!actor) {
-        CheckLocalWordChain(base,base_actor,font,now,seen);
+        CheckLocalWordChain(dir,base,base_actor,font,now,seen);
         CheckToroEndings(base,base_actor,font,seen);
     }
     if(actor==4) CheckBattleMoves(base,base_actor,font,now,seen);
@@ -1879,7 +1881,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             profile.gender=0;
             CheckInuProfileReplies(other->talk,other->body,font,1,seen);
         }
-        CheckInvitations(base,base_actor,font,species,seen);
+        CheckInvitations(dir,base,base_actor,font,species,seen);
         return roster_sweep::WriteCommands(seen,species,Route::invite);
     }
     if(mode=="sleep") return verify(Route::sleep,[&]{

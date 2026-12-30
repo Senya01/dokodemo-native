@@ -1,6 +1,7 @@
 // Toro's scheduled invitation can enter a local round after a lesson.
 // This does not open a meeting or use a second character.
-static void CheckLocalWordChain(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
+                                const gameplay::ColdRoomActor& actor,
                                 const recovered::PackageView& font,unsigned now,ObservedProgram& seen) {
     constexpr char naka[]="\x82\xc8\x82\xa9", kao[]="\x82\xa9\x82\xa8", kan[]="\x82\xa9\x82\xf1";
     struct Round {
@@ -9,10 +10,11 @@ static void CheckLocalWordChain(const gameplay::RoomTalkState& base,const gamepl
         const char* entry;
         unsigned outcome;
         bool reply;
+        const char* conversion=nullptr;
     };
     const Round rounds[]{
         {"empty-pool","",naka,0x891a4,false},
-        {"reply",kao,naka,0x88cee,true},
+        {"reply",kao,naka,0x88cee,true,"\x83\x69\x83\x4a"},
         {"reply-n",kan,naka,0x88ca0,true},
         {"wrong-initial","","\x82\xad\x82\xa2",0x88f4d,false},
         {"player-n","","\x82\xc8\x82\xf1",0x89102,false},
@@ -59,7 +61,35 @@ static void CheckLocalWordChain(const gameplay::RoomTalkState& base,const gamepl
             if(talk.word_entry_requested()) {
                 Check(round.entry && reading && answers==3 && !editors,"Unexpected word chain editor");
                 ++editors;
-                talk.FinishWordEntry(round.entry,round.entry);
+                if(round.conversion) {
+                    Check(!talk.keyboard_initial_reading(),"Expected a new word, not a reading edit");
+                    gameplay::RoomWordEntry editor;
+                    std::string error;
+                    if(!editor.Load(dir.parent_path()/"title",error)) throw std::runtime_error(error);
+                    editor.Open(0);
+                    const auto tap=[&](unsigned key) {
+                        editor.Step(key,&font);
+                        for(unsigned i=0;i<10;++i) editor.Step(0,&font);
+                        Check(!editor.boundary_pc(),"Word chain keyboard hit a conversion boundary");
+                    };
+                    // Enter na from the center group and ka from the group above.
+                    for(unsigned key:{0u,0x2000u,0x2000u,0x10u,0x2000u,0x2000u,0x1000u}) tap(key);
+                    Check(editor.choosing_candidate() && editor.composition()==round.entry,
+                          "Word chain conversion did not open for the entered kana");
+                    const auto& choices=editor.candidate_texts();
+                    const auto match=std::find(choices.begin(),choices.end(),round.conversion);
+                    Check(match!=choices.end(),"Missing katakana word chain spelling");
+                    const auto index=static_cast<unsigned>(match-choices.begin());
+                    for(unsigned i=0;i<index;++i) tap(0x20);
+                    Check(editor.candidate_index()==index,"Wrong word chain conversion cursor");
+                    tap(0x2000);
+                    tap(0x8000);
+                    tap(0x8000);
+                    Check(editor.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+                          editor.written()==round.conversion && editor.reading()==round.entry,
+                          "Closing the word chain editor changed the spelling or reading");
+                    talk.FinishWordEntry(editor.written(),editor.reading());
+                } else talk.FinishWordEntry(round.entry,round.entry);
             }
             unsigned button=confirm?0x2000:0;
             if(!talk.answer_visible()) answered=false;
@@ -87,7 +117,13 @@ static void CheckLocalWordChain(const gameplay::RoomTalkState& base,const gamepl
                 };
                 if(last==0x88df4) opening=field(163,1);
                 if(last==0x88e09) reading=opening && field(163,2);
-                if(last==0x8909e) submitted=reading && field(row,1);
+                if(last==0x8909e) {
+                    submitted=reading && field(row,1);
+                    if(round.conversion)
+                        Check(words.FieldText(row,1)==round.conversion &&
+                              talk.text().find(round.conversion)!=std::string_view::npos,
+                              "Word chain did not repeat the selected spelling");
+                }
                 if(last==0x88c2a) replied=submitted && field(164,1) && words.FieldText(164,1)==round.more;
                 if(last==round.outcome) outcome=true;
             }
