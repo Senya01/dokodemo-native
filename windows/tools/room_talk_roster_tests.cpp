@@ -919,6 +919,67 @@ void CalendarWordAt(const TopicProbe& probe,const gameplay::RoomVocabulary& v,
           "The calendar reply did not display the selected spelling");
 }
 
+// Usagi's day-group row 10 needs a positively rated TV show. The second
+// word comes from a different lookup among the starting activities.
+void CheckUsagiShow(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                    const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                    ObservedProgram& seen) {
+    constexpr unsigned topic=0x4fe14;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::usagi)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(173,1,"Usagi first day show");
+    // Only advance the selector for rows 1 and 2. Row 10 then fits in its eight slots.
+    for(unsigned row:{1u,2u})
+        Check(calendar.SelectDayGroup(draws).selected_row==row,"Wrong first-day selection before Usagi's show");
+    const auto choice=calendar.SelectDayGroup(draws);
+    Check(choice.topic_pc==topic && choice.selected_row==10 && !choice.queued && !choice.progress_on_success,
+          "Usagi did not select the show topic");
+
+    std::set<unsigned> commands;
+    for(unsigned rating:{0u,1u,3u}) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        // Accept the proposed spelling before answering how much we like it.
+        const Answers lesson{10,1,1,0,rating};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,11,&lesson);
+        const auto& words=state->talk.vocabulary();
+        const bool liked=rating<2;
+        Check(words.FieldInt(163,7)==2048 && words.FieldInt(163,8)==68 &&
+              (words.FieldInt(163,12)&0x1e)==(rating==0?4:liked?2:8),
+              "Wrong show or preference from Usagi's lesson");
+
+        auto talk=std::make_unique<gameplay::RoomTalkState>(state->talk);
+        const auto trace=talk_sweep::Track(*talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,true};
+        TopicProbe probe;
+        if(liked) {
+            probe.draws[0x9379]={1,0,0,talk_sweep::Kind::lookup};
+            probe.draws[0x124e]={51,rating?50u:0u,0,talk_sweep::Kind::lookup};
+        } else path.quiz_choices={3};
+        RunPath(std::move(*talk),state->body,font,2,0,10,topic,path,liked?Answers{}:Answers{1},
+                totals,&choice,nullptr,&probe);
+        Check(totals.direct==1 && totals.accepted==unsigned(!liked) && totals.alternate==unsigned(!liked) &&
+              PromptReturns(*trace,2,unsigned(liked),!liked)==Answers{0x4fe61} &&
+              std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==(liked?0x4ff37u:0x4fe67u) && step.opcode==0x31;
+              }),"Usagi stopped at the wrong show question or return");
+        for(unsigned site:{0x4fe87u,0x4fe94u,0x4feccu,0x4fef6u,0x4ff11u})
+            Check(probe.messages.count(site)==unsigned(liked),"Unexpected show reply after the lesson");
+        if(liked) {
+            Check(probe.draws.at(0x9379).used==1 && probe.draws.at(0x124e).used==1,
+                  "Usagi skipped a show or activity lookup");
+            CalendarWordAt(probe,words,0x4fe94,1,163);
+            CalendarWordAt(probe,words,0x4fecc,2,rating?128:78);
+        }
+        for(const auto& step:trace->program)
+            if(step.site>=topic && step.site<=0x4ff37) commands.insert(step.site);
+        RecordProgram(seen,*trace);
+    }
+    Check(commands.size()==56,"Incomplete Usagi show dialogue");
+}
+
 // Row 28 can return either a weekday or a seasonal conversation at 07:00.
 // The first reuses the school and work replies and a liked action. The
 // second treats June separately even though the usual season is summer.
@@ -2264,6 +2325,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                            need_ratings?&ratings:nullptr,nullptr,&seen);
         if(species==2) known_word::UsagiDislikes(dir,base,base_actor,font,ratings,seen);
         if(species==2) known_word::UsagiFoodQuestion(dir,base,base_actor,font,seen);
+        if(species==2) CheckUsagiShow(dir,base,base_actor,font,seen);
         CheckRepeatedTrait(base,base_actor,font,species,*rooms.back());
         if(species<2) known_word::StartingPreference(base,base_actor,font,species,seen);
         if(species==1) {

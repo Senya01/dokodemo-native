@@ -5359,3 +5359,7 @@ Inu learns an occupation before the day selector chooses row 62. The test checks
 ## A place Kaeru dislikes
 
 Three controlled evening conversations cover cancellation and both replies. The test verifies the displayed place and dictionary row after reloading the vocabulary. The copy stays in memory.
+
+## Usagi’s favourite show
+
+The test confirms the word before selecting a rating. Two positive ratings show the learned title and a separate starting activity. A negative rating leads to a declined lesson. The three paths use 56 distinct commands, with the first two day selections advanced without dialogue.
