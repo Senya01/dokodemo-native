@@ -1021,6 +1021,72 @@ void UsagiWalkContact(Node initial,const Roster& rows,const std::vector<RoomMesh
     }
 }
 
+void RoboAttentionReturn(Node initial,const std::vector<RoomMesh>& rooms) {
+    initial.actor.SetMood(0);
+    const auto origin=Play(std::move(initial),657,30);
+    for(const unsigned id:{683u,680u}) {
+        auto walker=origin.actor;
+        const bool finished=id==680;
+        const unsigned sample=finished?228:147;
+        Check(walker.RequestActivity(id),"Missing Robo attention walk");
+        unsigned moved=0;
+        for(unsigned tick=0;tick<512 && moved<sample;++tick) {
+            const auto before=walker.position();
+            Step(walker);
+            if(walker.position()!=before) ++moved;
+        }
+        Check(moved==sample && walker.source_field50()==0,"Robo was not walking before attention");
+        for(const auto& room:rooms) {
+            auto actor=walker;
+            RoomConversationFlow flow;
+            RoomActorRegion saved{};
+            unsigned queries=0;
+            const auto advance=[&] {
+                flow.Advance({actor.light_on(),actor.source_flag25a(),actor.source_field50(),
+                              actor.source_field5c(),2,0,actor.started_activity(),actor.command_ready(),8,false,
+                              !actor.ConversationApproachDone() && room.InsideRectangularObstacle(actor.position())},[&] {
+                    ++queries;
+                    saved=room.QueryActorRegion(actor.position());
+                    return saved.inside;
+                },[&]{return actor.ConversationApproachDone();},
+                  [&]{return room.DirectActorRoute(actor.position(),saved.target);});
+            };
+            Check(flow.BeginNamedContact(1,0),"Robo contact unavailable");
+            advance();
+            Check(queries==1 && flow.wants_attention(),"Missing first attention poll");
+            // Isolate the message return. ASC680 finishes during these
+            // updates. ASC683 instead approaches a boxed centre from outside.
+            for(unsigned tick=0;tick<13;++tick) Step(actor);
+            Check(actor.command_ready()==finished && actor.source_field50()==unsigned(finished) &&
+                  actor.source_field58()==(finished?66u:0u),"Wrong posture on attention return");
+            flow.FinishAttention();
+            advance();
+            const auto stop=actor.position();
+            Check(queries==2 && !saved.inside && room.DirectActorRoute(stop,saved.target) &&
+                  room.ContainsActor(saved.target),"Attention chose an unreachable scene-8 centre");
+            Check(flow.actor_request()==186 && !flow.start_approach() &&
+                  actor.RequestConversationControl(186),"Robo skipped the stop request");
+            for(unsigned tick=1;tick<=3;++tick) {
+                Step(actor);
+                advance();
+                Check(actor.position()==stop && queries==2 && !flow.actor_request() &&
+                      actor.started_activity()==(tick==1?std::optional<unsigned>(186):std::nullopt) &&
+                      !actor.source_field58() && actor.command_ready()==(tick>=2) &&
+                      flow.start_approach()==(tick==3),"Wrong ASC186 receipt or GAME17 timing");
+            }
+            Check(actor.BeginConversationApproach(room,saved),"Missing scene-8 approach");
+            for(unsigned tick=0;tick<512 && !flow.wants_topic();++tick) {
+                const auto before=actor.position();
+                Step(actor);
+                advance();
+                Check(room.DirectActorRoute(before,actor.position()),"Approach crossed a blocker");
+            }
+            Check(flow.wants_topic() && queries==2 && actor.ConversationApproachDone() &&
+                  actor.position()==saved.target,"Robo did not reach the second attention target");
+        }
+    }
+}
+
 // Check GAME19 at the position left by each completed activity on
 // every registered background for the scene. The copy can navigate to
 // the conversation without changing the state used for the next row.
@@ -1349,6 +1415,7 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         routes.cameras.game=game;
         if(OutingScene::Supports(scene)) routes.cameras.model=&model;
         routes.Load(directory,scene);
+        if(species==1 && scene==8) RoboAttentionReturn(v,routes.meshes);
         if(scene) {
             v.first_resource=30+3*scene;
             v.backgrounds=&routes.meshes;

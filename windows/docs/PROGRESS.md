@@ -5023,3 +5023,7 @@ Robo could stop between two obstacles and never get close enough to talk. The ac
 ## Calling Robo on an outing
 
 On the walk from activity 993 into 1014, call Robo before the path clears. The room controller must handle the initial response, request the stop, complete the approach, play the conversation and start another activity in scene 19. The test drives normal room updates with a controlled random sequence.
+
+## An accessible place to answer
+
+In scene 8 a conversation area can be partly free while the point Robo needs to reach lies inside a closed rectangle. The Windows route selector now ignores that point when approaching from outside. It still accepts a direct route within the rectangle. An extra check follows the walk from activity 657 into 683, the attention line and arrival at the second target.

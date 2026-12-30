@@ -1030,7 +1030,12 @@ RoomActorRegion RoomMesh::QueryActorRegion(const std::array<float,2>& p) const {
         const auto distance=RegionDistance(CenterXY(candidate),p);
         if (distance >= nearest) continue;
         if (std::any_of(regions.begin(),regions.end(),[&](const auto& b){
-            return b.selector==2 && RegionCovered(candidate,b);
+            if (b.selector!=2) return false;
+            if (RegionCovered(candidate,b)) return true;
+            // Windows: a partially covered region can have a boxed centre.
+            // No grid link can enter the box. A walker already in it can
+            // still reach the centre without crossing an edge (scene 8).
+            return b.shape==1 && RegionContains(b,CenterXY(candidate)) && !RegionContains(b,p);
         })) continue;
         nearest=distance;
         result.target=CenterXY(candidate);
