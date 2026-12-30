@@ -3430,7 +3430,7 @@ The controller test carries all 65,536 Windows button masks through the native p
 
 ## What reaches the game after a controller poll
 
-The controller report checks 69 measurements from controller-input-tests.exe against the expected Windows, raw and game button words. Each of the 4,096 game button combinations has 16 Windows inputs. The analog check visits every value on both signed axes with 65,536 pairs. The report distinguishes an explicit reset from a missing sample and verifies neutral input before recovery. Attached device counts stay local. The hardware check remains open.
+The current report checks 123 software measurements from `controller-input-tests.exe`, including 69 for the controller and 54 for the keyboard. Earlier reports can contain the controller block alone. Each of the 4,096 game button combinations has 16 Windows inputs. The analog check visits every value on both signed axes with 65,536 pairs. The report distinguishes an explicit reset from a missing sample and verifies neutral input before recovery. Attached device counts stay local. The hardware check remains open.
 
 ## The interactive controller map
 
@@ -4963,3 +4963,7 @@ The verification tool now checks the answer counts for each companion on days 13
 ## Following a visiting card in the map
 
 After choosing a story, Tab goes directly to its test and source. Shift with Left or Right switches groups. Returning to a section hidden by a search clears the search and restores focus there. The selected story remains marked.
+
+## What a controller check establishes
+
+The report records the mapping and recovery checks. It does not record how many controllers were attached. The map now distinguishes these software results from a hands-on test with a physical controller.

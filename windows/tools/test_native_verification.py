@@ -8378,6 +8378,24 @@ class MapTests(unittest.TestCase):
         self.features = load_json(ROOT / "docs/native-coverage.json")
         self.plan = load_json(ROOT / "docs/native-acceptance.json")
 
+    def test_xinput_software_evidence_leaves_physical_controller_open(self):
+        tile = next(item for group in self.features["groups"] for item in group["items"]
+                    if item["id"] == "input-gamepad")
+        # The README implementation tile shows only the title. Device counts
+        # stay local, and all five possible counts produce the same journal.
+        self.assertIn("software", tile["title"].lower())
+        self.assertNotIn("detected no physical device", tile["detail"].lower())
+        ordered = check_plan(ROOT, self.plan, self.features)
+        linked = {p["id"]: p for p in ordered if tile["id"] in p["tiles"]}
+        self.assertIn("controller-input", linked["input-policy"]["tests"])
+        self.assertIn("gap", linked["xinput-device"])
+        tests = dict.fromkeys(plan_tests(self.plan), "passed")
+        for result in ("passed", "failed"):
+            tests["controller-input"] = result
+            states = requirement_states(ordered, tests, True)
+            self.assertEqual(states["input-policy"], result)
+            self.assertEqual(states["xinput-device"], "blocked")
+
     def test_home_word_chain_and_two_player_board_have_separate_evidence(self):
         items = {item["id"]: item for group in self.features["groups"] for item in group["items"]}
         local = "room-word-chain"

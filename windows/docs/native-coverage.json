@@ -230,8 +230,8 @@
         {
           "id": "input-gamepad",
           "status": "basic",
-          "title": "XInput controller support",
-          "detail": "The Windows adapter, button layout and disconnect recovery were tested. Windows detected no physical device across its four ports.",
+          "title": "XInput software mapping and recovery",
+          "detail": "The test samples all four XInput slots and checks 65,536 button masks in software. It simulates missing samples and verifies that controls stay inactive until a neutral sample arrives. Physical controller use and reconnection remain unverified.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/controller_input.cpp",
