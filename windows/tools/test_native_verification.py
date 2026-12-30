@@ -4650,11 +4650,16 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
     def test_ending_binds_each_staff_roll_to_its_own_farewell(self):
         stages = ("farewell-cover-closed", "farewell-save-written",
                   "farewell-save-acknowledged", "scheduled-farewell-complete")
+        late_answers = ((4, 8), (2, 1), (6, 2), (3, 5), (5, 1))
+
         def playback(actor, mode):
+            eve, final = late_answers[actor]
             sep = " update " if mode == 2 else " at update "
             event = (3, 3, 5)[mode]
             lines = [] if mode == 1 else [f"Departure menu write event {event} stage 0 old 1 new 0"]
             lines.extend(stage + sep + str(2130+i) for i, stage in enumerate(stages))
+            if mode == 2:
+                lines.append(f"Extended final choices={final} farewell motions=2")
             lines.append(f"Departure menu actor {actor} event {event} mode {mode} restrictions {int(mode != 1)}")
             lines.append(f"Staff actor {actor} mode {mode} music 4 rows 166 ticks 6690 samples 6 "
                          f"last 165 hold 6597 wipe 36 title {int(mode == 0)} fade_lead 40")
@@ -4666,6 +4671,9 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                              "manual 1 cold 1 replay 0 pending 1")
                 lines.append(f"Cold extended stay ran event 6 and {(4, 2, 6, 1, 2)[actor]} answers, "
                              "saved the 24-day limit and resumed without replay")
+                lines.append(f"Extended penultimate event_count=1 day=22->23 second_actor=1 choices={eve} "
+                             "returned=1 activity=437")
+                lines.append(f"Extended day 23 ran event 4 with {eve} answers, then saved")
             if mode == 2:
                 lines.append(f"Endcard actor {actor} cues 13 14 reveal 36 held 48 cross 50 confirm 52 closed 87 "
                              "images 4 title 1")
@@ -4735,6 +4743,19 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
             self.assertEqual(result["saved_restarts"], 2)
             self.assertEqual(result["pending_restarts"], 1)
             self.assertEqual(result["live_answers"], (4, 2, 6, 1, 2)[actor])
+            eve, final = late_answers[actor]
+            other_eve, other_final = late_answers[(actor+1) % len(late_answers)]
+            foreign_eve = log.replace(f"choices={eve} returned", f"choices={other_eve} returned").replace(
+                f"event 4 with {eve} answers", f"event 4 with {other_eve} answers")
+            foreign_final = log.replace(f"final choices={final} ", f"final choices={other_final} ")
+            write = "Departure menu write event 5 stage 0 old 1 new 0\n"
+            early = log.replace(write, "").replace("Cold extended stay ", write + "Cold extended stay ")
+            missing = "\n".join(row for row in log.splitlines() if not row.startswith("Extended final "))
+            for reason, bad in (("day 23", foreign_eve), ("day 24", foreign_final),
+                                ("premature restriction", early), ("missing choices", missing)):
+                self.assertNotEqual(bad, log)
+                with self.subTest(actor=key, reason=reason), self.assertRaises(ValueError):
+                    measurements(name, bad)
             with self.subTest(actor=key), self.assertRaises(ValueError):
                 measurements(name, playback(actor, 0))
             for fragment in ("Endcard actor", "cues 13 14", "images 4", "confirm 52", "closed 87", "title 0",

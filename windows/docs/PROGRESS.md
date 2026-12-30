@@ -4955,3 +4955,7 @@ The last frame of the travel menu can coincide with a visit becoming due on day 
 ## The last cell of a converted word
 
 Selecting AB after six kana fills all eight cells. After seven kana the editor accepts A and keeps its length warning. The first accepted frame used to retain the preview scroll and clip the initial kana. The test checks the unchanged prefix and the final character in each case.
+
+## Attributing late visits to the right companion
+
+The verification tool now checks the answer counts for each companion on days 13, 14, 23 and 24. It also checks the position of the final menu restriction relative to the reunion and save. Substituting another companion’s answers or moving the restriction can invalidate an otherwise complete report.

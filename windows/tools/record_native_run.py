@@ -2494,6 +2494,12 @@ def companion_stay_measurements(name, output):
             "staff_rows": 166, "staff_ticks": 6690, "continues": 1, "diary_pages": 2}
 
 
+# Answers by actor for event 2 (day 13), 3 and 6 (day 14), 4 (day 23), 5 (day 24).
+STAY_ANSWERS = (
+    (4, 7, 4, 4, 8), (5, 2, 2, 2, 1), (12, 1, 6, 6, 2), (5, 1, 1, 3, 5), (2, 0, 2, 5, 1)
+)
+
+
 def earned_stay_measurements(output, actor=0):
     """Match the cold entry and the resulting slot separately for every chapter."""
     stages = ("farewell-cover-closed", "farewell-save-written",
@@ -2505,9 +2511,7 @@ def earned_stay_measurements(output, actor=0):
     if actor:
         labels += ("Farewell choices ",)
     rows = iter(line for line in output.splitlines() if line.startswith(labels))
-    visit, farewell, reunion, penultimate, final = (
-        (4, 7, 4, 4, 8), (5, 2, 2, 2, 1), (12, 1, 6, 6, 2), (5, 1, 1, 3, 5), (2, 0, 2, 5, 1)
-    )[actor]
+    visit, farewell, reunion, penultimate, final = STAY_ANSWERS[actor]
 
     def take(expression):
         match = re.fullmatch(expression, next(rows, ""))
@@ -2615,16 +2619,28 @@ def ending_measurements(name, output):
     rows = [s for s in output.splitlines() if s.startswith((*stages, "Staff ", "Endcard ", "Extended actor ",
                                                         "Live save actor ", "Cold extended stay "))]
     require(len(rows) == 5 * modes + 4 * cards, "Missing or duplicate ending event")
-    actual = [row for row in output.splitlines() if row.startswith(("Departure menu ", *stages, "Staff "))]
+    _, _, answers, penultimate, final = STAY_ANSWERS[actor]
+    actual = [row for row in output.splitlines() if row.startswith((
+        "Departure menu ", *stages, "Staff ", "Cold extended stay ",
+        "Extended penultimate ", "Extended day 23 ", "Extended final "))]
     expected = []
     for mode in range(modes):
         pos = 5 * mode + 3 * int(mode == 2)
         group = rows[pos:pos+5]
         event = 5 if mode == 2 else 3
         restricted = int(mode != 1)
+        if mode == 2:
+            # The cold event 6 return precedes the day 23 save that supplies day 24.
+            eve = [s for s in actual if s.startswith("Extended penultimate ")]
+            require(len(eve) == 1 and re.fullmatch(
+                rf"Extended penultimate event_count=1 day=22->23 second_actor=1 choices={penultimate} "
+                r"returned=1 activity=[1-9]\d*", eve[0]), f"Wrong penultimate callback in {name}")
+            expected.extend((rows[12], eve[0], f"Extended day 23 ran event 4 with {penultimate} answers, then saved"))
         if restricted:
             expected.append(f"Departure menu write event {event} stage 0 old 1 new 0")
         expected.extend(group[:4])
+        if mode == 2:
+            expected.append(f"Extended final choices={final} farewell motions=2")
         expected.append(f"Departure menu actor {actor} event {event} mode {mode} restrictions {restricted}")
         expected.append(group[-1])
         for index, stage in enumerate(stages):
@@ -2638,7 +2654,6 @@ def ending_measurements(name, output):
                 f"last 165 hold 6597 wipe 36 title {int(mode == 0)} fade_lead 40", "Incomplete GAME75 staff roll")
     require(actual == expected, "Wrong menu mode or handoff order before departure")
     if cards:
-        answers = (4, 2, 6, 1, 2)[actor]
         live = re.fullmatch(rf"Extended actor {actor} day 14 limit 24 restores 2 event 6 "
                             rf"answers {answers} diary 1 bank (9|1[0-3]) "
                             r"start ([1-9]\d*) menu 1 return ([1-9]\d*) title 0", rows[10])
