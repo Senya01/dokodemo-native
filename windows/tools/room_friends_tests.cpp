@@ -140,6 +140,9 @@ void CheckFriendsIntroduction(const std::filesystem::path& media, const recovere
         gameplay::RoomTalkState talk;
         std::string error;
         if(!talk.Load(media,profile,error)) throw std::runtime_error(error);
+        recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,1,"Local introduction dictionary");
+        talk.vocabulary().StartActorScript(rng.NextC3234(),&rng);
         Check(!talk.BeginFriendsIntroduction(),"Missing room readiness gate");
         talk.Step(0,true,true,&font,true);
         for(unsigned tick=0;tick<8000 && !talk.finished();++tick) {

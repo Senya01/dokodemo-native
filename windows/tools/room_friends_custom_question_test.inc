@@ -156,15 +156,32 @@ void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::Packa
                     if(field==0) { Check(raw==(0x20000000|expected_mask),"Wrong custom question flags"); continue; }
                     if(field==2) { Check(raw==(0x30000000|minute),"Wrong custom question minute"); continue; }
                     if(expected_mask==0x20010a && (field==3 || field==5)) {
-                        Check(raw>>28==5,"Missing stored custom question string"); continue;
+                        Check(raw==0x50000000u && vocab.QuestionText(row,field)==(field==3?subject:predicate),
+                              "Wrong stored custom question spelling");
+                        continue;
                     }
                 }
-                Check(raw==0,"Unexpected surviving field in question owner");
+                Check(!raw && vocab.QuestionText(row,field).empty(),"Unexpected surviving field in question owner");
             }
         }
         Check(!gameplay::CountIntroductionFriends(vocab),"Custom question added a friend");
     };
     talk.SetCalendarMinute(610);
+    // Keep an independent destination. The initial load must populate an
+    // empty queue. The final load must remove the previously stored text.
+    auto restored=talk.vocabulary();
+    const auto reload=[&](unsigned mask,unsigned minute) {
+        const auto& live=talk.vocabulary();
+        const auto bytes=gameplay::EncodeKscSaveGraph({0x90000002u,{},
+            {live.DictionarySaveTable(),live.QuestionSaveTable()}});
+        std::size_t used=0;
+        const auto tables=gameplay::DecodeKscSaveGraph(bytes.data(),bytes.size(),used);
+        Check(used==bytes.size(),"Incomplete custom question save graph");
+        restored.RestoreSaveTables(tables.children.at(0),tables.children.at(1));
+        talk.vocabulary()=restored;
+        talk.SetCalendarMinute(minute);
+        expect_row(mask,minute);
+    };
     {
         CustomQuestionVisit visit(talk,font);
         compose(visit);
@@ -245,6 +262,7 @@ void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::Packa
               "Introduction timeout retained a temporary word or question");
         expect_row(0x20010a,610);
     }
+    reload(0x20010a,610);
     for(bool withdraw:{false,true}) {
         talk.SetCalendarMinute(withdraw?612:611);
         CustomQuestionVisit visit(talk,font);
@@ -260,6 +278,7 @@ void PreparedCustomQuestion(gameplay::RoomTalkState& talk,const recovered::Packa
         visit.Choose(3,2,cancel);
         visit.Finish();
         expect_row(withdraw?0:0x20010a,611);
+        reload(withdraw?0:0x20010a,withdraw?612:611);
     }
     {
         CustomQuestionVisit visit(talk,font);

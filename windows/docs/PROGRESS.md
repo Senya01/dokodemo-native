@@ -4559,3 +4559,7 @@ The corner check used to request the walk directly. It now follows the contact c
 ## Reserve the first scheduled scene poll
 
 An accepted scheduled action owns the first open poll, including when the player presses Circle, Right or both. Previously the room could consume the action as a contact or open its menu. The input test verifies the handoff and a fresh menu request after release. This is a controlled timing check on Windows.
+
+## Restore both parts of a custom greeting
+
+The introduction test now saves a custom question, reloads the dictionary and questions together, and checks the composed label and both strings. A second load starts with a previous question still in memory. It checks the later timestamp and verifies that withdrawing the question clears both tags and strings. These are local table round trips. They do not require an external peer.
