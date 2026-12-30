@@ -5339,3 +5339,7 @@ The four-answer menu at 0x27C7F inserts a place into the last two choices. The r
 ## The spoken word on a lost turn
 
 The word continues after each of the two shorter effects ends. At each of five volume levels, compare the spoken word and both effects with the source references on independent null queues. The recorder requires all three origins and the expected 76,249 and 22,372 frame lengths.
+
+## Four sounds during one turn
+
+A replay uses the ticks of nine requests captured from a local Friends round. At the usual Windows update rate the preceding cue has reached sample 2,692 when the losing turn adds three more voices. The test checks the actual buffers and the order in which the voices end. Timing is controlled and device output is disabled.

@@ -103,3 +103,84 @@ static void Shiritori(const std::filesystem::path& directory,const std::vector<R
         std::cout<<"Shiritori audio "<<route<<" actor "<<actor<<" words "<<words<<" seats "<<seats
                  <<" word_frames "<<word.frames<<" seat_frames "<<frames<<'\n';
 }
+
+// Replay the captured Friends round on one clock. WindowState::FrameTicks
+// advances 1001/30000 s per update. Keep multiple requests on one update
+// simultaneous and only reuse a player after its own last sample.
+using ShiritoriRun=std::vector<std::pair<unsigned,RoomSound>>;
+static void ShiritoriOverlap(const std::filesystem::path& directory,const ShiritoriRun& run) {
+    const auto check=[](bool ok,const char* why) { if(!ok) throw std::runtime_error(why); };
+    constexpr unsigned ticks[]{36,37,37,67,68,98,102,102,102};
+    constexpr unsigned slots[]{ 0, 1, 2, 1, 3, 0,  1,  2,  3};
+    check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&
+          run.size()==std::size(ticks),"Incomplete Shiritori null replay");
+    audio::ScopedNullClock clock;
+    TitleEffects effects(directory);
+    effects.SetVolumeSetting(3);
+    struct Playing {
+        std::shared_ptr<const audio::PcmClip> clip;
+        std::uint64_t start=0,generation=0;
+    };
+    std::array<Playing,4> voices{};
+    const auto inspect=[&](std::uint64_t us) {
+        check(clock.SetMicroseconds(us) && !effects.CharacterVoicePlaying(),
+              "Shiritori reversed time or took the character channel");
+        unsigned active=0;
+        for(std::size_t i=0;i<effects.menu_.size();++i) {
+            const auto& v=voices.at(i);
+            const auto q=effects.menu_[i]->InspectNullQueue().value();
+            check(v.clip && q.clip==v.clip && q.generation==v.generation &&
+                  !q.loop && !q.paused && q.volume==1.f,"Shiritori replaced or paused a live effect");
+            const auto cursor=std::min<std::uint64_t>(v.clip->FrameCount(),
+                                                       (us-v.start)*v.clip->sample_rate/1000000);
+            check(q.cursor_frame==cursor && q.playing==(cursor<v.clip->FrameCount()),
+                  "Shiritori overlap lost a sample or restarted a voice");
+            active+=unsigned(q.playing);
+        }
+        return active;
+    };
+    for(std::size_t i=0;i<run.size();++i) {
+        const auto& [tick,cue]=run[i];
+        check(tick==ticks[i],"Shiritori replay lost the fast reply or the pass");
+        const auto us=(tick-36)*1001000000ull/30000;
+        inspect(us);
+        const auto slot=slots[i];
+        check(slot<=effects.menu_.size() && (slot==effects.menu_.size() || !effects.menu_[slot]->IsPlaying()),
+              "Expected an available Shiritori voice");
+        check(effects.Play(cue) && effects.Error().empty() && slot<effects.menu_.size(),
+              "Shiritori overlap failed to queue an effect");
+        auto& v=voices[slot];
+        v.clip=effects.menu_[slot]->InspectNullQueue().value().clip;
+        v.start=us;
+        ++v.generation;
+        check(v.clip && v.clip->channels==2,"Missing Shiritori stereo PCM");
+        if(cue.group==1) {
+            // Setting 3 of the independent room_cap_audio_reference.py vectors
+            // used by CheckPortCues. Include the word on the loss update.
+            const bool word=cue.sequence==1;
+            const auto* expected=word ?
+                "f0c351c8c08ef2ac294691aa0f5d174845a58acba82f39a782eb24da1d8fed18" :
+                "63852fccdf505d47382d5aff13dcc8ed634ea74cca33a0576c94cb1e2eda927d";
+            const auto& samples=v.clip->samples;
+            check(v.clip->sample_rate==44100 && v.clip->FrameCount()==(word?76249u:33320u) &&
+                  core::sha256_hex(reinterpret_cast<const std::uint8_t*>(samples.data()),samples.size()*2)==expected,
+                  "Queued Shiritori word or count differs from the original ports");
+        } else {
+            const bool turn=cue.group==0;
+            check(v.clip->sample_rate==(turn?20174u:22050u) && v.clip->FrameCount()==(turn?2772u:22372u),
+                  "Unexpected overlapping turn or loss buffer");
+        }
+        inspect(us);
+    }
+    check(inspect(clock.Microseconds())==4 &&
+          effects.menu_[0]->InspectNullQueue().value().cursor_frame==2692 &&
+          voices[2].clip->samples==voices[3].clip->samples,"Missing turn tail or doubled elimination");
+    // Turn, both actor cues together, then the longer word timeline.
+    for(unsigned slot:{0u,2u,1u}) {
+        const auto& v=voices[slot];
+        const auto hz=v.clip->sample_rate;
+        const auto stop=v.start+(v.clip->FrameCount()*1000000+hz-1)/hz;
+        check(inspect(stop-1)==(slot==0?4u:slot==2?3u:1u) &&
+              inspect(stop)==(slot==0?3u:slot==2?1u:0u),"Wrong Shiritori overlap release");
+    }
+}

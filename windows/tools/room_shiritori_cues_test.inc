@@ -262,6 +262,7 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
     unsigned opens=0;
     EnterVenue(run,link,opens,day);
     unsigned opened=0, played=0, finished=0;
+    RoomAudioFrameTests::ShiritoriRun captured;
     for (unsigned i=0;i<1800 && !finished;++i) {
         const bool select=!opens && run.room.conversation_snapshot().option_count==5 && i%12==0;
         const bool leave=cancel && link.polls==2+37;
@@ -297,6 +298,7 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
             link.incoming=Packet{3};
         }
         const auto batch=CheckEffects(run.room.requested_effects(),expected,&player,0,opened!=0);
+        if (!cancel) for (const auto& cue:batch) captured.emplace_back(tick,cue);
         if (tick==67 || tick==98 || tick==102)
             RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0,"room");
     }
@@ -305,6 +307,7 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
         CheckEffects(run.room.requested_effects(),{},&player);
     }
     Require(opens==1 && opened==1,"Shiritori did not reach GAME49");
+    if (!cancel) RoomAudioFrameTests::ShiritoriOverlap(install/"assets/audio",captured);
     std::vector<Packet> sent{Greeting(0),Identity(SavedPlayer(saved)),Play(first_word)};
     if (!cancel) sent.push_back({2});
     Require(opened==1 && played==2 && finished==1 && link.attempts==sent && link.sent==sent &&
