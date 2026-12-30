@@ -4703,3 +4703,7 @@ The scene replaces the lighting rig before drawing. The room now binds its share
 ## Home lighting across changes of decoration
 
 The home test switches daylight, a moving child and the evening decoration at fixed camera positions. Twenty comparisons check the visible image and pending fragments, including a return to the initial daylight on each page.
+
+## Shadow frames and destination signs
+
+For each of three scene 11 variants the test keeps the actor and shadow owner for two frames. It compares queued fragments through sign drawing and relighting, checks the opposite page and verifies that late fragments remain for the final pass.

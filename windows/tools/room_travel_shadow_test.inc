@@ -89,6 +89,92 @@ void Check(Scene& scene,const Rig& actors,unsigned place,unsigned variant,
     }
 }
 
+// Keep the shadow owner and mounted glyphs across the page flip. The actor
+// can submit its silhouette on its own, but the mask needs the finished depth.
+void CheckQueueLifetime(OutingScene scene,ColdRoomActor actor,
+                        const std::filesystem::path& media,unsigned variant) {
+    DestinationSigns signs;
+    std::string error;
+    if (!signs.Load(media,scene.resource(),{},error)) throw std::runtime_error(error);
+    Require(signs.count()==3 && actor.AdoptScene(11,&scene.Placement()),"Missing scene 11 boards or actor");
+    RoomShadows live;
+    std::vector<uint8_t> vram(2*1024*1024),previous;
+    for (unsigned frame=0;frame<2;++frame) {
+        const auto page=frame ? surface : 0;
+        const auto old=vram;
+        std::fill(vram.begin()+2*surface,vram.end(),0);
+        const auto centre=std::clamp(actor.position()[0],-950.f,950.f);
+        const auto eye=centre+(frame ? (centre>=0 ? -100.f : 100.f) : 0.f);
+        constexpr float y=3.7320508f,x=y*272/480,z=10500.f/10300.f;
+        const ViewMatrix camera{x,0,0,0, 0,0,z,1, 0,y,0,0,
+                                -eye*x,-980*y,4400*z-2080000.f/10300.f,4400};
+        RoomLighting light;
+        Require(scene.PrepareFrame(RoomSolarSeason(11,18),hours[variant]*216000u+32*3600u+frame,light)
+                && !light.shadows,"Stale stencil attached to the background");
+
+        auto scratch=vram;
+        auto isolated=light;
+        RoomDrawQueue discard;
+        RoomShadows reference;
+        isolated.queue=&discard;
+        isolated.shadows=&reference;
+        Require(reference.Begin(isolated) && actor.Draw(camera,scratch,page,&isolated) && reference.edges(),
+                "Missing isolated caster");
+
+        RoomDrawQueue layers;
+        light.queue=&layers;
+        const auto background=[&](bool* drawn) {
+            return scene.Draw(camera,vram,page,light,drawn) &&
+                   signs.Draw(scene.Background(),scene.main_clips(),camera,light,vram,page);
+        };
+        bool drawn=false;
+        Require(background(&drawn) && drawn,"Queued scene missed the pre-actor view gate");
+        Require(live.Begin(light) && !live.mask() && !live.edges(),"Previous silhouette survived Begin");
+        light.shadows=&live;
+        Require(actor.Draw(camera,vram,page,&light) && layers.Draw(vram,page,nullptr,4),
+                "Shared actor and backdrop lists failed");
+        light.queue=nullptr;
+        const auto lit=vram;
+        Require(reference.Resolve(lit,isolated) && live.Resolve(vram,light) &&
+                reference.edges()==live.edges() && reference.mask()->stencil==live.mask()->stencil &&
+                live.mask()->stencil!=previous && lit==vram,"Stale or non-actor stencil");
+        previous=live.mask()->stencil;
+
+        // A shadow changes RGB, never depth. Record the original late fragments
+        // on a scratch page now, then replay them once on the relit colours.
+        Require(layers.batches.size()==4,"Lost a scene 11 late overlay");
+        for (const auto& b:layers.batches)
+            Require(b.layer==12 && b.blend,"Unexpected batch survived priority four");
+        auto pending=layers;
+        RoomBlendHistory history;
+        scratch=lit;
+        Require(pending.Draw(scratch,page,&history) && !history.fragments.empty() && scratch!=lit,
+                "No visible scene 11 effects");
+        for (const auto& hit:history.fragments) Require(!hit.write_depth,"Overlay wrote depth");
+
+        RoomDrawQueue receivers;
+        light.queue=&receivers;
+        Require(background(nullptr) && actor.Draw(camera,vram,page,&light) &&
+                receivers.Draw(vram,page,nullptr,4,live.mask()) && receivers.batches.empty() && vram!=lit,
+                "Missing receiver pass or late batch in relighting");
+        light.queue=nullptr;
+        for (size_t i=0;i<vram.size();++i)
+            if (lit[i]!=vram[i])
+                Require(i>=page && i<page+surface && (i&3)!=3 && previous[(i-page)/4],
+                        "Receiver escaped its stencil or changed depth");
+        auto expected=vram;
+        scene_layers::Replay(history,expected,unsigned(page));
+        Require(expected!=vram && layers.Draw(vram,page,nullptr) && layers.batches.empty() &&
+                vram==expected,"Delayed overlay differs from a single replay over the relit page");
+        const auto other=surface-page;
+        Require(std::equal(old.begin()+other,old.begin()+other+surface,vram.begin()+other),
+                "Scene 11 modified the other colour page");
+        std::cout<<"Scene 11 queue resource="<<scene.resource()<<" frame="<<frame
+                 <<" edges="<<live.edges()<<" late fragments="<<history.fragments.size()<<'\n';
+        scene.Advance();
+    }
+}
+
 int Verify(const std::filesystem::path& game) {
     const auto media=game/"assets/game/post-profile";
     std::string error;
@@ -113,6 +199,7 @@ int Verify(const std::filesystem::path& game) {
             } else {
                 OutingScene scene;
                 if (!scene.Load(media,place,period,error)) throw std::runtime_error(error);
+                if (place==11) CheckQueueLifetime(scene,actors[0],media,v);
                 Check(scene,actors,place,v,&scene.Placement());
             }
         }
