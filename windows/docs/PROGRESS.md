@@ -4471,3 +4471,7 @@ The Windows record links controlled companion choices to game-title-transition a
 ## Parallel tests account for child processes
 
 A test launcher may run several native processes at once. CTest now reserves two slots for paired launches and the two starting-outing workers, three for the wider exchange and outing groups, and five for the repeat-card checks that include five separate refusals. The four additional-outing groups already reserve two. This scheduling change keeps all 340 registered tests and their existing inputs. The job limit applies to this CTest run and does not include unrelated programs.
+
+## Replacement detail in Startup
+
+Startup now separates 25 controlled title choices from the four nickname visits and seven displayed form rows of the completed-stay test. Select a square to see the saved date, current actor or field and a link to the corresponding test and source. Keyboard navigation follows the visible grid. Missing or stale replacement records hide the section.

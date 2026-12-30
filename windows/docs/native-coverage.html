@@ -692,6 +692,25 @@ dialog #close {display:block}
   #holds-grid .scale {font-size:10px}
 }
 #storage {container-type:inline-size}
+#adoption {margin-top:20px}
+#adopt-sets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,388px),1fr));gap:8px;margin:12px 0}
+#adopt-sets .controls {display:grid;grid-template-columns:repeat(var(--ac),minmax(0,1fr));font-size:11px;text-align:center;color:var(--muted)}
+#adopt-sets .names {display:grid;grid-auto-rows:24px;align-items:center;font-size:12px;color:var(--muted)}
+#adopt-matrix {display:grid;grid-template-columns:48px minmax(0,1fr);margin-top:6px}
+#adopt-sets .questions-field {grid-template-columns:repeat(var(--ac),minmax(0,1fr));grid-auto-rows:24px}
+#adopt-sets .questions-field span {display:grid;place-items:center;cursor:pointer;font:600 12px var(--mono);color:#09171d}
+#adopt-sets .questions-field span:hover {outline:1px solid white;z-index:2}
+#adopt-sets .names .active {color:white}
+#adopt-matrix {--shade:var(--green)}
+#adopt-draft {--shade:#efbe60}
+#adopt-form {--shade:#7abfff}
+#adopt-info {display:flex;justify-content:space-between;align-items:start;gap:4px 14px;flex-wrap:wrap}
+#adopt-info p {margin:3px 0}
+#adopt-info .question-actions {margin:0}
+@container (max-width:380px) {
+  #adopt-matrix {grid-template-columns:40px minmax(0,1fr)}
+  #adopt-sets .controls,#adopt-sets .names {font-size:10px}
+}
 #startup-controls {margin-top:20px}
 #startup-controls [data-action=go] {--shade:var(--green)}
 #startup-controls [data-action=move] {--shade:#7abfff}
@@ -1165,6 +1184,32 @@ dialog #close {display:block}
         <p id="startup-buttons" class="stamp"></p>
       </div>
       <div class="question-actions"><a id="startup-test">Test details</a><a id="startup-fixture" target="_blank" rel="noreferrer">Test source</a><a id="startup-handler" target="_blank" rel="noreferrer">Game code</a></div>
+    </div>
+  </div>
+  <div id="adoption" hidden>
+    <div class="header-line"><h2>Replacing a companion</h2><span class="muted" id="adopt-count"></span></div>
+    <p class="description" id="adopt-help">Pick a square to see which fields carry over. The direction keys move between cases.</p>
+    <div id="adopt-sets">
+      <div class="questions-group">
+        <h3>Saved → selected <span class="count">Title controls</span></h3>
+        <p>Rows start from a saved companion. Columns show the next selection. A green square reached confirmation with the full profile.</p>
+        <div id="adopt-matrix"></div>
+      </div>
+      <div class="questions-group">
+        <h3>Completed stay <span class="count">Toro → Robo</span></h3>
+        <p>A four-character nickname distinguishes cancelling the keyboard from going back to Select Menu. Each square shows its length.</p>
+        <div id="adopt-draft"></div>
+        <p>The seven populated rows before editing the player and saving.</p>
+        <div id="adopt-form"></div>
+      </div>
+    </div>
+    <div id="adopt-info">
+      <div aria-live="polite" aria-atomic="true">
+        <h3 id="adopt-title"></h3>
+        <p id="adopt-detail"></p>
+        <p id="adopt-note" class="stamp"></p>
+      </div>
+      <div class="question-actions"><a id="adopt-test">Test details</a><a id="adopt-source" target="_blank" rel="noreferrer">Test source</a><a id="adopt-game" target="_blank" rel="noreferrer">Game code</a></div>
     </div>
   </div>
 </section>
@@ -2575,6 +2620,81 @@ dialog #close {display:block}
     initial(0);
   }
   titleInputs();
+  function replacementCases() {
+    const data=v.title_replacement;
+    if(!fresh || !data?.choices?.length || !data?.draft?.length || !data?.fields) return;
+    const actors=["Toro","Robo","Usagi","Inu","Kaeru"], markers=[], rows=[];
+    const date=d=>[d.year,pad2(d.month),pad2(d.day)].join("-");
+    function pad2(i) { return String(i).padStart(2,"0"); }
+    function grid(name,heading,labels,records) {
+      const area=$("#adopt-"+name), matrix=name==="matrix";
+      const head=el("div",undefined,"controls"), field=el("div",undefined,"questions-field");
+      area.style.setProperty("--ac",labels.length);
+      for(const value of labels) head.append(el("span",value));
+      if(matrix) {
+        const axis=el("div",undefined,"names");
+        for(const actor of actors) {
+          const label=el("span",actor);
+          axis.append(label); rows.push(label);
+        }
+        area.append(el("div"),head,axis,field);
+      } else area.append(head,field);
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",heading);
+      field.setAttribute("aria-describedby","adopt-help");
+      field.setAttribute("aria-valuemin",1);
+      field.setAttribute("aria-valuemax",records.length);
+      field.tabIndex=0;
+      const cells=records.map(([title,detail,note,value],index)=>{
+        const node=el("span",value);
+        node.setAttribute("aria-hidden","true");
+        node.title=title+" · "+detail;
+        node.dataset.index=index;
+        field.append(node); markers.push(node);
+        return {node,title,detail,note};
+      });
+      function choose(i,selected=true) {
+        const {node,title,detail,note}=cells[i];
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",node.title);
+        if(!selected) return;
+        markers.forEach(n=>n.classList.toggle("chosen",n===node));
+        rows.forEach((n,j)=>n.classList.toggle("active",matrix && Math.floor(i/labels.length)===j));
+        $("#adopt-title").textContent=title;
+        $("#adopt-detail").textContent=detail;
+        $("#adopt-note").textContent=note;
+        $("#adopt-test").href="#"+testId(matrix?"game-title-transition":"game-readoption");
+        $("#adopt-source").href=source+"tools/"+(matrix?"title_transition_tests":"room_readoption_tests")+".cpp";
+        $("#adopt-game").href=source+"src/gameplay/"+(name==="draft"?"boot_to_display":"gui_title_state")+".cpp";
+      }
+      linkGrid(field,cells,choose);
+      choose(0,matrix);
+    }
+    const pairs=data.choices.flatMap((d,i)=>actors.map((name,j)=>[
+      actors[i]+" → "+name,
+      "Started at "+actors[i]+". The saved birthday "+date(d)+" and its sign reached the complete form.",
+      "Controlled profile · Accepted nickname result · Confirmation requested",d.targets&(1<<j)?"✓":"–"
+    ]));
+    grid("matrix","Saved and selected companions",actors,pairs);
+    const visits=["Stored nickname","Another companion","Back to Toro","Select Menu reopened"];
+    const details=["The original name is available before editing.","Selecting Robo installs its default nickname.",
+                   "Switching back to Toro starts with its default.","Reopening from Select Menu restores the saved nickname."];
+    grid("draft","Nickname visits",["Saved","Switch","Back","Reopen"],data.draft.map(([actor,n],i)=>[
+      visits[i]+" · "+actors[actor],details[i],"Cancelled edit · "+n+" characters · Slot unchanged",String(n)
+    ]));
+    const f=data.fields;
+    const fields=["Nickname","Player name","Gender","Birthday","Star sign","Blood type","Phone"];
+    const notes=["The new companion uses its own default nickname.","The player name can be changed after declining confirmation.",
+      "The saved selection is available to edit.","The date "+date(f)+" was confirmed again.",
+      "The sign comes from the birthday. Navigation skips this row.",
+      "The saved blood type was selected again.","The editor reopened with all "+f.phone_bytes+" digits."];
+    grid("form","Replacement form",["Pet","Name","Sex","Date","Sign","Type","Tel"],fields.map((label,i)=>[
+      label+" · Toro → "+actors[f.actor],notes[i],f.review+" player fields reviewed · Saved and reloaded",f.mask&(1<<i)?"✓":"–"
+    ]));
+    $("#adopt-count").textContent=pairs.length+" choices · "+data.draft.length+" visits · "+fields.length+" fields";
+    $("#adoption").hidden=false;
+  }
+  replacementCases();
   function roomMenus() {
     const slots=v.menu_dispatch;
     if(!fresh || !slots?.length) return;
