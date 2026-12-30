@@ -5059,3 +5059,7 @@ The heading for With gaps used to count every condition in the game’s ordinary
 ## Toro’s alternate goodbye
 
 The alternate case chooses the second response to questions three, four, six and eight. It follows the player name, the gesture and the two labels repeated in the goodbye. Together with the original ending checks it executes all 356 commands of procedure 1845. The extra case stops at the last repeated answer, before any departure write.
+
+## Toro’s seasonal questions
+
+Twelve controlled months exercise the morning and evening questions with both answers. June has a special morning line and uses the ordinary summer label at night. The two procedures now cover 111 and 86 commands respectively, with both outcomes at every local condition. These scenarios select the questions directly.

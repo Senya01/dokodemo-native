@@ -2002,6 +2002,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 else calendar_contact::Toro(state->talk,state->body,font,month,seen);
                 std::cout<<"Calendar actor "<<species<<" month "<<month<<" season "<<(month%12)/3
                          <<" answers 14 returned 8\n";
+                if(!species) calendar_contact::ToroSeasonQuestion(dir,state->talk,state->body,font,month,seen);
             }
             profile.adopted_at[5]=11;
         }

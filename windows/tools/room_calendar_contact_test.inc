@@ -101,6 +101,62 @@ void LessonMonths(const gameplay::RoomTalkState& base,const gameplay::ColdRoomAc
     }
 }
 
+// The same season question appears in two hourly lists. Only the
+// morning list treats June separately from the other summer months.
+void ToroSeasonQuestion(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                        const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                        unsigned month,ObservedProgram& seen) {
+    gameplay::RoomTopicTable topics;
+    std::string error;
+    if(!topics.Load(dir,gameplay::RoomTopicTable::Actor::toro,0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Toro seasonal question");
+    const auto& pool=talk_sweep::ReadSpeech(original).pool;
+    struct Question {
+        unsigned hour,row,entry,opening[4],reply[2],exit;
+    };
+    constexpr Question questions[]{
+        {7,71,0x829d2,{0x82a47,0x82a90,0x82ae8,0x82b2f},{0x82b98,0x82bdc},0x82bf9},
+        {19,73,0x83c0c,{0x83c3a,0x83c8a,0x83cd8,0x83d20},{0x83d72,0x83da8},0x83dc3}
+    };
+    for(const auto& q:questions) {
+        gameplay::RoomEventSelection choice;
+        for(unsigned n=0;n<256 && choice.topic_pc!=q.entry;++n)
+            choice=topics.Select(100+q.hour/3,false,draws);
+        Check(choice.selected_row==q.row && choice.topic_pc==q.entry &&
+              !choice.queued && !choice.progress_on_success,"Wrong Toro hourly question");
+        const bool june=q.hour==7 && month==6;
+        const auto season=(month%12)/3;
+        const auto& label=pool.at(june?0x1084b:0x9790+season*3);
+        for(unsigned answer:{0u,1u}) {
+            auto talk=std::make_unique<gameplay::RoomTalkState>(original);
+            talk->SetRoomDay(2);
+            talk->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+                {2026,int(month),20,int(q.hour),0})));
+            const auto trace=talk_sweep::Track(*talk,true);
+            Counts totals;
+            Paths path{Draws::zero,false,true};
+            TopicProbe visit;
+            RunPath(std::move(*talk),actor,font,0,0,0,q.entry,path,{answer},totals,&choice,nullptr,&visit);
+            Check(totals.direct==1 && totals.accepted==1 && totals.alternate==answer &&
+                  visit.options.size()==1 && visit.options.front().size()==2 &&
+                  visit.options.front()[0]==pool.at(0xb635) &&
+                  visit.options.front()[1].find(label)!=std::string::npos,
+                  "Wrong season on Toro's answer button");
+            Check(visit.messages.count(0x829f9)==unsigned(june),"Wrong June morning greeting");
+            for(unsigned i=0;i<4;++i)
+                Check(visit.messages.count(q.opening[i])==unsigned(!june && i==season),
+                      "Wrong season in Toro's greeting");
+            visit.Expect(q.reply[answer],label);
+            Check(!visit.messages.count(q.reply[1-answer]) &&
+                  std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                      return step.site==q.exit && step.opcode==0x31;
+                  }),"Wrong Toro seasonal reply or return");
+            RecordProgram(seen,*trace);
+        }
+    }
+}
+
 void Toro(const gameplay::RoomTalkState& talk,const gameplay::ColdRoomActor& actor,
           const recovered::PackageView& font,unsigned month,ObservedProgram& seen) {
     LessonMonths(talk,actor,font,month,seen);
