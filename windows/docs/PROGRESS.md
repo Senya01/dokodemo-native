@@ -4307,3 +4307,7 @@ When a scene and camera have an earlier cut, the scene jobs keep the pose with t
 ## What the nine scene replays record
 
 Each camera with an earlier cut needs a scene comparison, in roster order. The record includes the activity, the scene update, the original visible columns including any overrun, the adjusted columns and the visible pixel counts. Checks rejected changes to each of the 90 measurements, to the five replay counts and to missing groups. An older camera summary keeps its results without gaining a scene comparison.
+
+## The scene comparison in Side edges
+
+Select a gold side tile to see the background comparison for that scene and camera. Each pair uses a common scale. The vertical marks are the screen edges, and each bar spans the first and last columns that change when the actor is drawn. The original columns extend beyond either 0 or 479. The fitted bar stays inside the same marks.

@@ -520,6 +520,14 @@ dialog #close {display:block}
 #track-compare .active {color:var(--blue);font-weight:bold}
 #track-compare[hidden],#track-poses[hidden] {display:none}
 #track-sides[hidden] {display:none}
+.side-pair {margin-top:14px;padding-top:12px;border-top:1px solid var(--line);line-height:1.55}
+.side-pair p {color:var(--muted);margin:2px 0 10px}
+.side-caption {display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:13px}
+.side-strip {position:relative;height:22px;margin:5px 0 10px}
+.side-strip i {position:absolute}
+.side-strip .visible {height:100%;background:#1a2939;border-inline:1px solid #8da3b7}
+.side-strip .fit,.side-strip .crop {height:10px;top:6px;background:#39b873}
+.side-strip .crop {background:#efbe60}
 .side-row {margin-top:14px;line-height:1.55}
 .side-row.chosen strong {color:var(--blue)}
 .side-row small {display:block;color:var(--muted)}
@@ -2647,6 +2655,30 @@ dialog #close {display:block}
             el("small","Largest change in correction ≤ "+(s.peak_tenths/10).toFixed(1)+" px"));
           sideView.append(line);
         }
+        const frame=row.sides[view.value].replay;
+        if(!frame) return;
+        const card=el("section",undefined,"side-pair");
+        const floor=Math.min(-32,frame.old_first), span=Math.max(512,frame.old_last+1)-floor;
+        card.append(el("strong","With background · ASC "+frame.command+" · Update "+fmt(frame.tick+1)),
+          el("p","Pose with the most missing actor pixels. Vertical lines mark the sides of the screen."));
+        const render=(name,a,b,pixels,cut)=>{
+          const strip=el("div",undefined,"side-strip");
+          const band=(l,r,style)=>{
+            const item=el("i",undefined,style);
+            item.style.left=(l-floor)*100/span+"%";
+            item.style.width=(r-l+1)*100/span+"%";
+            strip.append(item);
+          };
+          strip.setAttribute("aria-hidden","true");
+          band(0,479,"visible");
+          band(a,b,cut?"crop":"fit");
+          const detail=el("div",undefined,"side-caption");
+          detail.append(el("b",name+" "+a+"–"+b),el("span",fmt(pixels)+" actor pixels · "+cut+" outside"));
+          card.append(detail,strip);
+        };
+        render("Before",frame.old_first,frame.old_last,frame.old_pixels,frame.cut);
+        render("After",frame.first,frame.last,frame.pixels,frame.outside);
+        sideView.append(card);
       }
       function showPoses(row,actor,scene) {
         poses.replaceChildren();
