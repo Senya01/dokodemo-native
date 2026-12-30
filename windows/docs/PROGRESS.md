@@ -5287,3 +5287,7 @@ The room opens the final entry and turns back to the first day. The test compare
 ## Inventory sound sequence
 
 The recorder follows all 29 cues in the bag session. The regression covers moving and accepting together, marking and unmarking, declining disposal and reopening the action prompt. It checks simultaneous voice order and the menu gain without discarding the gift.
+
+## Repeated arrows in Options
+
+Keyboard and controller directions share a repeat timer. The test follows a second input joining an existing hold, the last volume changes down to zero and the quiet repeats at the limit. The confirmation prompt keeps its own repeat behavior. Stereo comparisons use the silent player.

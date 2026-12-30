@@ -404,15 +404,14 @@
         }
         check(since && boot.Options().active && !boot.Options().row, "Options music or input missing");
         int prior = entry;
-        const auto edit = [&](unsigned key, int se, int bgm) {
-            step();
+        const auto sample = [&](unsigned key, int se, int bgm, unsigned expected) {
             std::vector<U64> before;
             for (const auto& channel : effects.menu_) before.push_back(Inspect(*channel).generation);
             step(key);
             const bool cancel = key == 0x4000;
             const auto& cues = boot.RoomEffects();
             check(boot.Options().values == std::array<int,3>{2,se,bgm} &&
-                  cues.size() == (cancel ? 2u : 1u), "Wrong live Options state or cue count");
+                  !boot.RequestedEffects() && cues.size() == expected, "Wrong live Options state or cue count");
             constexpr unsigned levels[]{0,15,45,70};
             unsigned heard = 0;
             for (std::size_t i = 0; i < effects.menu_.size(); ++i) {
@@ -423,7 +422,7 @@
                       !voice.elapsed_frames && !voice.loop, "Unexpected Options voice");
                 const unsigned seq = cancel ? (heard ? 12 : 5) : 6;
                 const auto& cue = cues[heard++];
-                check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled,
+                check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled && cue.volume == 128,
                       "Wrong Options cue order");
                 TitleEffectTests::CheckPcm(effects.room_notes_.at({5,0,seq}).value(), {voice.clip,false}, levels[se]);
             }
@@ -443,11 +442,44 @@
             }
             Cursor(music.player_, generation, clock.Microseconds() - since);
         };
+        const auto edit = [&](unsigned key, int se, int bgm) {
+            step();
+            sample(key, se, bgm, key == 0x4000 ? 2u : 1u);
+        };
+        // Feed the native mappers without polling a device. Each sample checks
+        // both the event list and every newly queued voice, including quiet ticks.
+        WindowsKeyboard keyboard;
+        ControllerButtonLatch latch;
+        const auto buttons = [&](std::uint16_t pad = 0) {
+            return keyboard.Read() | latch.Read(MapXInputGamepad(pad, 0, 0).buttons);
+        };
+        if (entry == 3 && !apply) {
+            sample(buttons(), 3, entry, 0);
+            for (unsigned age = 0; age <= 14; ++age) {
+                sample(buttons(XINPUT_GAMEPAD_DPAD_DOWN), 3, entry, age == 0 || age == 10);
+                check(boot.Options().row == (age < 10 ? 1 : 2), "Held Down wrapped the Options list");
+            }
+            sample(buttons(), 3, entry, 0);
+            sample(buttons(XINPUT_GAMEPAD_DPAD_DOWN), 3, entry, 1);
+            check(!boot.Options().row, "Fresh Down did not wrap the Options list");
+            sample(buttons(), 3, entry, 0);
+        }
         // Only the original cancel pass edits both sliders.
         const int se = entry == 3 && !apply ? 0 : 3;
         edit(0x40, 3, entry);
-        if (se == 0)
-            for (int level = 2; level >= 0; --level) edit(0x80, level, entry);
+        if (se == 0) {
+            sample(buttons(), 3, entry, 0);
+            constexpr int extended = 1 << 24, repeat = 1 << 30;
+            for (unsigned age = 0; age <= 16; ++age) {
+                check(keyboard.Press(VK_LEFT, extended | (age ? repeat : 0)), "Missing Left mapping");
+                // The pad joins the same direction mid-hold. No second edge.
+                const auto key = buttons(age >= 7 ? XINPUT_GAMEPAD_DPAD_LEFT : 0);
+                const int level = age < 10 ? 2 : age < 12 ? 1 : 0;
+                sample(key, level, entry, age == 0 || age == 10 || age == 12);
+            }
+            check(keyboard.Release(VK_LEFT, extended), "Missing Left release");
+            sample(buttons(), 0, entry, 0);
+        }
         edit(0x40, se, entry);
         if (entry == 3)
             for (int level = 2; level >= 0; --level) edit(0x80, se, level);
@@ -464,6 +496,17 @@
             step(circle);
             for (unsigned i = 0; i < 24; ++i) step();
             check(boot.Options().prompt_choice == 0, "Missing Options Yes prompt");
+            if (entry == 3) {
+                // The choice prompt emits cue 6 on repeats constrained at No.
+                for (unsigned age = 0; age <= 12; ++age) {
+                    sample(buttons(XINPUT_GAMEPAD_DPAD_RIGHT), 3, prior, age == 0 || age == 10 || age == 12);
+                    check(boot.Options().prompt_choice == 1, "Held Right wrapped the Yes/No cursor");
+                }
+                sample(buttons(), 3, prior, 0);
+                sample(buttons(XINPUT_GAMEPAD_DPAD_LEFT), 3, prior, 1);
+                check(!boot.Options().prompt_choice, "Could not return to Yes");
+                sample(buttons(), 3, prior, 0);
+            }
             step(circle);
         } else edit(0x4000, 3, entry);
         const int kept = apply ? prior : entry;

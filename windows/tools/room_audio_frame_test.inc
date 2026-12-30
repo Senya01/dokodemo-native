@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <windows.h>
 #include <mmsystem.h>
+#include <Xinput.h>
+#include "gameplay/controller_input_win32.h"
 
 namespace dokodemo::gameplay {
 struct RoomAudioFrameTests {
