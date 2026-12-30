@@ -4727,3 +4727,7 @@ Five authored vertices in each scene 7 variant include both sides of the half in
 ## From carousel dance to confirmation
 
 The title model keeps the outgoing dance time when the player confirms a selection. Windows uses the joint interpolation from the room and keeps the existing face and voice timing. The input check tracks all five selections. At a fixed dance tick the screen test checks the pose on confirmation, eight successive changes and the first motion step after the blend.
+
+## Two people with the same reading
+
+Two keyboard lessons teach different people with the same reading, one in hiragana and one in katakana. The test follows repeat questions and checks the distinct name fields in a story involving both people.

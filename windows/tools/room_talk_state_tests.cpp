@@ -2021,7 +2021,8 @@ std::vector<std::string> VisitPlaces(const std::filesystem::path& dir,const reco
 
 void FinishTeaching(gameplay::RoomTalkState& talk,const recovered::PackageView& font,const std::string& written,
                     const std::string& reading,const std::vector<unsigned>& policy,
-                    std::vector<unsigned>& messages,std::vector<unsigned>& answers,bool gorgeous_trait=false) {
+                    std::vector<unsigned>& messages,std::vector<unsigned>& answers,bool gorgeous_trait=false,
+                    int expected_trait_row=-1) {
     unsigned last=talk.message_pc(),buttons=0;
     bool answered=false;
     for(unsigned tick=0;tick<16000 && !talk.finished();++tick) {
@@ -2037,6 +2038,14 @@ void FinishTeaching(gameplay::RoomTalkState& talk,const recovered::PackageView& 
             else {
                 if(last==0x457f) Check(labels.size()==2 && labels[0]=="\x82\xb1\x82\xc6\x82\xce\x83\x81\x83\x82\x81\x48" && labels[1]=="\x89\xbd\x82\xbb\x82\xea\x81\x48","Missing first memo ASK");
                 if(last==0x45e4) Check(labels.size()==2 && labels[0]=="\x93\xc7\x82\xdd\x95\xfb\x82\xc6\x82\xa9\x81\x48" && labels[1]=="\x92\xbc\x82\xb9\x82\xce\x82\xa2\x82\xa2\x82\xcc\x81\x48","Missing second memo ASK");
+                if(expected_trait_row>=0 && last==0xabe9) {
+                    const auto& names=talk.message_word_operands();
+                    Check(names.size()==1 && names[0].row==expected_trait_row &&
+                          (names[0].field==1 || names[0].field==13) &&
+                          talk.text().substr(names[0].offset,names[0].length)==
+                              talk.vocabulary().FieldText(expected_trait_row,names[0].field),
+                          "Repeated trait prompt named the other person");
+                }
                 if(gorgeous_trait && last==0xabe9) {
                     Check(labels==std::vector<std::string>({"\x83\x53\x81\x5b\x83\x57\x83\x83\x83\x58","\x83\x53\x81\x5b\x83\x57\x83\x83\x83\x58\x82\xb6\x82\xe1\x82\xc8\x82\xa2","\x82\xa6\x81\x48\x20\x89\xbd\x81\x48"}),"Wrong duplicate lesson trait choices");
                 }
@@ -4603,6 +4612,71 @@ void FreeActionLesson(gameplay::RoomTalkState talk,const recovered::PackageView&
     GarmentConversation(talk,font,game,1,150);
 }
 
+// Convert the same two softkeys to two distinct names. Each new lookup
+// predicts the previous selection first, including across repeat lessons.
+void ConvertedNames(gameplay::RoomTalkState talk,const recovered::PackageView& font,
+                    const std::filesystem::path& game) {
+    gameplay::RoomWordEntry keyboard;
+    std::string error;
+    if(!keyboard.Load(game/"assets/game/title",error)) throw std::runtime_error(error);
+    const auto tap=[&](unsigned button) {
+        keyboard.Step(button);
+        for(unsigned tick=0;tick<10;++tick) keyboard.Step(0);
+        Check(!keyboard.boundary_pc(),"Name entry crossed a conversion boundary");
+    };
+    const std::string names[]{"\x83\x69\x83\x69","\x82\xc8\x82\xc8"};
+    const auto& words=talk.vocabulary();
+    Check(words.FindWritten(names[0])<0 && words.FindWritten(names[1])<0,"Names already known");
+    for(unsigned lesson=0;lesson<5;++lesson) {
+        const auto who=lesson%2, row=163+who, other=164-who;
+        const bool repeat=lesson>=2;
+        const int known=words.FieldInt(row,15), peer=words.FieldInt(other,15);
+        const int peer_traits=words.FieldInt(other,14);
+        Check(talk.BeginTeaching(),"Cannot teach a converted name");
+        for(unsigned tick=0;tick<8000 && !talk.word_entry_requested();++tick) {
+            if(talk.random_requested()) talk.SupplyRandom(0);
+            talk.Step(0,true,true,&font);
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+        }
+        Check(talk.word_entry_requested(),"Missing free-lesson keyboard");
+        keyboard.Open(0);
+        tap(0);
+        for(unsigned unit=0;unit<2;++unit) { tap(0x2000); tap(0x2000); }
+        tap(0x1000);
+        const auto& options=keyboard.candidate_texts();
+        const auto found=std::find(options.begin(),options.end(),names[who]);
+        Check(keyboard.choosing_candidate() && keyboard.composition()==names[1] &&
+              found!=options.end() && (!lesson || options.front()==names[1-who]),
+              "Lost a spelling or the previous conversion");
+        const auto index=static_cast<unsigned>(found-options.begin());
+        for(unsigned i=0;i<index;++i) tap(0x20);
+        tap(0x2000); tap(0x8000); tap(0x8000);
+        Check(keyboard.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+              keyboard.written()==names[who] && keyboard.reading()==names[1],
+              "Converted name did not retain the shared reading");
+
+        std::vector<unsigned> messages,answers;
+        const auto policy=repeat ? std::vector<unsigned>{who+1} :
+                                   std::vector<unsigned>{2,1,3,1,who?4u:1u};
+        FinishTeaching(talk,font,keyboard.written(),keyboard.reading(),policy,messages,answers,
+                       false,repeat?int(row):-1);
+        Check(talk.finished() && talk.ordinary_source_return() && talk.counted_contact()==!repeat &&
+              talk.learned_word_serial()==(lesson?2u:1u) && !words.HasField(165,0) &&
+              words.FindWritten(names[who])==int(row) && words.FieldText(row,2)==names[1] &&
+              words.FieldInt(row,3)==2 && words.FieldInt(row,7)==4 && (words.FieldInt(row,0)&0x2000),
+              "A shared reading merged, replaced or duplicated a person");
+        if(!repeat) continue;
+        const int now=words.FieldInt(row,15), added=now^known;
+        Check(answers==std::vector<unsigned>{0xabe9} && added && !(added&(added-1)) && (now&added) &&
+              bool(words.FieldInt(row,14)&added)==!who &&
+              words.FieldInt(other,15)==peer && words.FieldInt(other,14)==peer_traits,
+              "Repeat lesson changed the other person's answers or reused a question");
+    }
+    Check(words.FieldText(163,13)!=words.FieldText(164,13),"The two display names collapsed");
+    StatusStory(talk,font,true,0,{163,164});
+    std::cout<<"Converted names 2 reading 1 repeat traits 3 story roles 2\n";
+}
+
 void DuplicateLesson(const std::filesystem::path& dir,const recovered::PackageView& font,bool change_reading) {
     gameplay::AcceptedProfile profile{};
     profile.nickname.Assign("Toro"); profile.player.Assign("Nana");
@@ -4622,6 +4696,7 @@ void DuplicateLesson(const std::filesystem::path& dir,const recovered::PackageVi
         FreeActionLesson(talk,font,game);
         SoloActionLesson(talk,font,game);
         for(bool school:{false,true}) FreePlaceLesson(talk,font,game,school);
+        ConvertedNames(talk,font,game);
         FreePersonLesson(talk,font,game);
         for(unsigned subtype:{1u,2u,3u}) FreeFoodLesson(talk,font,game,subtype);
         CrowdedPlace(talk,font,game,false,0);
