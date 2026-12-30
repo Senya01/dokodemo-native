@@ -117,7 +117,8 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
     for name, cells in grid.items():
         cols = columns[name]
         panel = cols*step + 2*padding
-        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM", "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+        accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM",
+                    "mood-times": ("same", "ready", "approach", "both"), "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -594,6 +595,28 @@ def map_svg(data: dict) -> str:
         svg.append(text(margin, bottom+10, "Same order as the activity tables. Purple marks a change from turning in place to walking "
                         "after a previous command.", 12, "#aec6db"))
         bottom += 19
+        if all(bank.get("moods") for bank in rows.values()):
+            def difference(trials):
+                if len(trials) == 1:
+                    return "one"
+                ready = len({v[1] for v in trials}) > 1
+                approach = len({v[2] for v in trials}) > 1
+                if ready and approach:
+                    return "both"
+                return "ready" if ready else "approach" if approach else "same"
+
+            times = {actor: [difference(t) for t in rows[actor]["moods"]] for actor in grid}
+            palette = {"one": ("#84bdc8", "One mood"), "same": ("#39b873", "Same times"),
+                       "ready": ("#7abfff", "Ready only"), "approach": ("#efbe60", "Approach only"),
+                       "both": ("#ce99ec", "Both change")}
+            cells = [v for actor in times.values() for v in actor]
+            legend = [(color, f"{label}  {cells.count(kind):,}") for kind, (color, label) in palette.items()]
+            total = sum(len(t) for bank in rows.values() for t in bank["moods"])
+            top = section(bottom+18, f"Timing by mood    {total:,} trials    ·    {len(cells):,} rows", legend)
+            bottom = dense_panels(svg, margin, top, width-2*margin, gap, times, palette, 5, "mood-times")
+            svg.append(text(margin, bottom+10, "Counts show rows with multiple moods. Colours show which times changed. "
+                            "Open a row on the map for times in updates.", 12, "#aec6db"))
+            bottom += 19
     if verification.get("run") and not progress["stale"]:
         from native_verification import attention_contacts
         contacts = attention_contacts(verification["run"]["tests"], current=False)

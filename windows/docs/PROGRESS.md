@@ -4125,3 +4125,7 @@ The report keeps the time until a motion releases the actor and the time to appr
 ## Timing cards in Scene activities
 
 Select any activity to see the measured times for each eligible mood. The map underlines values that differ from the first eligible mood. The two timing filters keep the companion and scene filters intact. The activity description now distinguishes the 79 walking setups from the 20 rows that still need separate tests.
+
+## Compare eligible moods in the activity maps
+
+Timing by mood keeps the same row order in the README and in the interactive map. Of 4,753 rows with more than one eligible mood, 962 change only the ready time, 1,355 only the approach time and 799 both. The remaining 1,637 keep both times. Another 2,565 rows admit only one mood, so no comparison is possible there.

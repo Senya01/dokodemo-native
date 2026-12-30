@@ -473,6 +473,11 @@ dialog #close {display:block}
 #jobs [data-setup=sit] {--shade:#84bdc8}
 #jobs [data-setup=walk] {--shade:#ce99ec}
 #jobs [data-setup=split] {--shade:var(--amber)}
+#jobs [data-route=one] {--shade:#84bdc8}
+#jobs [data-route=same] {--shade:var(--green)}
+#jobs [data-route=ready] {--shade:var(--blue)}
+#jobs [data-route=approach] {--shade:var(--amber)}
+#jobs [data-route=both] {--shade:#ce99ec}
 #jobs [data-route=T] {--shade:#70d9bf}
 #jobs [data-route=W] {--shade:var(--green)}
 #jobs [data-route=D] {--shade:var(--blue)}
@@ -1013,6 +1018,7 @@ dialog #close {display:block}
       <option value="state">Starting state</option>
       <option value="route">Approach</option>
       <option value="base">Approach without prior walk</option>
+      <option value="mood">Timing by mood</option>
     </select></label>
     <label>Companion <select id="jobs-actor"><option value="">All five</option></select></label>
     <label>Scene <select id="jobs-scene"><option value="">All scenes</option></select></label>
@@ -2280,6 +2286,13 @@ dialog #close {display:block}
     const locationName=n=>n===0?"Home (0)":n===12?"Rooftop (12)":"Scene "+n;
     const legend={idle:"From idle",sit:"After sitting",walk:"After a walk",split:"Separate checks"};
     const approaches={T:"turn in place",W:"straight walk",D:"detour"};
+    const timing={one:"One mood",same:"Same times",ready:"Ready only",approach:"Approach only",both:"Both change"};
+    function difference(trials) {
+      if(trials.length===1) return "one";
+      const ready=trials.some(row=>row[1]!==trials[0][1]);
+      const approach=trials.some(row=>row[2]!==trials[0][2]);
+      return ready?(approach?"both":"ready"):(approach?"approach":"same");
+    }
     const all=[];
     let current=null;
     $("#jobs").hidden=$("#jobs-link").hidden=false;
@@ -2295,7 +2308,7 @@ dialog #close {display:block}
         const node=el("span");
         node.dataset.setup=kind;
         node.setAttribute("aria-hidden","true");
-        all.push({actor,scene,command,setup,kind,title,node,path,after,trials:moods[index]});
+        all.push({actor,scene,command,setup,kind,title,node,path,after,trials:moods[index],difference:difference(moods[index])});
       });
     }
     for(let i=0;i<20;i++) byScene.add(new Option(locationName(i),i));
@@ -2306,19 +2319,21 @@ dialog #close {display:block}
     }
     function colour(rows) {
       const byRoute=mode.value!=="state";
+      const byMood=mode.value==="mood";
       key.replaceChildren();
       key.setAttribute("aria-label",mode.selectedOptions[0].textContent+" for matching rows");
       const counts={};
       for(const c of rows) {
         const path=trace(c);
         const mark=path===path[0].repeat(path.length)?path[0]:"mixed";
-        const kind=byRoute?mark:c.kind;
+        const kind=byMood?c.difference:byRoute?mark:c.kind;
         if(byRoute) c.node.dataset.route=kind;
         else delete c.node.dataset.route;
         c.node.title=c.title+" · "+legend[c.kind]+" · "+(approaches[mark]||"varies by background");
+        if(byMood) c.node.title+=" · "+timing[kind];
         counts[kind]=(counts[kind]||0)+1;
       }
-      const types=counts.mixed?{...approaches,mixed:"varies by background"}:approaches;
+      const types=byMood?timing:counts.mixed?{...approaches,mixed:"varies by background"}:approaches;
       for(const [kind,label] of Object.entries(byRoute?types:legend)) {
         const item=el("span"), dot=el("i",undefined,"swatch");
         dot.dataset[byRoute?"route":"setup"]=kind;
