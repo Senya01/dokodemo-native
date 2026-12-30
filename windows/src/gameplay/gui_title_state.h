@@ -14,6 +14,8 @@ struct GuiTitleActor {
     unsigned type = 0, motion = 0, time = 0;
     float x = 0, y = 0, z = 0;
     bool visible = false;
+    static constexpr unsigned selection_blend_units = 1280;
+    unsigned dance_time = 0, blend_remaining = 0;
 };
 
 class GuiTitleState {
@@ -129,7 +131,7 @@ private:
     unsigned left_ticks_ = 0, right_ticks_ = 0, countdown_ = 4;
     unsigned down_ticks_ = 0, up_ticks_ = 0;
     bool selecting_ = false, fade_requested_ = false;
-    unsigned panel_ticks_ = 0, blend_remaining_ = 0, se_mask_ = 0;
+    unsigned panel_ticks_ = 0, se_mask_ = 0;
     bool voice_duck_ = false;
     bool editor_started_ = false, editor_request_ = false;
     bool nickname_present_ = false, player_present_ = false, phone_present_ = false;

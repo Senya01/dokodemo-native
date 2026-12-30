@@ -1,4 +1,5 @@
 #include "boot_to_display.h"
+#include "post_profile_mesh.h"
 #include "controller_input.h"
 #include "script_vm.h"
 #include "retail_slot_files.h"
@@ -605,8 +606,12 @@ bool BootToDisplay::DrawTitleScene() {
             title_.guide_index(), title_.guide_frame(), *vram_, draw_offset_)) return false;
     for (unsigned index=0; index<10; ++index) {
         const auto& actor = title_.actor(index);
-        if (actor.visible && !actors_.Draw(actor.type, actor.motion, actor.time, actor.x, actor.y, actor.z,
-                                          title_.panel(), *vram_, draw_offset_)) return false;
+        if (!actor.visible) continue;
+        const RoomPoseBlend blend{2, actor.dance_time,
+            1.f - float(actor.blend_remaining) / GuiTitleActor::selection_blend_units};
+        if (!actors_.Draw(actor.type, actor.motion, actor.time, actor.x, actor.y, actor.z,
+                          title_.panel(), *vram_, draw_offset_, actor.blend_remaining ? &blend : nullptr))
+            return false;
     }
     if (!DrawPanel(true)) return false;
     if (editor_ == Editor::nickname || editor_ == Editor::player || editor_ == Editor::phone) {

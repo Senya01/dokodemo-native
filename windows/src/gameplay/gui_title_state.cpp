@@ -111,8 +111,8 @@ void GuiTitleState::UpdateActors() {
         const auto end = a.motion==3 ? select_end : a.motion==2 ? dance_end : run_end;
         // 89340 consumes the 1280-unit crossfade before the new
         // nonlooping selection clip advances from its first pose.
-        if (i == selected_ && selecting_ && blend_remaining_) {
-            blend_remaining_ -= 160;
+        if (a.blend_remaining) {
+            a.blend_remaining -= 160;
             continue;
         }
         a.time += 160;
@@ -583,11 +583,13 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
                 MoveCarousel(next ? 1 : -1);
             } else if (pressed & circle) {
                 // 31AC0 checks a fresh Circle before 31AC8 reads Cross.
-                actors_[selected_].motion = 3;
-                actors_[selected_].time = 0;
+                auto& actor = actors_[selected_];
+                actor.dance_time = actor.time; // UpdateActors has already advanced this tick.
+                actor.blend_remaining = GuiTitleActor::selection_blend_units;
+                actor.motion = 3;
+                actor.time = 0;
                 selecting_ = true;
                 voice_duck_ = true;
-                blend_remaining_ = 1280;
                 se_mask_ = 1u<<3;
             } else if (pressed & cross) {
                 se_mask_ = 1u<<5;

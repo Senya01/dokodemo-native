@@ -190,6 +190,13 @@ void check_carousel_input() {
             const bool confirm=!move && (bits&4);
             const bool leave=bits==8;
             const unsigned cue=move?4u:confirm?8u:leave?32u:0u;
+            if (confirm) {
+                auto uninterrupted=ready;
+                uninterrupted.Advance(0);
+                const auto& pose=title.actor(actor);
+                check(pose.motion==3 && !pose.time && pose.blend_remaining==1280 &&
+                      pose.dance_time==uninterrupted.actor(actor).time,"Lost outgoing carousel pose");
+            }
             const bool ok=title.selected_actor()==selected && title.se_mask()==cue &&
                     title.selection_in_progress()==confirm && title.bgm_fade_requested()==leave &&
                     title.interactive()!=leave;
@@ -322,6 +329,19 @@ void check_empty_slot_space(const Path& root) {
         };
         choose();
         const unsigned first_prompts=prompts-prior_menu;
+        // On one route compare the same dance tick with and without confirmation.
+        // Toro's face uses material 1 at both endpoints. His arms change pose.
+        const bool compare_pose=first==enough && bytes==enough;
+        const auto dance_until=[&](unsigned time) {
+            for (unsigned i=0;i<200 && title.actor(0).time!=time;++i) step();
+            check(title.panel()==2 && title.interactive() && title.selected_actor()==0 &&
+                  title.actor(0).motion==2 && title.actor(0).time==time,"Missing Toro dance pose");
+        };
+        std::vector<std::uint32_t> dance;
+        if (compare_pose) {
+            dance_until(16000);
+            check(boot.Screen().CopyPixels(dance) && dance.size()==480u*272u,"Dance scanout");
+        }
         // 30E70 resets the profile when returning from the carousel.
         // On the same mounted volume the last status at +128 still applies.
         step(cross);
@@ -331,8 +351,35 @@ void check_empty_slot_space(const Path& root) {
         check(first_prompts==repeated,"Back changed the media result");
         // Use the ordinary menu and renderer for one simultaneous
         // confirm/cancel pair, in addition to the per-actor control test.
-        step(first==enough && bytes==enough ? circle|cross : circle);
+        if (compare_pose) dance_until(15840); // Advance updates the outgoing DAK before Circle.
+        step(compare_pose ? circle|cross : circle);
         check(title.selection_in_progress() && title.se_mask()==(1u<<3),"Missing carousel confirmation");
+        if (compare_pose) {
+            const auto changed=[](const auto& a,const auto& b) {
+                unsigned count=0;
+                for (unsigned y=30;y<240;++y) for (unsigned x=120;x<360;++x) {
+                    const auto i=y*480+x;
+                    count+=a[i]!=b[i];
+                }
+                return count;
+            };
+            std::vector<std::uint32_t> previous,current;
+            unsigned initial=0,smallest=480*272;
+            for (unsigned tick=0;tick<=8;++tick) {
+                if (tick) step();
+                const auto& pose=title.actor(0);
+                check(pose.motion==3 && !pose.time && pose.blend_remaining==1280-160*tick &&
+                      boot.Screen().CopyPixels(current) && current.size()==dance.size(),"Selection scanout");
+                if (!tick) initial=changed(dance,current);
+                else smallest=std::min(smallest,changed(previous,current));
+                previous.swap(current);
+            }
+            const auto total=changed(dance,previous);
+            // Re-normalizing the initial rotations may move individual raster samples.
+            check(total>256 && initial*8<total && smallest>initial,"Selection pose snapped or stalled");
+            step();
+            check(title.actor(0).time==160,"Selection clock after blending");
+        }
         for (unsigned i=0;i<240 && !title.nickname_requested();++i) step();
         check(title.nickname_requested() && title.panel()==3 && probes==2 &&
               !std::filesystem::exists(root/"savedata"),"Did not reach the nickname keyboard");

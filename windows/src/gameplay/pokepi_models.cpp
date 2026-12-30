@@ -926,8 +926,12 @@ unsigned PokepiModels::Duration(unsigned type, unsigned motion) const {
                : 0;
 }
 
+static void BlendPose(const Actor &mesh, std::vector<Pose> &pose, const RoomPoseBlend *blend,
+                      const RoomJointLayer *layer);
+
 bool PokepiModels::Draw(unsigned type, unsigned motion, uint32_t time, float x, float y, float z,
-                        unsigned panel, std::vector<uint8_t> &vram, size_t offset) const {
+                        unsigned panel, std::vector<uint8_t> &vram, size_t offset,
+                        const RoomPoseBlend* blend) const {
     constexpr size_t surface = 512 * 272 * 4;
     if (!Duration(type, motion) || vram.size() < 2 * surface + surface / 2 ||
         (offset != 0 && offset != surface))
@@ -936,6 +940,8 @@ bool PokepiModels::Draw(unsigned type, unsigned motion, uint32_t time, float x, 
         const auto &actor = data_->actors[type];
         auto pose = actor.bind;
         Animate(pose, actor.clips[motion], time);
+        // Share the room's skeletal interpolation. Face materials stay on the new clip.
+        if (blend) BlendPose(actor, pose, blend, nullptr);
         auto root = ModelIdentity();
         if (panel == 0) {
             root[0] = root[5] = 0;

@@ -4723,3 +4723,7 @@ The test obtains the axis from the scene transforms independently of the shader 
 ## Floor and prop lighting at the food stall
 
 Five authored vertices in each scene 7 variant include both sides of the half intensity angle and a back facing control. The check compares illumination before material and texture application.
+
+## From carousel dance to confirmation
+
+The title model keeps the outgoing dance time when the player confirms a selection. Windows uses the joint interpolation from the room and keeps the existing face and voice timing. The input check tracks all five selections. At a fixed dance tick the screen test checks the pose on confirmation, eight successive changes and the first motion step after the blend.
