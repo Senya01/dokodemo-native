@@ -364,6 +364,33 @@ void FullPage(const std::filesystem::path& directory,const char* path) {
     check(editor.RestoreHistory(ThroughUtility(editor.SaveHistory())),"Could not reload kana history");
     start();
     check(editor.candidate_count()==100 && editor.candidate_texts()[0]==word,"Lost last kana selection");
+    const auto history=editor.SaveHistory();
+    const auto warm=editor.candidate_texts();
+    for(bool timeout:{false,true}) {
+        using Phase=RoomWordEntry::Phase;
+        Tap(editor,right);
+        check(editor.candidate_index()==1,"Cannot leave the learned spelling");
+        if(timeout) {
+            for(unsigned i=0;i<9000 && editor.phase()==Phase::editing;++i) editor.Step(0);
+        } else {
+            Tap(editor,0x4000);
+            check(!editor.choosing_candidate() && editor.composition()==reading &&
+                  editor.candidate_texts()==warm,"Cross discarded the draft with the list");
+            for(unsigned key:{0x8000u,0x80u,0x80u}) Tap(editor,key);
+            editor.Step(circle);
+        }
+        for(unsigned i=0;i<9;++i) {
+            check(editor.phase()==Phase::closing && editor.composition()==reading,"Draft left the closing clip early");
+            editor.Step(0);
+        }
+        check(editor.phase()==(timeout?Phase::timed_out:Phase::closed_empty) &&
+              !editor.choosing_candidate() && !editor.picking() && !editor.candidate_count() &&
+              editor.composition().empty() && editor.SaveHistory()==history,
+              "Dismissed conversion kept a draft or changed learned history");
+        start();
+        check(editor.choosing_candidate() && !editor.candidate_index() && editor.candidate_texts()==warm,
+              "Reopened list inherited a cursor or lost learned order");
+    }
     Tap(editor,circle);
     check(editor.written()==word && editor.reading()==reading,"Wrong learned kana candidate");
     std::cout<<"Input kana 100 moves 99 limit 1 committed 1 restored 1 first 1\n";

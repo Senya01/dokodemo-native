@@ -4619,3 +4619,7 @@ The map identifies unvisited calls in two Inu procedures when their layouts, vis
 ## Reopening a kana group
 
 When a player reopens a group, resetting its cursor no longer overrides the sound for selecting it. The headless test checks the requested effect after committing a kana, cancelling the next selection, reopening the group and erasing the first kana.
+
+## Discarding a word editor draft
+
+Backing out of the list keeps the reading for editing. Cancelling the whole editor or reaching the timeout clears the draft and candidate list when the closing animation finishes. The test reopens the hundred-entry list and checks that the learned selection is still first.

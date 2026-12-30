@@ -1114,6 +1114,8 @@ void FirstConversation(const std::filesystem::path &game, const std::array<uint3
             reaction = site;
         }
         const auto after_cancel = room.teaching_snapshot();
+        Require(!after_cancel.word_open && after_cancel.composition.empty() && !after_cancel.composition_bytes,
+                "Closed lesson still reports the cancelled draft");
         Require(reaction && after_cancel.learned_serial == learned_name.learned_serial &&
                 after_cancel.learned_row == learned_name.learned_row &&
                 after_cancel.learned_written == learned_name.learned_written &&

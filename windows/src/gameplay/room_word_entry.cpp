@@ -225,6 +225,12 @@ void RoomWordEntry::Step(std::uint32_t buttons,const recovered::PackageView* fon
                 if(cancelled_) written_.clear();
                 phase_=written_.empty()?Phase::closed_empty:Phase::closed_word;
             }
+            // The closing clip still reads the draft. Retire it on the last tick.
+            if (phase_==Phase::closed_empty || phase_==Phase::timed_out) {
+                composition_.clear();
+                picking_=choosing_candidate_=false;
+                UpdateCandidates();
+            }
         }
         return;
     }
