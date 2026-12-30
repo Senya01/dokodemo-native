@@ -27,6 +27,7 @@ from native_verification import (
     PROFILE_FIELDS, REPLACEMENT_KEYS, check_replacement_form, check_returning_players,
     TITLE_CLOCK_FIELDS, TITLE_MOUNT_FIELDS, TITLE_REACHED, TITLE_TIMES, check_title_changes,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
+    menu_button_counts, menu_button_routes,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     pack_activity_moods, activity_mood_summary,
     pack_activity_cameras, activity_camera_summary, pack_activity_framing, pack_greetings, pack_pose_checks, pack_walk_sides, pack_side_replays, pack_walk_speech, pack_dialogue, SEQUENCE_FIELDS,
@@ -2039,10 +2040,22 @@ def read_controller_input(output):
 
 
 def read_menu_dispatch(output):
-    rows = [line for line in output.splitlines() if line.startswith("Room menu ")]
-    counts = dict(contexts=0, selections=0, full=0, restricted=0)
-    codes = [0] * 17
     layout = list(menu_slots())
+    rows, routes = [], []
+    for line in output.splitlines():
+        if line.startswith("Room menu buttons "):
+            require(re.fullmatch(r"Room menu buttons(?: (?:0|[1-9][0-9]*)){14}", line),
+                    "Malformed menu button route")
+            flags, start, *pairs = map(int, line.split()[3:])
+            require(pairs[::2] == [0x10, 0x40, 0x80, 0x20, 0x4000, 0x2000],
+                    "Expected separate Up, Down, Left, Right, Cross and Circle presses")
+            routes.append((flags, start, tuple(pairs[1::2])))
+        elif line.startswith("Room menu "):
+            rows.append(line)
+    require(routes == list(menu_button_routes(layout)), "Missing, reordered or incorrect room menu button route")
+    counts = dict(contexts=0, selections=0, full=0, restricted=0)
+    counts.update(menu_button_counts(routes))
+    codes = [0] * 17
     for flags in range(16):
         require(rows and rows[0] == f"Room menu repeats {flags} {menu_repeat_count(flags)}",
                 f"Missing menu opening or repeat checks for context {flags}")

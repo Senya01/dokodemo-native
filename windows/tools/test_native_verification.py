@@ -2142,7 +2142,7 @@ class JournalTests(unittest.TestCase):
         tag = "game-room-menu-matrix"
         top = "Room menu contexts 16 selections 172 results 16"
         row = "Room menu dispatch 8 4 4 16 16 16 16 12 8 8 8 8 0 16 8 16 8"
-        from native_verification import menu_dispatch, menu_slots
+        from native_verification import menu_counts, menu_dispatch, menu_slots
 
         layout = list(menu_slots())
         self.assertEqual(len(layout), 192)
@@ -2153,9 +2153,66 @@ class JournalTests(unittest.TestCase):
             picks.append(f"Room menu repeats {flags} {expected}")
             picks.extend("Room menu pick {flags} {row} {column} {result} {owner} {step}".format(**x)
                          for x in layout if x["flags"] == flags and not x["skip"])
-        good = "\n".join(picks + [top, row])
+        # An independent fixture for the route recorder. Each pair is a physical
+        # position and its Circle destination. The lists are in Down order.
+        # No calls to menu_slots or the route generator to build these edges.
+        buttons = []
+        expected_routes = {}
+
+        def emit(context, start, before, after, back, right, select):
+            ends = (before, after, back, right, back, select)
+            buttons.append(f"Room menu buttons {context} {start} 16 {before} 64 {after} 128 {back} "
+                           f"32 {right} 16384 {back} 8192 {select}")
+            expected_routes[f"buttons_{context}_{start}"] = sum(n * 64**i for i, n in enumerate(ends))
+
+        def cycle(pairs):
+            return zip(pairs[-1:]+pairs[:-1], pairs, pairs[1:]+pairs[:1], strict=True)
+
+        for context in range(16):
+            if context & 8:
+                roots = [(0, 51), (1, 11), (2, 40), (3, 19)]
+                panels = {1: [(11, 38), (12, 39), (13, 41), (14, 42)],
+                          3: [(19, 48), (20, 49), (21, 50)]}
+                if not context & 4:
+                    panels[3].remove((20, 49))
+            else:
+                travel = (2, 36) if context & 1 else (1, 37)
+                roots = [(0, 35), travel, (3, 19), (4, 23), (5, 40), (6, 31)]
+                panels = {3: [(19, 38), (20, 39), (21, 41), (22, 42)],
+                          4: [(23, 43), (24, 44), (25, 45), (26, 46)],
+                          6: [(31, 48), (32, 49), (33, 50)]}
+                if not context & 2:
+                    panels[3].pop()
+                if not context & 4:
+                    panels[6].remove((32, 49))
+            for prev, (root, result), nxt in cycle(roots):
+                emit(context, root, prev[0], nxt[0], 52, result if root in panels else root, result)
+                for up, (child, command), down in cycle(panels.get(root, [])):
+                    emit(context, child, up[0], down[0], root, child, command)
+        good = "\n".join(picks + buttons + [top, row])
         observed = measurements(tag, good)
-        self.assertEqual(len(observed), 193)
+        self.assertEqual(len(observed), 193 + 212 + 8)
+        self.assertEqual((observed["cursor_positions"], observed["button_checks"], observed["cursor_moves"],
+                          observed["submenu_opens"], observed["parent_returns"], observed["menu_cancellations"],
+                          observed["sent_commands"], observed["unchanged_positions"]),
+                         (212, 1272, 424, 80, 264, 160, 172, 172))
+        self.assertTrue(all(0 <= value < 2**36 for value in observed.values()))
+        self.assertEqual({k: n for k, n in observed.items() if k.startswith("buttons_")}, expected_routes)
+        # Swapping Up and Down leaves every aggregate unchanged. Reject a
+        # combined Right + Circle mask even if the endpoints look correct.
+        first = buttons[0]
+        for replacement in ("", buttons[1], first+"\n"+first, first.replace("16 6 64 1", "16 1 64 6"),
+                            first.replace("8192 35", "8224 35"), first.replace("16384", "128"),
+                            first.rsplit(" ", 1)[0], first.replace("8192 35", "8192 99")):
+            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                measurements(tag, good.replace(buttons[0]+"\n", replacement+"\n", 1))
+        legacy = {tag: dict(state="passed", observations=menu_counts(buttons=False))}
+        self.assertEqual(menu_dispatch(legacy, current=False), layout)
+        with self.assertRaises(ValueError):
+            menu_dispatch(legacy)
+        for key in ("buttons_0_0", "buttons_15_21", "button_checks", "unchanged_positions"):
+            with self.subTest(counter=key), self.assertRaises(ValueError):
+                menu_dispatch({tag: dict(state="passed", observations={**observed, key: observed[key]+1})})
         self.assertEqual(observed["pick_0_1_0_2_outing"], 2)
         self.assertEqual(observed["pick_1_2_0_1_return_home"], 2)
         self.assertEqual(observed["pick_8_1_3_7_notebook"], 1)
@@ -8639,7 +8696,8 @@ class PublishedRunTests(unittest.TestCase):
                     block = re.search(r'<section id="menus".*?</section>', page, re.S)[0]
                     menu = ET.fromstring(block.replace(" hidden>", ' hidden="hidden">'))
                     self.assertIsNotNone(menu.find("./div[@id='selection-view']"))
-                    self.assertIsNotNone(menu.find("./div[@id='menus-dispatch'][@hidden]//*[@id='menus-grid']"))
+                    for part in ("menus-grid", "menus-buttons", "menus-moves"):
+                        self.assertIsNotNone(menu.find(f"./div[@id='menus-dispatch'][@hidden]//*[@id='{part}']"))
 
     def test_failure_follows_test_links(self):
         if self.view()["stale"]:

@@ -4671,3 +4671,7 @@ The controller changes the sound effects and music sliders after returning home.
 ## Evidence for options and room expiry
 
 The reader checks the setting changes against the home track from the same outing. It also checks the separate expiry sequence for repeated actor cues, continuing music and the menu sound. All comparisons use the silent player.
+
+## Single button results in each room menu
+
+The same sixteen menu contexts expose 212 cursor positions, including submenu parents. The controller handles six separate single button presses per position. The reader checks 424 moves, 172 stationary results, 80 submenu entries, 264 returns to a parent, 160 cancellations and 172 dispatched commands against the eligible choices. Selecting a command does not prove its downstream action.

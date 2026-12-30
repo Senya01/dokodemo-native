@@ -1255,6 +1255,7 @@ dialog #close {display:block}
   <div class="header-line"><h2 id="menus-heading">Room menu commands</h2><span id="menus-total" class="muted"></span></div>
   <div id="menus-dispatch" hidden>
   <p class="description" id="menus-help">Each row changes the location, previous profiles and storage. Each column follows one command. Pick a square or use the arrow keys to see which controller received it. The check ends at the handoff.</p>
+  <p class="description" id="menus-buttons"></p>
   <div class="legend" aria-label="Delivery of a menu command">
     <span><i class="swatch" data-delivery="now"></i>On close</span>
     <span><i class="swatch" data-delivery="next"></i>Next step</span>
@@ -1266,6 +1267,7 @@ dialog #close {display:block}
       <h3 id="menus-title"></h3>
       <p id="menus-where"></p>
       <p id="menus-path" class="stamp"></p>
+      <p id="menus-moves"></p>
     </div>
     <div class="question-actions"><a id="menus-test">Test details</a><a id="menus-code" target="_blank" rel="noreferrer">Test source</a><a id="menus-table" target="_blank" rel="noreferrer">BOOT tables</a></div>
   </div>
@@ -2794,6 +2796,23 @@ dialog #close {display:block}
     $("#menus-code").href=source+"tools/room_menu_matrix_test.inc";
     $("#menus-table").href=source+"tools/package_room_menu.py";
     const available=slots.filter(x=>!x.skip);
+    const counts=run.tests["game-room-menu-matrix"].observations;
+    $("#menus-buttons").textContent=counts.button_checks.toLocaleString("en-US")+
+      " single presses at "+counts.cursor_positions+" ready positions across "+counts.contexts+
+      " controlled setups, including "+(counts.cursor_positions-counts.sent_commands)+
+      " parent rows. Each check starts with all buttons released. Holds, simultaneous presses and timeouts "+
+      "are outside this count. Windows normally opens the menu with storage mounted.";
+    function describe(flags,state) {
+      const packed=counts["buttons_"+flags+"_"+state];
+      // Keep all 36 bits. JavaScript bitwise operators use only 32.
+      const target=i=>Math.floor(packed/64**i)%64;
+      const place=n=>n<7?"row "+n:"column "+((n-7)%4);
+      const back=target(2)===52?"closes the menu":"returns to "+place(target(2));
+      const select=target(5)<35?"Right or Circle opens "+place(target(5)):
+        "Right keeps this selection. Circle sends result "+(target(5)-35);
+      return "At "+place(state)+", Up selects "+place(target(0))+" and Down selects "+place(target(1))+
+        ". Left or Cross "+back+". "+select+".";
+    }
     $("#menus-total").textContent=available.length+" sent · "+(slots.length-available.length)+" unavailable";
     const hex=n=>n.toString(16).toUpperCase();
     const context=f=>[f&1?"Away":"Home",f&2?"previous profile":"no previous profile",
@@ -2815,7 +2834,7 @@ dialog #close {display:block}
       field.style.setProperty("--width",width);
       field.setAttribute("role","slider");
       field.setAttribute("aria-label",name+" commands");
-      field.setAttribute("aria-describedby","menus-help");
+      field.setAttribute("aria-describedby","menus-help menus-buttons");
       field.setAttribute("aria-valuemin","1");
       field.setAttribute("aria-valuemax",cells.length);
       table.append(settings,field);
@@ -2851,6 +2870,11 @@ dialog #close {display:block}
         $("#menus-title").textContent=s.title+" · "+when+" · Sent in "+count+" of "+
           slots.filter(x=>x.result===s.result).length+" setups";
         $("#menus-where").textContent=name+" · "+context(s.flags);
+        const moves=$("#menus-moves");
+        const child=slots.some(x=>x.flags===s.flags && x.row===s.row && x.column>0);
+        const parent=child ? describe(s.flags,s.row)+" " : "";
+        moves.textContent=parent+(s.skip?"This command has no selectable position in this setup.":
+          describe(s.flags,child?7+4*s.row+s.column:s.row));
         const row="Row "+s.row+" · Column "+s.column+" · Result "+s.result;
         const path=hex(s.primary)+(s.secondary?" → "+hex(s.secondary):"");
         $("#menus-path").textContent=row+(s.skip?" · No input event":" · "+s.owner+" · BOOT "+path);
@@ -7105,7 +7129,7 @@ dialog #close {display:block}
       const evidence = Object.entries(record.observations).filter(([key])=>
         !(item.name==="controller-input" && /^(?:host|raw|delivered|aliases|key(?:_raw|_game|_chords)?)_\d+$/.test(key)) &&
         !key.startsWith("first_move_") &&
-        !(item.name==="game-room-menu-matrix" && /^(?:pick|repeats)_/.test(key)) &&
+        !(item.name==="game-room-menu-matrix" && /^(?:pick|repeats|buttons)_/.test(key)) &&
         !(item.name.endsWith("-scene-jobs") && /^(?:(?:filter|camera)_scene_\d+_|mood_(?:mask|time)_\d+$)/.test(key)) &&
         !/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|calendar_pick_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));

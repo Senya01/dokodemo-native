@@ -44,6 +44,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
         auto position=[&](int row,int column=0,bool popup=false) {
             const bool friends=popup && !restricted && row==4;
             check(menu.active() && !menu.boundary_pc() && menu.cursor()==row && menu.column()==column &&
+                  menu.in_submenu()==popup &&
                   menu.notebook_column()==(popup && row==notebook.index?column:-1) &&
                   menu.friends_column()==(friends?column:-1) && menu.friends_ready()==friends,
                   "unexpected selection");
@@ -80,7 +81,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             if(expected<0) {
                 check(response==Event::none && gate.Step(0,frame)==Event::none && gate.room_controls_ready(),
                       "cancellation did not release the room");
-                return;
+                return *result;
             }
             constexpr Event event[]{
                 Event::teaching,Event::return_home,Event::outing,Event::notebook,Event::notebook,
@@ -110,6 +111,7 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             std::cout<<"Room menu pick "<<flags<<' '<<row<<' '<<column<<' '<<*result<<' '
                      <<owner(response==Event::none ? follow : response)<<' '<<(response==Event::none ? 2:1)<<'\n';
             ++dispatches[*result];
+            return *result;
         };
 
         // 94F90 counts held samples even while a menu clip has control.
@@ -243,26 +245,91 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
         position(0);
         close(away?left:cross,-1);
 
-        // Select every action from a fresh opening of the same loaded controller.
+        // Simultaneous edges are outside the single-button count. The Windows
+        // input path can combine Right with a face button on the same frame.
+        open();
+        hold(right|circle,1); // Right suppresses Circle on the first direct command.
+        wait(1);
+        position(0);
+        for (std::size_t n=0;n<rows.size() && rows[n].index!=notebook.index;++n) tap(down,6);
+        position(notebook.index);
+        tap(right|cross,4,21);
+        position(notebook.index,0,true);
+        tap(right|cross,5);
+        position(notebook.index);
+        close(cross,-1);
+
+        // Every ready position, including the parent of an openable submenu.
+        // Codes 0..6 are main rows, 7..34 are physical submenu cells,
+        // 35..51 are returned commands and 52 means the menu closed on cancel.
+        const auto cursor=[&] {
+            check(menu.active() && !menu.boundary_pc(),"lost menu while sampling cursor");
+            return menu.in_submenu()?7+4*menu.cursor()+menu.column():menu.cursor();
+        };
+        constexpr unsigned probes[]={up,down,left,right,cross,circle};
+        const auto terminal=[](int result){ return result==-1?52:35+result; };
         for (std::size_t i=0;i<rows.size();++i) {
             const auto& row=rows[i];
             const bool popup=row.choices.size()>1;
-            for (std::size_t j=0;j<row.choices.size();++j) {
-                target=row.choices[j].result;
-                open();
-                for (std::size_t n=0;n<i;++n) tap(down,6);
-                position(row.index);
-                if (popup) tap(circle,4,21);
-                for (std::size_t n=0;n<j;++n) tap(down,6);
-                wait(8); // Let the selected category reach its final highlight.
-                position(row.index,row.choices[j].column,popup);
-                std::fill(vram.begin()+surface,vram.end(),std::uint8_t{});
-                check(menu.Draw(vram,surface),"drawing selection");
-                const auto frame=Visible(vram,surface);
-                check(frame.visible && screens.insert(frame.hash).second,"blank or indistinguishable selection");
-                close(circle,target);
-                results.insert(target);
-                ++actions;
+            for (int j=-1;j<(popup?int(row.choices.size()):0);++j) {
+                const bool parent=popup && j<0;
+                const auto& choice=row.choices[j<0?0:j];
+                target=parent?-1:choice.result;
+                std::vector<int> ends;
+                int start=-1;
+                for (unsigned button:probes) {
+                    open();
+                    for (std::size_t n=0;n<i;++n) tap(down,6);
+                    position(row.index);
+                    if (j>=0) {
+                        tap(circle,4,21);
+                        for (int n=0;n<j;++n) tap(down,6);
+                    }
+                    wait(8);
+                    position(row.index,j<0?0:choice.column,j>=0);
+                    if (start<0) start=cursor();
+                    check(cursor()==start,"button probes started on different entries");
+                    if (button==circle && !parent) {
+                        std::fill(vram.begin()+surface,vram.end(),std::uint8_t{});
+                        check(menu.Draw(vram,surface),"drawing selection");
+                        const auto frame=Visible(vram,surface);
+                        check(frame.visible && screens.insert(frame.hash).second,"blank or indistinguishable selection");
+                        ends.push_back(terminal(close(button,target)));
+                        results.insert(target);
+                        ++actions;
+                        continue;
+                    }
+                    if (button==left || button==cross) {
+                        if (j<0) {
+                            ends.push_back(terminal(close(button,-1)));
+                            continue;
+                        }
+                        tap(button,5);
+                        position(row.index);
+                    } else if (button==up || button==down) {
+                        tap(button,6);
+                        const auto next=[&](std::size_t n,std::size_t count) {
+                            return (n+(button==up?count-1:1))%count;
+                        };
+                        if (j<0) position(rows[next(i,rows.size())].index);
+                        else position(row.index,row.choices[next(j,row.choices.size())].column,true);
+                    } else if (parent) {
+                        tap(button,4,21);
+                        position(row.index,0,true);
+                    } else {
+                        hold(button,1);
+                        wait(1);
+                        position(row.index,j<0?0:choice.column,j>=0);
+                        check(cursor()==start,"Right changed a command or submenu");
+                    }
+                    ends.push_back(cursor());
+                    if (menu.in_submenu()) tap(cross,5);
+                    close(cross,-1);
+                }
+                std::cout<<"Room menu buttons "<<flags<<' '<<start;
+                check(ends.size()==6,"missing room menu probe");
+                for (std::size_t n=0;n<ends.size();++n) std::cout<<' '<<probes[n]<<' '<<ends[n];
+                std::cout<<'\n';
             }
         }
     }

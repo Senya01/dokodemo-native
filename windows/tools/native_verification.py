@@ -1977,8 +1977,59 @@ def menu_repeat_count(flags):
     return 3 + (2 if flags & 8 else 3) * 3 - int(not flags & 4)
 
 
-def menu_counts():
+def menu_button_routes(layout):
+    """All ready cursor positions. Target order is Up, Down, Left, Right, Cross, Circle."""
+    contexts, submenus = {}, set()
+    for slot in layout:
+        flags, row = slot["flags"], slot["row"]
+        if slot["column"]:
+            submenus.add((flags, row))  # Physical layout, before applying eligibility.
+        if not slot["skip"]:
+            contexts.setdefault(flags, {}).setdefault(row, []).append(slot)
+    # Keep physical row and column numbers when travel, archive or save is hidden.
+    # 0..6 main rows, 7..34 submenu cells, 35..51 command results, 52 cancel.
+    for flags, choices in contexts.items():
+        rows = list(choices)
+        for i, row in enumerate(rows):
+            items = choices[row]
+            cells = [7 + 4*row + item["column"] for item in items] if (flags, row) in submenus else []
+            right = cells[0] if cells else row
+            confirm = cells[0] if cells else 35 + items[0]["result"]
+            yield flags, row, (rows[i-1], rows[(i+1) % len(rows)], 52, right, 52, confirm)
+            for j, cell in enumerate(cells):
+                yield flags, cell, (cells[j-1], cells[(j+1) % len(cells)], row, cell, row, 35 + items[j]["result"])
+
+
+def menu_button_counts(routes):
+    counters = Counter()
+    for flags, start, ends in routes:
+        key = f"buttons_{flags}_{start}"
+        require(key not in counters and len(ends) == 6 and all(0 <= n <= 52 for n in ends),
+                "Invalid or duplicate room menu position")
+        # Six six-bit targets fit exactly in a JavaScript number.
+        counters[key] = sum(target << (6*i) for i, target in enumerate(ends))
+        counters["cursor_positions"] += 1
+        for target in ends:
+            counters["button_checks"] += 1
+            if target == 52:
+                counters["menu_cancellations"] += 1
+            elif target >= 35:
+                counters["sent_commands"] += 1
+            elif start == target:
+                counters["unchanged_positions"] += 1
+            elif start < 7 <= target:
+                counters["submenu_opens"] += 1
+            elif target < 7 <= start:
+                counters["parent_returns"] += 1
+            else:
+                counters["cursor_moves"] += 1
+    return dict(counters)
+
+
+def menu_counts(*, buttons=True):
     counters = dict(contexts=16, selections=172, full=104, restricted=68, results=16)
+    if buttons:
+        counters.update(menu_button_counts(menu_button_routes(menu_slots())))
     for flags in range(16):
         counters[f"repeats_{flags}"] = menu_repeat_count(flags)
     for slot in menu_slots():
@@ -2471,11 +2522,12 @@ def menu_dispatch(tests, *, current=True):
     if not test or test["state"] != "passed":
         return []
     found = test.get("observations", {})
-    if not current and not any(k.startswith(("pick_", "repeats_")) for k in found):
+    if not current and not any(k.startswith(("pick_", "repeats_", "buttons_")) for k in found):
         return []
     found = {k: v for k, v in found.items() if not k.startswith("first_move_")}
-    require(found == menu_counts() and all(type(n) is int for n in found.values()),
-            "Room menu entries, recipients or repeat timings changed")
+    buttons = current or any(k.startswith("buttons_") for k in found)
+    require(found == menu_counts(buttons=buttons) and all(type(n) is int for n in found.values()),
+            "Room menu entries, recipients, button routes or repeat timings changed")
     return list(menu_slots())
 
 
@@ -4129,7 +4181,7 @@ def validate_record(run, *, archived=False):
     selection_focus(run["tests"], current=False)
     checked_ratings(run["tests"], current=False)
     checked_grammar(run["tests"], current=not archived)
-    menu_dispatch(run["tests"], current=False)
+    menu_dispatch(run["tests"], current=not archived)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
     card_story_results(run["tests"], current=False)

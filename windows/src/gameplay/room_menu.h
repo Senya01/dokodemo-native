@@ -16,6 +16,7 @@ public:
     bool active() const { return phase_ != Phase::closed; }
     int cursor() const { return row_; }
     int column() const { return column_; }
+    bool in_submenu() const { return active() && sub_ != 0; }
     int notebook_column() const { return active() && sub_ == 1 ? column_ : -1; }
     int friends_column() const { return active() && sub_ == 2 ? column_ : -1; }
     bool friends_ready() const { return phase_ == Phase::input && sub_ == 2 && frame_ == 21; }
