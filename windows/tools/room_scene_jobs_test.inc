@@ -402,7 +402,76 @@ struct WalkSides {
 
 // Keep a separate continuous run for the first occurrence of each
 // command in this scene. The nearest pose check above has no history.
+// Replay one five-column panel beside the actor from the ready
+// signal through the thirty following updates, once per activity.
+// A panel without text keeps glyph colour out of the comparison.
+struct GreetingMotion {
+    RoomGreetingLayout memory;
+    unsigned runs=0,frames=0,overlap=0,hidden=0,adjusted=0,flips=0,lifted=0;
+    unsigned previous=0,previous_raw=0;
+
+    void Sample(const ColdRoomActor& actor,const RoomCameraState& shot,bool first,bool away,
+                const RoomTalkRenderer& gui) {
+        const auto matrix=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
+        const auto xy=actor.draw_position();
+        std::array<float,3> body{};
+        RoomSpeechPlacement speech;
+        Check(actor.SpeechAnchor(body) && RoomTalkRenderer::Project(matrix,shot.ViewFov(),body,
+              {xy[0],xy[1],0.f},speech,2,away && shot.framing>0.f),"Missing greeting anchor");
+        const auto old=speech;
+        auto band=RoomGreetingLayout::Band(speech);
+        static thread_local std::vector<std::uint8_t> player(2*1024*1024),overlay(2*1024*1024);
+        std::fill(player.begin(),player.end(),0);
+        Check(actor.Draw(matrix,player,0,nullptr,&band),"Missing greeting speaker");
+        auto discrete=speech;
+        RoomGreetingLayout{}.Place(band,discrete);
+        if(first){memory={};++runs;}
+        memory.Place(band,speech);
+        if(!first){
+            flips+=discrete.style!=previous_raw;
+            Check(speech.style==previous,"Attention panel switched sides during a gesture");
+        }
+        previous=speech.style;
+        previous_raw=discrete.style;
+        ++frames;
+        auto center=[](const auto& p){
+            return std::clamp(p.center_x-(p.style==3?280.f:0.f),40.f,408.f);
+        };
+        auto covered=[&](const RoomSpeechPlacement& p) {
+            std::copy_n(player.begin(),512*272*4,overlay.begin());
+            Check(gui.DrawMessage(p,1.f,{},overlay,0,{},5,2),"Missing projected panel");
+            unsigned ink=0,lost=0;
+            // Include the separate tail and add a safety margin on all sides.
+            int x0=int(center(p)),y0=int(std::clamp(p.center_y,18.f,254.f));
+            for(int y=std::max(0,y0-22);y<=std::min(271,y0+60);++y)
+                for(int x=std::max(0,x0-48);x<=std::min(479,x0+75);++x) {
+                    const auto k=4*(x+y*512);
+                    auto a=player.data()+k;
+                    if(std::equal(a,a+3,overlay.data()+k)) continue;
+                    ++ink;
+                    lost+=a[0]||a[1]||a[2]||a[3];
+                }
+            Check(ink>5000,"Missing greeting during motion");
+            return lost;
+        };
+        Check(!covered(speech),"Attention panel covered moving actor");
+        if(speech.style!=old.style || center(old)!=center(speech) || speech.center_y!=old.center_y) {
+            ++adjusted;
+            lifted+=speech.center_y!=old.center_y;
+            const auto prior=covered(old);
+            hidden+=prior;
+            overlap+=prior!=0;
+        }
+    }
+
+    void Report(unsigned scene,const char* lens,unsigned commands) const {
+        Check(commands==runs && frames==31*runs,"Incomplete attention replay");
+        std::cout<<"Walk speech "<<scene<<' '<<lens<<' '<<runs<<' '<<frames<<' '<<overlap<<' '
+                 <<hidden<<' '<<adjusted<<' '<<flips<<' '<<lifted<<'\n';
+    }
+};
 struct WalkSequence {
+    GreetingMotion talk[2];
     std::set<unsigned> commands;
     RoomCameraState wide,follow;
     bool active=false;
@@ -457,6 +526,8 @@ struct WalkSequence {
     void Report(unsigned scene,const OutingScene* model) const {
         wide_sides.replay.Report(model,scene,"wide");
         follow_sides.replay.Report(model,scene,"follow");
+        talk[0].Report(scene,"wide",unsigned(commands.size()));
+        talk[1].Report(scene,"follow",unsigned(commands.size()));
         Check(!commands.empty() && frames>=commands.size()*2 && frames<=2*updates,"Missing motion samples");
         wide_sides.Report(scene,"wide");
         follow_sides.Report(scene,"follow");
@@ -624,6 +695,18 @@ Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr,Activi
               "Activity start count");
         if(cameras) cameras->Sample(v.actor,tick==1);
         if(!ready && v.actor.command_ready()) ready=tick;
+        if(ready && cameras && cameras->sequence.active) {
+            static RoomTalkRenderer gui;
+            static bool initialized=false;
+            if(!initialized){
+                std::string error;
+                if(!gui.Load(cameras->game/"assets/game",error)) throw std::runtime_error(error);
+                initialized=true;
+            }
+            auto& seq=cameras->sequence;
+            seq.talk[0].Sample(v.actor,seq.wide,tick==ready,cameras->away,gui);
+            seq.talk[1].Sample(v.actor,seq.follow,tick==ready,cameras->away,gui);
+        }
         if(ready && tick==ready+pause) {
             if(first_ready) *first_ready=ready;
             // A new occurrence can repeat the last command, even when the
@@ -961,11 +1044,9 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         Check(v.actor.AdoptScene(scene,OutingScene::Supports(scene)?&model.Placement():nullptr),"Missing scene placement");
         Check(v.actor.source_field50()==1 && v.actor.source_field58()==0,"Unexpected initial activity state");
         Approaches routes;
-        if(OutingScene::Supports(scene)) {
-            routes.cameras.endpoint=scene;
-            routes.cameras.model=&model;
-            routes.cameras.game=game;
-        }
+        routes.cameras.endpoint=scene;
+        routes.cameras.game=game;
+        if(OutingScene::Supports(scene)) routes.cameras.model=&model;
         routes.Load(directory,scene);
         Walk(rows,selector,rng,species,scene,v,totals,routes);
         routes.Report(scene);

@@ -4325,3 +4325,7 @@ Use Previous example or Next example to visit all nine actor and scene compariso
 The yellow attention panel covered Toro at the stall and waterfall even when tracking stopped short of the camera limit. The Windows layout checks the projected triangles at the height of the text and tail. It holds the chosen side during the gesture and can lift the panel above a raised ear. Only the solo five-column greeting uses this rule. The script, camera, speaker animation and text stay unchanged.
 
 In 11,854 paired end poses the previous layout covered part of the speaker 222 times. The revised layout cleared all of them. In 14 additional comparisons with the background and lighting drawn, 12 panels moved and two stayed unchanged. The 7,924 previously hidden speaker pixels were clear. Four full outings from separate inputs kept the same 156 glyph pixels in the greeting. These are native render checks against the earlier Windows layout.
+
+## What changes as a speaker moves
+
+Each of the 5,927 walks now checks both camera modes at readiness and for the next 30 updates. Across 367,474 panel draws, the previous placement covered the speaker in 6,761 frames. With the new layout the panel stayed visible and clear in every measured frame. The test also tries placing each frame independently. It would have switched sides 170 times. Carrying the chosen side through the gesture prevented all of those switches, lifting the panel in 67 poses. The comparison uses an empty panel on the actor layer to measure occlusion. It does not count these projections as conversations.
