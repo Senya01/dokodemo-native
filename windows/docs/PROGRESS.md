@@ -5271,3 +5271,7 @@ A replacement inherits the three saved Options values. The test reads the settin
 ## Feedback for typing on a PC
 
 Text committed from Windows now requests the same cues as a successful entry or a rejected character. Backspace uses the delete shortcut. One update combines distinct effects, including simultaneous controller actions, and then clears them. Checks cover an empty deletion, a four-character name, a rejected fifth character and repeated phone edits.
+
+## Walking sounds at home
+
+The regression follows the selector, actor commands and queued voices for twenty home walks. Each reaches the same destination. It checks 45 gesture requests and the following footfalls, including the absence of a gesture on the ordinary walk.

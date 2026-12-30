@@ -4,6 +4,8 @@
 #include "room_actor_commands_test.inc"
 #include "gameplay/post_profile_mesh.h"
 #include "gameplay/room_gift_roulette.h"
+#include "gameplay/room_activity_selector.h"
+#include "recovered/rng_native.h"
 #include "gameplay/room_inventory.h"
 #include <fstream>
 #include <set>
@@ -263,6 +265,61 @@ struct TitleEffectTests {
                  <<" started "<<player.launched<<" muted "<<muted<<'\n';
     }
 
+    // Hold the destination fixed. The last three commands play a
+    // mood-specific gesture before the walk. Check both on one clock.
+    static void CheckSelectedWalks(const std::filesystem::path& game,MotionQueue& player) {
+        ActorSoundRun run{&player};
+        for (unsigned model=0;model<5;++model) {
+            RoomActivitySelector selector;
+            ColdRoomActor home;
+            std::string error;
+            if (!selector.Load(game/"assets/game/post-profile",error,model) ||
+                !home.Load(game,model,2,error)) throw std::runtime_error(error);
+            home.EnterWithoutInvitation();
+            for (unsigned i=0;i<2500 && !home.entrance_finished();++i)
+                check(home.Advance(),"Home walk setup failed");
+            check(home.entrance_finished() && home.command_ready(),"Missing home walk start");
+            ActorCueTest cues(game,model,run);
+            for (unsigned mood=0;mood<4;++mood) {
+                auto actor=home;
+                actor.SetMood(int(mood));
+                recovered::RngNativeOwner rng;
+                // Second draws 110341977 and 763369916 select the third and
+                // fourth rows from the end of the respective filtered lists.
+                rng.ApplyInitializerTimeT32(mood ? 1798474172u : 1798474282u,1,"Home walk audio");
+                const auto pick=selector.Select({false,0,int(actor.source_field58()),
+                                                 int(actor.source_field50()),2,int(mood),false},rng);
+                constexpr unsigned commands[]{423,438,433,428};
+                check(pick.command==commands[mood] && actor.RequestActivity(*pick.command) &&
+                      !actor.command_ready(),"Home selector failed to post the expected walk");
+                cues.Begin(*pick.command,mood);
+                const auto before=player.launched;
+                unsigned gestures=0,steps=0;
+                for (unsigned tick=0;tick<2500 && !actor.command_ready();++tick) {
+                    const bool walking=actor.source_field50()==0;
+                    cues.Step(actor);
+                    check(actor.started_activity()==(tick ? std::nullopt : pick.command),
+                          "Walk admission missing or repeated");
+                    for (const auto& sound:actor.sounds()) {
+                        if (walking) {
+                            check(sound.group==3 && sound.sequence<=1,"Unexpected footstep");
+                            ++steps;
+                        } else {
+                            check(!steps && sound.group==(model==1 ? 3u : 4u) &&
+                                  sound.sequence==(model==1 ? 17u : 11u),"Wrong gesture before walk");
+                            ++gestures;
+                        }
+                    }
+                }
+                cues.CheckGait(mood);
+                check(actor.command_ready() && actor.position()==std::array<float,2>{-800.f,100.f} &&
+                      gestures==(mood ? 3u : 0u) && steps>=4 && player.launched-before==gestures+steps,
+                      "Home walk lost its gesture, repeated steps or one-shot playback");
+            }
+        }
+        player.Begin();
+    }
+
     static void CheckActorPlayback(const std::filesystem::path& directory) {
         MotionQueue player(directory);
         actor_test::VerifyAllCommands(directory.parent_path().parent_path(),&player);
@@ -272,6 +329,7 @@ struct TitleEffectTests {
         std::cout<<"Actor playback started="<<player.launched<<" missing="<<player.missing
                  <<" overlaps="<<player.overlaps<<" peak="<<player.peak<<" reused="<<player.reused
                  <<" frames="<<player.frames<<'\n';
+        CheckSelectedWalks(directory.parent_path().parent_path(),player);
     }
 
     // Exercise the remaining catalogue and keep queue-completion checks
