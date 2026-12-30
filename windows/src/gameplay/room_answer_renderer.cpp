@@ -73,9 +73,14 @@ bool RoomAnswerRenderer::Draw(const std::vector<std::string>& options,unsigned c
         const int bottom=top+int(rows[cursor].size())*row_step;
         // 10C2C/10D20 keep the selected row in view. 10CA8 eases the
         // displayed origin once per selector update, including held input.
-        if (bottom>destination_+height) destination_=float(bottom-height);
-        else if (top<destination_) destination_=float(top);
-        scroll_+=(destination_-scroll_)*0.125f;
+        // Windows: start easing one line early. Input can wrap to the
+        // opposite end or confirm immediately, so never let the active
+        // text trail outside the clip. Pin oversized answers at the top.
+        const int lower=std::min(top,bottom-height);
+        const int margin=std::min(row_step,(top-lower)/2);
+        destination_=std::clamp(destination_,float(lower+margin),float(top-margin));
+        destination_=std::clamp(destination_,0.f,float(total*row_step-height));
+        scroll_=std::clamp(scroll_+(destination_-scroll_)*0.125f,float(lower),float(top));
         last_tick_=active_ticks;
     }
     const unsigned clip=closing?14:13;

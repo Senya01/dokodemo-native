@@ -2,6 +2,7 @@
 #include "room_delivery_checks.h"
 #include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
+#include "gameplay/room_answer_renderer.h"
 #include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_calendar_items.h"
@@ -1720,6 +1721,43 @@ void Run(const std::filesystem::path& assets,const recovered::PackageView& font,
     talk.Step(0,true,true,&font);
     Check(!talk.wide_camera_requested(),"Repeated common cleanup camera request");
 }
+void CheckLessonCursor(const std::filesystem::path& dir,const recovered::PackageView& font,
+                       const gameplay::RoomTalkState& menu) {
+    auto talk=std::make_unique<gameplay::RoomTalkState>(menu);
+    Check(talk->answer_options().size()==19 && !talk->answer_ticks(),"Missing free lesson SELECT");
+    gameplay::RoomAnswerRenderer gui;
+    std::string error;
+    if(!gui.Load(dir.parent_path(),error)) throw std::runtime_error(error);
+    std::vector<std::uint8_t> frame(4*512*272);
+    unsigned visible=0;
+    auto draw=[&]() {
+        std::fill(frame.begin(),frame.end(),0);
+        Check(talk->answer_interactive() &&
+              gui.Draw(talk->answer_options(),talk->answer_cursor(),talk->answer_frame(),
+                       talk->answer_closing(),font,frame,0,talk->answer_ticks()),"Draw lesson SELECT");
+        // The highlight extends one solid scanline below the 16 px XFT cells.
+        for(int y=271;y>=16;--y) {
+            int run=0;
+            for(int x=0;x<480;++x) {
+                const auto* p=frame.data()+4*(512*y+x);
+                run=(p[0]==234 && p[1]==125 && p[2]==126)?run+1:0;
+                if(run==160) { ++visible; return y; }
+            }
+        }
+        throw std::runtime_error("Clipped or missing lesson selection");
+    };
+    const int first=draw();
+    talk->Step(0x10,true,true,&font);
+    Check(talk->answer_cursor()==18 && draw()>=10*21+16,"Last answer hidden on Up wrap");
+    talk->Step(0x40,true,true,&font);
+    Check(talk->answer_cursor()==0 && draw()==first,"First answer hidden on Down wrap");
+    for(unsigned tick=1;tick<=44;++tick) {
+        talk->Step(0x40,true,true,&font);
+        draw();
+    }
+    Check(talk->answer_cursor()==18 && draw()>=10*21+16,"Held Down lost the last answer");
+    std::cout<<"Visible focus lesson rows "<<talk->answer_options().size()<<" probes "<<visible<<" cursor "<<talk->answer_cursor()<<std::endl;
+}
 void Ordinary(const std::filesystem::path& dir,const recovered::PackageView& font,unsigned pc,
               unsigned first_pick,bool empty_editor=false,unsigned fallback_rank=40,bool teach_word=false,bool kanji=false) {
     gameplay::AcceptedProfile p{};
@@ -1773,6 +1811,7 @@ void Ordinary(const std::filesystem::path& dir,const recovered::PackageView& fon
         if(talk.answer_visible()) {
             if(first_ask && talk.answer_interactive()) {
                 ++choices; first_ask=false; sent=false;
+                if(pc==0x8dba && first_pick==18 && choices==1) CheckLessonCursor(dir,font,talk);
                 if(pc==0x8528b) {
                     const auto& labels=talk.answer_options();
                     Check(labels.size()==2 && labels[0]=="\x82\xa2\x82\xa2\x82\xe6","Wrong ASK choice text");

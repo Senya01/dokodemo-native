@@ -4511,3 +4511,7 @@ The activity map shows the hall entry and return updates, the time the camera he
 ## The five walks on the README map
 
 A compact row for each of the five measurements now appears in the README camera section. Each column covers one character. Entry and return are update numbers. Hold is a duration. The two bottom rows count the background actions and actor commands. These controlled walks total 6,959 updates. They do not increase the number of registered features or acceptance requirements.
+
+## Keep the selected lesson category on screen
+
+The teaching menu has 19 choices and space for 11 lines. On Windows the panel scrolls ahead by a line and limits the visible origin to keep the highlighted text inside the paper. The cursor and timing still come from the conversation. The old highlight was visible at 29 of 48 checks. The regression checks the actual marker after both wraps and while holding Down.
