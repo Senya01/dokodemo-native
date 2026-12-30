@@ -5171,3 +5171,7 @@ The report requires a complete set of six title and room comparisons in addition
 ## Finding unnamed motions by keyboard
 
 The sound map separates motions that have no ASC name from named motions absent from the package. Only actions with matches are shown. Moving focus to the controls preserves the previous result so the next search can advance.
+
+## Robo’s September conversation
+
+The test follows the greeting with two people, including an eight-kana name that wraps across lines. It checks the replies at ages 41 and 59, plus the neighboring ages 40 and 60. The cases add 32 commands in procedure 1295, covering all 88. The measurements use the game’s text layout and dictionary.

@@ -245,6 +245,7 @@ struct TopicProbe {
     std::map<unsigned,std::string> messages;
     std::map<unsigned,std::vector<gameplay::RoomMessageWord>> operands;
     std::vector<std::vector<std::string>> options;
+    std::map<unsigned,std::vector<std::string>> balloons;
 
     void Pick(gameplay::RoomTalkState& talk,unsigned bound,unsigned& value) {
         const auto pause=talk_sweep::Observe(talk);
@@ -376,6 +377,13 @@ void RunPath(gameplay::RoomTalkState talk,gameplay::ColdRoomActor actor,
                 Check(talk.last_answer()==int(played.back()+1),"Answer was not consumed");
                 ++counts.accepted;
                 counts.alternate+=played.back()!=0;
+            }
+            if(probe && !probe->balloons.empty() && talk.visible() && talk.message_revealed()) {
+                auto frame=probe->balloons.find(talk.message_pc());
+                if(frame!=probe->balloons.end() && frame->second.empty()) {
+                    Check(talk.cols()==9 && talk.rows()==4,"Unexpected room balloon dimensions");
+                    frame->second=talk.lines();
+                }
             }
             if (talk.message_pc()!=message) {
                 message=talk.message_pc();
@@ -2221,6 +2229,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckRoboBirthdays(dir,profile,initialize,font,seen);
             CheckRoboClasses(dir,profile,initialize,font,seen);
             CheckRoboMornings(dir,profile,initialize,font,seen);
+            player_forms::RoboSeptember(dir,profile,tracked,font,seen);
             known_word::RoboContest(base,base_actor,font,seen);
             known_word::RoboStoryTraits(dir,base,base_actor,font,seen);
         }

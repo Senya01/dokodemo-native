@@ -65,6 +65,105 @@ void RequireBranch(const gameplay::RoomScriptVisits& trace,unsigned gate,unsigne
           "Unexpected person or player branch");
 }
 
+// On September 15 Robo replies with two different names. The next
+// question is offered only for ages 41 through 59.
+template<class Initialize>
+void RoboSeptember(const std::filesystem::path& dir,gameplay::AcceptedProfile& profile,
+                   const Initialize& initialize,const recovered::PackageView& font,
+                   ObservedProgram& seen) {
+    constexpr unsigned topic=0x5cd46,line=0x5cd81;
+    const auto prior=profile;
+    std::set<unsigned> commands;
+    for(unsigned age:{40u,41u,59u,60u}) {
+        // Put each birthday one day either side of the same calendar event.
+        profile=gameplay::AdoptProfile(1,prior.nickname,prior.player,1,age<50?1985:1966,9,
+                                       age==40 || age==59?16:14,1,prior.phone,{0,0,0,12,14,9,2026});
+        const auto birthday=profile.packed_birthday;
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        auto& talk=state->talk;
+        auto& words=talk.vocabulary();
+        // Two kana and eight kana. The second name crosses a balloon row.
+        capacity_test::Lesson(talk,state->body,font,0,163,false,1,nullptr,"\x82\xe6\x82\xb5");
+        capacity_test::Lesson(talk,state->body,font,1,164,false,1,nullptr,
+                              "\x82\xbd\x82\xa9\x82\xcd\x82\xb5\x82\xdc\x82\xb3\x82\xcc\x82\xe8");
+        RepeatForTraits(talk,state->body,font,1,2,1,TraitPolicy::general,"Robo September traits");
+        words.BeginConversation();
+        Check(words.CountMatches(0xbda3)==2 && words.MatchesPredicate(163,0xbda3) &&
+              words.MatchesPredicate(164,0xbdb5),"Missing two people with trait 10");
+        talk.SetRoomDay(2);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,9,15,12,0})));
+        gameplay::RoomActivityEvent calendar;
+        std::string error;
+        if(!calendar.Load(dir,birthday,error,gameplay::RoomTopicTable::Actor::robo))
+            throw std::runtime_error(error);
+        recovered::RngNativeOwner draws;
+        draws.ApplyInitializerTimeT32(168,1,"Robo September 15");
+        const auto choice=calendar.SelectCatalogTopic(0x0915,false,draws);
+        Check(choice.selected_row==13 && choice.topic_pc==topic,"Wrong September 15 topic");
+
+        const bool asks=age>40 && age<60;
+        const auto& pool=talk_sweep::ReadSpeech(talk).pool;
+        for(unsigned first:{0u,1u}) for(unsigned reply=0;reply<(asks?2u:1u);++reply) {
+            auto run=std::make_unique<gameplay::RoomTalkState>(talk);
+            const auto trace=talk_sweep::Track(*run,true);
+            Counts totals;
+            Paths path{Draws::zero,false,true};
+            TopicProbe probe;
+            probe.balloons.try_emplace(line);
+            const unsigned last=asks?(reply?0x5ce45:0x5ce0c):age>=60?0x5ce89:0;
+            if(last) probe.balloons.try_emplace(last);
+            RunPath(std::move(*run),state->body,font,1,0,13,topic,path,
+                    asks?Answers{first,reply}:Answers{first},totals,&choice,nullptr,&probe);
+            Check(totals.direct==1 && totals.accepted==1u+asks && totals.alternate==first+reply &&
+                  probe.options.size()==1u+asks && probe.options.front().size()==2 &&
+                  probe.messages.count(0x5cdd0)==asks && probe.messages.count(0x5ce89)==(age>=60) &&
+                  probe.messages.count(0x5ce0c)==(asks && !reply) &&
+                  probe.messages.count(0x5ce45)==(asks && reply),"Wrong September reply for age");
+            RequireBranch(*trace,0x5cdbe,0x5ce64,asks);
+            RequireBranch(*trace,0x5ce6a,0x5ceab,age>=60);
+            if(asks) {
+                RequireBranch(*trace,0x5cdfa,0x5ce37,!reply);
+                Check(probe.options.back()==std::vector<std::string>{pool.at(0x9759),pool.at(0xe16a)},
+                      "Wrong Robo follow-up choices");
+            }
+            if(last) probe.Expect(last,std::string(prior.player.text()));
+            const auto& uses=probe.operands.at(line);
+            Check(uses.size()==2,"Robo lost a September name");
+            for(unsigned n:{0u,1u}) {
+                const auto form=words.ResolveDisplayName(163+n);
+                const auto& word=uses[n];
+                Check(word.row==int(163+n) && word.local==n && word.field==form.field &&
+                      word.control_pc==(n?0x5cd8bu:0x5cd83u) &&
+                      probe.messages.at(line).substr(word.offset,word.length)==form.text,
+                      "Robo repeated a person or substituted the wrong name");
+            }
+            const auto long_name=words.ResolveDisplayName(164).text;
+            for(const auto& [site,rows]:probe.balloons) {
+                std::string expected,visible;
+                for(char c:probe.messages.at(site)) if(c!='\x16' && c!='\n') expected+=c;
+                Check(!rows.empty() && rows.size()<=4,"No settled September balloon");
+                for(const auto& row:rows) {
+                    Check(gameplay::MeasureUiText(row,font)<=144.f,"Robo's reply exceeds nine columns");
+                    if(site==line) Check(row.find(long_name)==row.npos,
+                                        "Long second name no longer spans rows");
+                    visible+=row;
+                }
+                // A previous line can remain above the new reply.
+                Check(visible.size()>=expected.size() &&
+                      visible.compare(visible.size()-expected.size(),expected.size(),expected)==0,
+                      "September reply lost a glyph while wrapping or scrolling");
+            }
+            for(const auto& step:trace->program)
+                if(step.site>=topic && step.site<=0x5cead) commands.insert(step.site);
+            RecordProgram(seen,*trace);
+        }
+    }
+    Check(commands.size()==88,"Missing September 15 instructions");
+}
+
 // The first day group includes a profile story. Its switch reads
 // G9[6] in order 3, 0, 1, 2. Only type 2 draws a second word.
 template<class Initialize>
