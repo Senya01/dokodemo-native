@@ -1067,6 +1067,36 @@ void CheckToroLunch(const std::filesystem::path& dir,const recovered::PackageVie
               }),"Wrong lunch follow-up or return after the second opening");
         RecordProgram(seen,*trace);
     }
+
+    // Choosing the second option twice skips the editor. The ten initial
+    // matches have five uses each. A new category 17 word takes priority.
+    for(bool learned:{false,true}) {
+        if(learned) capacity_test::Lesson(state->talk,state->body,font,1,164,false,17);
+        words.BeginConversation();
+        const unsigned row=learned?164u:60u;
+        Check(words.MatchesPredicate(row,0xdcdb) && !words.MatchesPredicate(163,0xdcdb),
+              "Wrong vocabulary for Toro's other lunch reply");
+        auto visit=std::make_unique<gameplay::RoomTalkState>(state->talk);
+        const auto trace=talk_sweep::Track(*visit,true);
+        auto after=std::make_unique<ReturnedVisit>();
+        TopicProbe probe;
+        // The shared goodbye also uses 0x124e. Check the word consumed
+        // by the lunch message itself and its usage count below.
+        Paths path{Draws::zero,false,true};
+        path.quiz_choices={2,2};
+        Counts counts;
+        RunPath(std::move(*visit),state->body,font,0,0,0,*choice.topic_pc,path,{1,1},
+                counts,nullptr,after.get(),&probe);
+        const auto& result=after->talk.vocabulary();
+        CalendarWordAt(probe,result,0x836c6,1,row);
+        Check(counts.direct==1 && probe.observed_reservations==0 &&
+              result.FieldInt(row,4)==words.FieldInt(row,4)+1 &&
+              probe.messages.count(0x836f5) && after->talk.mood()==2 &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x83722 && step.opcode==0x31;
+              }),"Toro lost the lunch reaction or returned through the editor");
+        RecordProgram(seen,*trace);
+    }
 }
 
 // Calendar rows can lead straight into a request for a missing word. An

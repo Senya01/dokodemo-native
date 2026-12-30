@@ -5243,3 +5243,7 @@ The visitor keypad now accepts digits, hyphens and Backspace like the title keyp
 ## Toro’s day 14 stay decision
 
 The test follows the navigation prompt and seven answers before reading the stay limit. It varies completed lessons, elapsed days, contacts and diaries. The 26 controlled cases cover 137 of 140 commands in procedure 92. A departure requests the diary. A longer stay records the new limit, up to day 28. The test stops at that decision.
+
+## Lunch without a new lesson
+
+The second choice at each prompt skips the editor. Toro uses an existing word at first and a newly taught word in the next case. The regression checks the displayed word at the lunch message, its usage increment and the mood. The later goodbye has its own dictionary lookup.
