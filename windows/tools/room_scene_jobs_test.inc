@@ -212,7 +212,72 @@ void Update(Node& v) {
 // Feed the same actor positions to both real gameplay views. The actor,
 // selector and random stream remain untouched. This exercises the lens and
 // tracking math, not a simultaneous pair of player inputs.
+// Count actor pixels on both sides of the top and bottom edges without
+// moving the camera. Two 136 pixel shifts cover rows -136 through 407.
+// Reset the colour AND the depth plane before each half of a sample.
+struct ActorRows {
+    int first=408,last=-137;
+    unsigned pixels=0,outside=0;
+};
+ActorRows MeasureRows(const ColdRoomActor& actor,const RoomCameraState& shot,bool framed) {
+    const auto camera=RoomCamera(shot.ViewX(),framed?shot.ViewZ():shot.z,framed?shot.ViewFov():shot.fov);
+    static thread_local std::vector<std::uint8_t> vram(2*1024*1024);
+    ActorRows rows;
+    for(int half:{-136,136}) {
+        auto shifted=camera;
+        shifted[5]+=half/136.f;
+        shifted[13]+=half/136.f*shifted[15];
+        std::fill(vram.begin(),vram.end(),0);
+        Check(actor.Draw(shifted,vram,0),"Missing walking pose");
+        for(int y=0;y<272;++y)for(int x=0;x<480;++x) {
+            const auto* p=vram.data()+4*(x+y*512);
+            if(!p[0]&&!p[1]&&!p[2]&&!p[3]) continue;
+            const int row=y+half;
+            rows.first=std::min(rows.first,row);
+            rows.last=std::max(rows.last,row);
+            rows.outside+=row<0||row>=272;
+            ++rows.pixels;
+        }
+    }
+    Check(rows.pixels>0,"No occupied pixels in walking view");
+    return rows;
+}
+
+struct NearestWalk {
+    std::optional<ColdRoomActor> pose;
+    RoomCameraState wide,follow;
+    float depth=0;
+    unsigned tick=0,command=0;
+
+    void Observe(const ColdRoomActor& actor,const RoomCameraState& full,const RoomCameraState& close,
+                 unsigned update,unsigned action) {
+        const auto y=actor.draw_position()[1];
+        if(pose && y>=depth) return;
+        pose=actor;
+        depth=y;
+        tick=update;
+        command=action;
+        wide=full;
+        follow=close;
+    }
+
+    void Report(unsigned scene) const {
+        Check(bool(pose),"Missing near pose");
+        for(auto camera:{wide,follow}) {
+            const auto before=MeasureRows(*pose,camera,false);
+            Check(pose->FrameCamera(camera),"Could not measure the walking pose");
+            const auto after=MeasureRows(*pose,camera,true);
+            Check(!after.outside && after.first>=0 && after.last<272,"Actor crossed a vertical edge");
+            std::cout<<"Near pose "<<scene<<' '<<(camera.follow?"follow":"wide")<<' '<<command<<' '
+                     <<tick<<' '<<int(std::floor(depth))<<' '<<before.first<<' '<<before.last<<' '
+                     <<before.pixels<<' '<<before.outside<<' '<<after.first<<' '<<after.last<<' '
+                     <<after.pixels<<' '<<after.outside<<'\n';
+        }
+    }
+};
+
 struct ActivityCameras {
+    NearestWalk nearest;
     RoomCameraState wide,follow;
     bool away=false;
     unsigned plays=0,updates=0,west=0,east=0,far_west=0,far_east=0;
@@ -223,10 +288,11 @@ struct ActivityCameras {
     std::filesystem::path game;
     bool inspected=false;
 
-    void CheckEndpoint(const ColdRoomActor& actor,const RoomCameraState& shot,const char* name) const {
+    void CheckEndpoint(const ColdRoomActor& actor,RoomCameraState shot,const char* name) const {
+        Check(actor.FrameCamera(shot),"No vertical framing at the end of the walk");
         // Inspect pixels beyond the actual right edge. Translating clip X by
         // -0.6 W moves the same projection 144 pixels left on a 480 px screen.
-        auto matrix=RoomCamera(shot.ViewX(),shot.z,shot.fov);
+        auto matrix=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
         matrix[4]-=.6f;
         matrix[12]-=.6f*matrix[15];
         auto draw=[&](bool with_actor) {
@@ -259,7 +325,7 @@ struct ActivityCameras {
                  <<left<<' '<<right<<' '<<top<<' '<<bottom<<'\n';
         // Use the ordinary in-game projection. Compare layers before and
         // after adding the five-column attention panel, including its tail.
-        matrix=RoomCamera(shot.ViewX(),shot.z,shot.fov);
+        matrix=RoomCamera(shot.ViewX(),shot.ViewZ(),shot.ViewFov());
         const auto street=draw(false);
         const auto walk=draw(true);
         RoomTalkRenderer gui;
@@ -269,7 +335,7 @@ struct ActivityCameras {
         std::array<float,3> body{};
         RoomSpeechPlacement speech;
         Check(actor.SpeechAnchor(body) &&
-              RoomTalkRenderer::Project(matrix,shot.fov,body,{xy[0],xy[1],0.f},speech,2),"Missing projected speech");
+              RoomTalkRenderer::Project(matrix,shot.ViewFov(),body,{xy[0],xy[1],0.f},speech,2),"Missing projected speech");
         struct Panel { unsigned pixels=0,cover=0,x0=480,x1=0,y0=272,y1=0; };
         auto panel=[&] {
             auto speech_frame=walk;
@@ -288,7 +354,7 @@ struct ActivityCameras {
             return result;
         };
         const auto original=panel();
-        Check(RoomTalkRenderer::Project(matrix,shot.fov,body,{xy[0],xy[1],0.f},speech,2,shot.framing>0.f),
+        Check(RoomTalkRenderer::Project(matrix,shot.ViewFov(),body,{xy[0],xy[1],0.f},speech,2,shot.framing>0.f),
               "Missing framed greeting");
         const auto shown=panel();
         Check(speech.style==3 && shown.pixels>5000 && shown.cover==0 && shown.x1<left &&
@@ -343,6 +409,7 @@ struct ActivityCameras {
             CheckEndpoint(actor,follow,"follow");
             inspected=true;
         }
+        nearest.Observe(actor,wide,follow,updates,command);
         // Projection of the actor origin, independent of pose and pixels.
         // A visible adjustment can precede the origin leaving the viewport.
         framed_wide+=wide.ViewX()!=normal;
@@ -357,6 +424,7 @@ struct ActivityCameras {
         high=std::max(high,x);
     }
     void Report(unsigned scene) const {
+        nearest.Report(scene);
         Check(plays && updates>plays && far_west<=west && far_east<=east,"Empty activity camera run");
         Check(framed_wide<=updates && outside_frame<=framed && framed<=updates,"Unexpected follow framing totals");
         std::cout<<"Activity framing "<<scene<<' '<<framed_wide<<' '<<framed<<' '<<outside_frame<<'\n';
