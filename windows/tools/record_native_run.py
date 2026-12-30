@@ -5426,6 +5426,12 @@ def measurements(name, output):
         obs.update(("timed_trip_"+key, int(value)) for key, value in
                    zip(trip_fields, trip.groups(), strict=True))
         obs.update(timed_trip_fades=3, timed_trip_preloads=2, timed_trip_starts=3, timed_trip_devices=0)
+        extra = [line for line in output.splitlines() if line.startswith(("Options audio ", "Expiry audio "))]
+        require(extra == [f"Options audio SE 70 45 15 0 BGM 105 70 35 0 cancel 5 12 home {trip[4]}",
+                          "Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music 10"],
+                "Missing option gains, return track or final room cue")
+        obs.update(timed_option_se=4, timed_option_bgm=4, timed_expiry_music=10,
+                   timed_expiry_repeats=0, timed_expiry_menu=13)
         require(re.fullmatch(r"Rearm state invitation 0 ticks \d+ running 0 argument \d+ current "
                              + banks[2] + r" activity \d+", controls[0]),
                 "Missing free menu at the music deadline")

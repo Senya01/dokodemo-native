@@ -4046,6 +4046,9 @@ def rotation_summary(tests, *, current=True):
                   "timed_trip_away_activity", "timed_trip_home_activity", "timed_trip_away_quiet",
                   "timed_trip_home_quiet")
         expected.update(timed_trip_fades=3, timed_trip_preloads=2, timed_trip_starts=3, timed_trip_devices=0)
+    if current or any(k.startswith(("timed_option_", "timed_expiry_")) for k in obs):
+        expected.update(timed_option_se=4, timed_option_bgm=4, timed_expiry_music=10,
+                        timed_expiry_repeats=0, timed_expiry_menu=13)
     require(obs.keys() == expected.keys() | set(names) and
             all(type(value) is int for value in obs.values()) and
             all(obs[k] == value for k, value in expected.items()), "Incomplete timed music queues")

@@ -4667,3 +4667,7 @@ The last live update may submit a sound. Once the resident leaves, the previous 
 ## Listening to settings through the silent player
 
 The controller changes the sound effects and music sliders after returning home. The test inspects the submitted samples through the null output, including both mute levels, cancellation and the restart of the same home track.
+
+## Evidence for options and room expiry
+
+The reader checks the setting changes against the home track from the same outing. It also checks the separate expiry sequence for repeated actor cues, continuing music and the menu sound. All comparisons use the silent player.

@@ -4960,10 +4960,12 @@ Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 
 Rearm state invitation 0 ticks 4 running 0 argument 0 current 14 activity 368
 Music rotation banks 13 14 13 waits 600 180 600 outgoing 53 incoming 27 frames 77988 queues 11
 Music outing destination 12 rotation 13 away 9 home 13 activities 399 340 fades 3 loads 2 starts 3 quiet 21 56 devices 0
+Options audio SE 70 45 15 0 BGM 105 70 35 0 cancel 5 12 home 13
 Invitation Audio arrival banks 10 2 10 starts 3 music_queues 9 editor_voices 35 room_voices 52 silent_keys 0
 Invitation Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Rearm state invitation 1 ticks 1 running 1 argument 6 current 9 activity 344
-Invitation held controls 6 music 9 menu 0 preload 0"""
+Invitation held controls 6 music 9 menu 0 preload 0
+Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music 10"""
         routes = [f"Room rotation from {a} draw {b} to {c} offset {d} fade {e} restart {f} simultaneous {g}"
                   for a, b, c, d, e, f, g in rotation_routes()]
         self.assertEqual(len(routes), 84)
@@ -4978,6 +4980,17 @@ Invitation held controls 6 music 9 menu 0 preload 0"""
                 measurements(name, log.replace(routes[1], bad))
         self.assertEqual((result["music_choices"], result["next_bank"], result["tail_frames"]), (84, 14, 77988))
         self.assertEqual((result["timed_pairs"], result["timed_completed"]), (73, 367))
+        self.assertEqual(result["timed_expiry_repeats"], 0)
+        self.assertEqual((result["timed_option_se"], result["timed_option_bgm"]), (4, 4))
+        for line in log.splitlines():
+            if line.startswith(("Options audio ", "Expiry audio ")):
+                for value in ("", line + "\n" + line, line[:-1]+"2"):
+                    with self.subTest(control=line, replacement=value), self.assertRaises(ValueError):
+                        measurements(name, log.replace(line, value))
+        for before, after in (("SE 70 45", "SE 70 44"), ("BGM 105", "BGM 104"),
+                              ("repeats 0", "repeats 1"), ("menu 5/0/13", "menu 0/4/4")):
+            with self.subTest(control=after), self.assertRaises(ValueError):
+                measurements(name, log.replace(before, after))
         self.assertEqual((result["timed_menu_switch"], result["timed_invitation_hold"],
                           result["timed_invitation_bank"]), (1, 1, 9))
         for old, new in (("current 14", "current 13"), ("running 0", "running 1"),
