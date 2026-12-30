@@ -2,6 +2,7 @@
 #include "gameplay/controller_input_win32.h"
 #include "gameplay/profile_date.h"
 #include "gameplay/nickname_owner.h"
+#include "gameplay/room_options.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -182,6 +183,57 @@ void CheckPhoneHandoff() {
     Require(phone.text()=="125","Fresh pad confirmation did not type the center digit");
 }
 
+void CheckOptionsReversal() {
+    // Use the same opening interval as OptionsButtonHandoff. Keep both
+    // faces and the shoulder held across the wipe on each input path.
+    constexpr int extended=1<<24;
+    const auto mapped=[](unsigned direction) {
+        constexpr unsigned chord=XINPUT_GAMEPAD_B|XINPUT_GAMEPAD_A|XINPUT_GAMEPAD_RIGHT_SHOULDER;
+        return MapXInputGamepad(std::uint16_t(chord|direction),0,0).buttons;
+    };
+    for (bool vertical : {true,false}) {
+        WindowsKeyboard keys;
+        keys.Press(VK_RETURN,0);
+        keys.Press(VK_ESCAPE,0);
+        keys.Press('R',0);
+        RoomOptions keyboard, pad;
+        keyboard.Open(keys.Read());
+        pad.Open(mapped(0));
+        for (unsigned i=0;i<37;++i) {
+            keyboard.Step(keys.Read(),i==36);
+            pad.Step(mapped(0),i==36);
+        }
+        const unsigned first=vertical ? VK_DOWN : VK_RIGHT;
+        const unsigned last=vertical ? VK_UP : VK_LEFT;
+        const unsigned direction=vertical ? XINPUT_GAMEPAD_DPAD_UP : XINPUT_GAMEPAD_DPAD_LEFT;
+        // The pad has already reversed by the first poll. The keyboard
+        // receives the earlier press and release between the same polls.
+        keys.Press(first,extended);
+        keys.Release(first,extended);
+        keys.Press(last,extended);
+        keyboard.Step(keys.Read(),true);
+        pad.Step(mapped(direction),true);
+        const std::array<int,3> expected{vertical ? 2 : 1,3,3};
+        Require(pad.interactive() && pad.cursor()==(vertical ? 2 : 0) && pad.values()==expected &&
+                keyboard.interactive() && keyboard.cursor()==pad.cursor() && keyboard.values()==expected,
+                "A released arrow reversed the first Options input");
+        Require(keyboard.TakeEffects()==std::vector<unsigned>{12,6} &&
+                pad.TakeEffects()==std::vector<unsigned>{12,6} && keys.Read()==mapped(direction),
+                "Opening replayed a held face or lost the new direction");
+    }
+
+    WindowsKeyboard keys;
+    keys.Press(VK_DOWN,extended);
+    keys.Press(VK_UP,extended);
+    Require(keys.Read()==0x50,"Suppressed genuinely opposing holds");
+    keys.Reset();
+    keys.Press(VK_DOWN,extended);
+    keys.Release(VK_DOWN,extended);
+    keys.Press(VK_UP,extended);
+    keys.Release(VK_UP,extended);
+    Require(keys.Read()==0x50 && !keys.Read(),"Two completed taps changed or repeated");
+}
+
 void CheckWindowsPad() {
     // Enumerate by input object bit. Each index ties an independent
     // physical position to the raw button consumed by 52DE4..52E70.
@@ -225,6 +277,7 @@ void CheckWindowsPad() {
     CheckReconnect(states);
     CheckBirthdayHandoff();
     CheckPhoneHandoff();
+    CheckOptionsReversal();
     const auto low=MapXInputGamepad(0,-32768,32767), high=MapXInputGamepad(0,32767,-32768);
     Require(low.analog_x==0 && low.analog_y==0 && high.analog_x==255 && high.analog_y==255,
             "Wrong XInput endpoints or Y sign");

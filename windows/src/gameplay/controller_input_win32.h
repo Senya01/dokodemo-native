@@ -22,7 +22,7 @@ public:
     std::uint32_t Read();
 private:
     std::array<std::bitset<256>,2> down_{}, repeatable_{};
-    std::uint32_t held_ = 0, taps_ = 0;
+    std::uint32_t held_ = 0, taps_ = 0, reversals_ = 0;
 };
 
 // Samples one explicitly selected XInput user (0..3). Scheduling remains

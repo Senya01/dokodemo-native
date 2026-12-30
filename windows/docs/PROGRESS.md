@@ -5199,3 +5199,7 @@ During the sampled return, the door frame briefly obscures most of each resident
 ## Grass in front of a moving resident
 
 The farm regression advances Suzuki and the outing camera to update 156 of ASC 895. It separates covered grass from visible blades outside the shadow mask. The grass uses its original draw order. These comparisons describe the native output without claiming pixel equivalence to PSP.
+
+## Reversing directions in Options
+
+A quick tap followed by holding its opposite produced both directions at once. The later held direction now wins after a completed tap. Genuine simultaneous arrows still use the game’s tie rules. The regression uses mapped samples without a physical controller.

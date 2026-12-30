@@ -24,6 +24,11 @@ std::uint32_t KeyButton(std::uintptr_t key) {
     }
 }
 
+std::uint32_t OppositeDirections(std::uint32_t buttons) {
+    // Raw PSP Up/Right and Down/Left are two bits apart.
+    return ((buttons & 0x30u) << 2) | ((buttons & 0xc0u) >> 2);
+}
+
 unsigned Variant(std::intptr_t flags) {
     return (flags & (1 << 24)) != 0;
 }
@@ -40,7 +45,11 @@ bool WindowsKeyboard::Press(std::uintptr_t key, std::intptr_t flags) {
         const auto variant = Variant(flags);
         down_[variant].set(key);
         repeatable_[variant].set(key);
-        taps_ |= button & ~held_;
+        const auto fresh = button & ~held_;
+        // A completed tap followed by its opposite is a reversal. Two
+        // arrows pressed together still go through the game's tie rules.
+        reversals_ |= fresh & OppositeDirections(taps_ & ~held_);
+        taps_ |= fresh;
         held_ |= button;
     }
     return button != 0;
@@ -58,8 +67,10 @@ bool WindowsKeyboard::Release(std::uintptr_t key, std::intptr_t flags) {
 
 std::uint32_t WindowsKeyboard::Read() {
     // A quick tap can start and end between game updates.
-    const auto sample = held_ | taps_;
-    taps_ = 0;
+    // Only retire the earlier tap if the later arrow is still down.
+    const auto superseded = OppositeDirections(reversals_ & held_);
+    const auto sample = held_ | (taps_ & ~superseded);
+    taps_ = reversals_ = 0;
     return sample;
 }
 
