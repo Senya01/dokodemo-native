@@ -247,6 +247,29 @@ int main(int argc, char** argv) try {
     key(bag,circle);
     wait(bag,[&]{ return bag.actions_ready(); });
     check(bag.action_cursor()==3 && !bag.requested_action() && draw()!=prompt, "Decline lost focus");
+
+    // Reopen Discard while holding Right. Count ten action closing frames,
+    // one prepare frame and ten prompt opening frames.
+    for (bool late : {false,true}) {
+        bag.Step(circle | (late ? 0u : right));
+        for (unsigned i=0;i<21;++i) bag.Step(right);
+        check(bag.active_discard_choice()==0,"Discard did not open on Yes");
+        if (late) {
+            bag.Step(right);
+            check(bag.active_discard_choice()==0,"Right repeated early at age 21");
+        }
+        bag.Step(right|circle); // At age 22 the repeat takes priority.
+        check(bag.active_discard_choice()==1 && !bag.requested_action(),
+              "A simultaneous Circle accepted Yes instead of moving to No");
+        bag.Step(circle);
+        check(bag.active_discard_choice()==1,"Releasing Right repeated Circle");
+        bag.Step(0);
+        key(bag,circle);
+        wait(bag,[&]{ return bag.actions_ready(); });
+        check(bag.action_cursor()==3 && !bag.requested_action() && bag.count()==1 &&
+              bag.selected_item() && bag.selected_item()->slot==0 && bag.selected_item()->id==18 &&
+              bag.ExchangeableGifts()==std::vector<unsigned>{0},"Held decline lost the marked gift");
+    }
     round_trip(bag,assets,2);
     key(bag,circle);
     wait(bag,[&]{ return bag.active_discard_choice()==0; });

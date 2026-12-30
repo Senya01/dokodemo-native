@@ -426,7 +426,9 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
         // 36A9C uses the full DA640 command table in the ordinary bag.
         if (action_cursor_+1==action_count()) phase_=Phase::list;
         else if (offering() || first_action_+action_cursor_==3) {
-            confirmation_.Open(buttons);
+            // The final action-list frame has already counted this sample.
+            const auto& held=directions_.samples();
+            confirmation_.Open(buttons,true,{held[2],held[3]});
             phase_=Phase::confirm;
         } else Queue(13+first_action_+action_cursor_);
     } else if (phase_==Phase::actions) {

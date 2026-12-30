@@ -4755,3 +4755,7 @@ The controller applies the mood written by a scheduled activity before updating 
 ## Cancellation in Word memo
 
 The confirmation prompt now receives both horizontal repeat ages from the closing action list. Holding a direction and confirming on its repeat tick keeps the intended item selected. The regression checks the highlighted choice and the word itself after declining.
+
+## Cancellation in the item list
+
+The test holds Right through the transition and confirms on the first repeat. The choice moves to No and a fresh press declines. The original slot and its exchange flag must survive.
