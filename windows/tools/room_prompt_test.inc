@@ -1018,6 +1018,94 @@ void CheckSingleUse(const gameplay::RoomTalkState& base,const gameplay::ColdRoom
                        <<" redraws "<<retries<<" restored "<<total<<'\n';
 }
 
+// Rank 527 can teach one place at a time. Only the fourth contact
+// should reach the story about the three places.
+void CheckKaeruThreePlaces(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                            const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x165e5,rank=527;
+    constexpr unsigned filters[]{0x403a,0x404f,0x4064};
+    constexpr int details[]{0x120,0x60,0xa0};
+    const std::string labels[]{"\x82\xdd\x82\xb3","\x82\xca\x82\xcc","\x82\xc8\x82\xe7"};
+    const Answers checks{0x16640,0x166c5,0x1674c};
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    auto list=base.fallback_list();
+    Check(list.Consume(rank)==topic,"Wrong three-place question at Kaeru rank 527");
+    for(unsigned known=0;known<=3;++known) {
+        gameplay::RoomEventSelection request;
+        if(known) request=TakeDeferred(state->talk,topic,rank);
+        const auto run=[&](Answers replies,Answers choices,bool teach) {
+            auto talk=state->talk;
+            talk.vocabulary().BeginConversation();
+            const auto trace=talk_sweep::Track(talk,true);
+            Paths path{Draws::zero,false,known!=0};
+            path.quiz_choices=std::move(choices);
+            TopicProbe visit;
+            visit.expected_reservation=163+known;
+            if(teach) visit.entries={labels[known]};
+            else if(known==2 && !replies.back()) visit.entries={""};
+            Counts totals;
+            auto next=std::make_unique<ReturnedVisit>();
+            RunPath(std::move(talk),state->body,font,4,base.fallback_list().CandidateCount(),
+                    rank,topic,path,replies,totals,known?&request:nullptr,next.get(),&visit);
+            auto& words=next->talk.vocabulary();
+            words.BeginConversation();
+            const unsigned kept=known+unsigned(teach);
+            const auto sites=PromptReturns(*trace,4,known,known<3);
+            const unsigned last=known<3?checks[known]+6:0x1696d;
+            Check(totals.direct==1 && std::equal(sites.begin(),sites.end(),checks.begin()) &&
+                  std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                      return step.site==last && step.opcode==0x31;
+                  }) &&
+                  next->talk.learned_word_serial()==kept && visit.observed_reservations==visit.entries.size() &&
+                  !words.HasField(163+kept,0) && visit.messages.count(0x16759)==unsigned(known==3),
+                  "Kaeru skipped a place request or continued the story too early");
+            for(unsigned i=0;i<3;++i) {
+                Check(words.CountMatches(filters[i])==unsigned(i<kept),"Wrong number of eligible places");
+                if(i<kept) Check(words.FindWritten(labels[i])==int(163+i) && words.FieldInt(163+i,7)==64 &&
+                                 words.FieldInt(163+i,8)==details[i] && words.MatchesPredicate(163+i,filters[i]),
+                                 "A later question changed an earlier place");
+            }
+            if(!teach) Check(next->talk.TakeTopicEnqueues().empty(),"Unexpected repeated place question");
+            if(known==2) {
+                Check(visit.messages.count(0x8ed0) && !visit.messages.count(0x1677a),
+                      "Missing clarification before the country editor");
+                if(!teach) {
+                    auto free=words;
+                    Check(visit.messages.count(0x3e5f) && !words.HasField(165,1) &&
+                          !words.HasField(165,2) && free.ReserveWord()==165,
+                          "Declining or cancelling left the country slot occupied");
+                }
+            }
+            if(known==3) {
+                const auto expect=[&](unsigned site,unsigned local,unsigned n) {
+                    visit.Expect(site,labels[n]);
+                    const auto& uses=visit.operands.at(site);
+                    Check(std::count_if(uses.begin(),uses.end(),[&](const auto& word) {
+                        return word.local==local && word.row==int(163+n) && word.field==1;
+                    })==1,"Kaeru confused the three taught places");
+                };
+                expect(0x1677a,4,1);
+                expect(0x167dc,6,2);
+                expect(0x1684e,1,0);
+                expect(replies.front()?0x16907:0x168a3,1,0);
+                Check(!visit.messages.count(replies.front()?0x168a3:0x16907),"Both replies were displayed");
+            }
+            RecordProgram(seen,*trace);
+            return next;
+        };
+        if(known<2) state=run({0,0,0},{3,2,5},true);
+        else if(known==2) {
+            // Fork at the same queued contact after asking for clarification.
+            run({2,1},{3,2},false);
+            run({2,0},{3,2},false);
+            state=run({2,0,0,0},{3,2,2,5},true);
+        } else {
+            run({0},{2},false);
+            run({1},{2},false);
+        }
+    }
+}
+
 // With only a city the city-only story is ready, but all three
 // comparisons must still request a country. Classify the place by
 // answering Kaeru, without applying a dictionary mask from the test.

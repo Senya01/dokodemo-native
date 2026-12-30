@@ -5383,3 +5383,7 @@ The August selector runs against an existing room fixture. Both opening replies 
 ## Declining after the opening word
 
 Toro can hear a direct refusal or explain the prompt before the player declines. Each route checks the closing text, return and absence of an editor or new dictionary row. This is the single-player invitation.
+
+## Three places for one question
+
+From a fresh roster the three filters in rank 527 require distinct kinds of place. Each successful lesson queues the next contact. The last request branches into refusal, cancellation or acceptance. Both final replies use the intended rows. The test controls choices and advances the queue directly.

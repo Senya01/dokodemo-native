@@ -2518,7 +2518,10 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckHeartbreak(base,base_actor,font,seen);
             CheckKnownPartner(dir,base,base_actor,font,seen);
         }
-        if(species==4) CheckCityOnly(base,base_actor,font,seen);
+        if(species==4) {
+            CheckCityOnly(base,base_actor,font,seen);
+            CheckKaeruThreePlaces(base,base_actor,font,seen);
+        }
         if(species<2) {
             // Profile bit 1 selects the other action or name list. Test the
             // empty list before teaching the corresponding word elsewhere.
