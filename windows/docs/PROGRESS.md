@@ -4377,3 +4377,7 @@ Across 5,927 poses the earlier Windows projection had 1,093 overlaps covering 21
 ## Validate each dialogue view
 
 Each of the 100 views records the number of activities, earlier overlaps and edge contacts, their pixel counts and the number of horizontal and vertical camera adjustments. The reader checks the scene order and requires the walk count to match the same actor's movement test. It checks all fields against a digest for that actor. Missing data stays unmeasured on an older report. Five omitted sets and 700 individual counter changes were rejected on the measured inputs.
+
+## Inspect dialogue clearance by companion and scene
+
+Choose Dialogue close-up under Camera limits by scene. The 100 tiles each cover one character in one location. The detail bars distinguish a panel covering actor pixels from the actor reaching the screen edge. One pose can have both issues. In the office, for example, 43 of Usagi's 59 poses had an overlap and four touched the edge. All 59 now clear both checks.
