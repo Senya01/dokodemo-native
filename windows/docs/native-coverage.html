@@ -6292,6 +6292,9 @@ dialog #close {display:block}
           if(actor==="Robo" && rank===186 && ratings.choice_inherited_during===0 &&
              ratings.choice_inherited_after===1 && ratings.choice_inherited_direct===1)
             explanation+=" Robo also tried Toro’s dictionary. Its only match was busy during the reading question and available again after a refusal.";
+          if(actor==="Robo" && rank===186 && ratings.choice_partner_before===1 &&
+             ratings.choice_partner_after===0 && ratings.choice_partner_reused===2)
+            explanation+=" A partner conversation could use the last match, but it was available again when a new conversation started.";
         }
         const site="0x"+pc.toString(16).toUpperCase();
         const heading="Rank "+rank+" · "+site+" · "+labels[evidence];

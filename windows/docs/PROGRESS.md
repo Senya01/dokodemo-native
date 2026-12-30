@@ -4743,3 +4743,7 @@ After twelve changed opinions, the test teaches one preferred item and checks it
 ## An inherited word during a partner conversation
 
 After a reading correction, a partner topic can reserve the only matching word or select a different row. Both partner visits return before the next ordinary contact. The reader checks both draws and two successful uses in the following contacts. Neither visit demonstrates an ordinary lookup failure.
+
+## An explanation on the Robo topic cell
+
+The interactive cell for Robo rank 186 explains why temporary use of the last word during a visit cannot certify the missing direction in the next conversation. The note requires both partner observations in the run.
