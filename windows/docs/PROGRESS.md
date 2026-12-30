@@ -4503,3 +4503,7 @@ The actor test requests ASC 162 once per character after the entrance. The actor
 ## Door and camera measurements in the test result
 
 The actor test records seven values per character, covering the elapsed updates, commands 162 through 167, actions on both doors, first hall update, hold duration, release and request count. A successful current actor run must supply all five ordered records. Missing measurements on older reports leave this section empty. Failure of the actor test cannot supply a camera result.
+
+## The entrance hall on the camera map
+
+The activity map shows the hall entry and return updates, the time the camera held at the doorway, both door cycles and six actor commands per character. Selecting a square links the same character to ASC 162. Keyboard users can move across measurements or down to the next character. Old or stale reports supply no squares.

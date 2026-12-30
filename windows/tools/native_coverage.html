@@ -454,6 +454,21 @@ dialog #close {display:block}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
 #jobs {container-type:inline-size}
+#hall-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#hall-view h3 {margin:0;font-size:15px}
+.hall-route {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:10px 24px;margin-top:8px}
+#hall-table {display:grid;grid-template-columns:48px minmax(0,1fr);align-content:start}
+#hall-steps,#hall-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center}
+#hall-steps {font-size:11px;color:var(--muted);padding-bottom:4px}
+#hall-actors {display:grid;grid-auto-rows:24px;align-items:center;font-size:12px;color:var(--muted)}
+#hall-actors .current {color:white}
+#hall-grid {grid-auto-rows:24px;--shade:var(--green)}
+#hall-grid span {display:grid;place-items:center;cursor:pointer;font:600 12px var(--mono);color:#09171d}
+#hall-grid span:nth-child(5n+2) {--shade:#7abfff}
+#hall-grid span:nth-child(5n+4),#hall-grid span:nth-child(5n) {--shade:#efbe60}
+#hall-grid span:hover {outline:1px solid white;z-index:2}
+#hall-inspect p {margin:4px 0}
+#hall-inspect .question-actions {margin-top:6px}
 #track-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #track-heading {margin:0;font-size:15px}
 #track-key {margin:0}
@@ -1376,6 +1391,29 @@ dialog #close {display:block}
       </div>
     </div>
     <p id="track-note" class="description">Bars show the share of updates beyond either limit. The test samples each movement until the actor is ready, then for 30 more updates. It runs both camera modes independently. A limit applies to the camera target, so the actor can still be visible.</p>
+  </div>
+  <div id="hall-view" hidden>
+    <div class="header-line"><h3 id="hall-heading">Entrance hall</h3><span class="muted" id="hall-count"></span></div>
+    <div class="hall-route">
+      <div id="hall-table">
+        <div></div>
+        <div id="hall-steps"><span>Entry</span><span>Hold</span><span>Return</span><span>Doors</span><span>Actions</span></div>
+        <div id="hall-actors"></div>
+        <div id="hall-grid" class="questions-field" role="slider" tabindex="0" aria-labelledby="hall-heading" aria-describedby="hall-help" aria-valuemin="1"></div>
+      </div>
+      <div id="hall-inspect">
+        <div role="status" aria-atomic="true">
+          <strong id="hall-name"></strong>
+          <p id="hall-value"></p>
+          <p class="description" id="hall-help">Entry and return are update numbers. Hold is a duration. Select a square to see how the camera follows the walk through both doors.</p>
+        </div>
+        <div class="question-actions">
+          <button type="button" class="link" id="hall-command">Show ASC 162</button>
+          <a id="hall-test">Test details</a>
+          <a id="hall-code">Camera code</a>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 <section id="cues" aria-labelledby="cues-heading" hidden>
@@ -3617,6 +3655,54 @@ dialog #close {display:block}
       paint();
     }
     cameraMap();
+    function entranceHall() {
+      const results=v.hall_camera;
+      if(results?.length!==actorNames.length) return;
+      const field=$("#hall-grid"), names=[], cells=[];
+      for(const [index,actor] of actorNames.entries()) {
+        const name=el("span",actor);
+        $("#hall-actors").append(name);
+        names.push(name);
+        const row=results[index];
+        const actionCount=row.commands.toString(2).split("1").length-1;
+        const doorCount=row.doors.toString(2).split("1").length-1;
+        const steps=[
+          ["Entry",row.entry,"The actor passed X 2500 on update "+fmt(row.entry)+". The wide camera began following the hall."],
+          ["Hold",row.held,"The view stayed at X 3700 for "+fmt(row.held)+" updates while the actor moved beyond the doorway."],
+          ["Return",row.release,"On update "+fmt(row.release)+" the camera released the hold and tracked the walk back into the room."],
+          ["Doors",doorCount+"/4","Both doors opened and closed. The test checks all four background actions, 2, 3, 6 and 7."],
+          ["Actions",actionCount+"/6","One request for ASC 162 reached every command through ASC 167 before the actor was ready."]
+        ];
+        for(const [label,value,message] of steps) {
+          const node=el("span",String(value));
+          const title=actor+" · "+label;
+          node.dataset.index=cells.length;
+          node.title=title+" · "+message;
+          node.setAttribute("aria-hidden","true");
+          cells.push({node,title,actor,message,index,samples:row.samples});
+          field.append(node);
+        }
+      }
+      function choose(i) {
+        const entry=cells[i];
+        cells.forEach((c,j)=>c.node.classList.toggle("chosen",i===j));
+        names.forEach((n,j)=>n.classList.toggle("current",j===entry.index));
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",entry.node.title);
+        $("#hall-name").textContent=entry.title+" · "+fmt(entry.samples)+" updates";
+        $("#hall-value").textContent=entry.message;
+        $("#hall-command").onclick=()=>showCommand(entry.actor,162);
+      }
+      const total=results.reduce((n,r)=>n+r.samples,0);
+      $("#hall-count").textContent=results.length+" walks · "+fmt(total)+" updates";
+      $("#hall-test").href="#"+testId("game-room-actor");
+      $("#hall-code").href=source+"src/gameplay/room_camera.h";
+      field.setAttribute("aria-valuemax",cells.length);
+      linkGrid(field,cells,choose);
+      choose(0);
+      $("#hall-view").hidden=false;
+    }
+    entranceHall();
     draw();
   }
   activityMap();
