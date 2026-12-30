@@ -4389,3 +4389,7 @@ The README shows one dialogue tile per companion and location. Gold marks the 68
 ## The opening line in the room
 
 The Robo, Usagi, Inu and Kaeru introduction tests check the first full panel in the actual 480 by 272 framebuffer. Each must show the panel interior across columns 306 to 461 with visible text. The Robo case also samples the cabinet edge against the wall, so a misplaced speaker cannot pass on the panel position alone. On the first full panel, the measured red-channel difference was −12.7 in the earlier Windows frame and 135.8 with the camera correction. Toro keeps the existing cabinet and return checks.
+
+## The title warning for an empty save volume
+
+The media builder now reads the three low-space strings used at 31470 from the player's BOOT. The first two wrap after 21 and 22 characters. Their first lines occupy 316 and 318 pixels of the 320-pixel text box. The confirmation hint shares its source with the clock notice. Building both from the same disc preserved all 634 existing assets and added one 146-byte file. This check covers the media only.
