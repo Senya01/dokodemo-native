@@ -82,24 +82,33 @@ void AdoptCompanion(BootToDisplay& boot, unsigned actor, bool replace_departed) 
         Require(boot.CommitNickname("NEXT"), "Could not name the new companion");
     }
     finish_name();
-    Await(boot, [&] { return panel(4) && title.profile_present_mask() == 1; }, "Missing profile editor");
-    Rest(boot, 12);
-    Require(boot.CommitNickname(player), "Could not enter the player name");
-    finish_name();
-    Await(boot, [&] { return title.gender_list_visible(); }, "Missing gender list");
-    Rest(boot, 12);
-    Press(boot, circle);
-    Rest(boot, 34);
-    for (unsigned field = 0; field < 3; ++field) {
+    if (replace_departed) {
+        // 342D8 restored the player. A full form goes directly to Yes/No
+        // after the new companion's nickname is accepted.
+        Await(boot, [&] { return panel(4) && title.confirmation_requested(); },
+              "Missing inherited profile confirmation");
+        Require(title.replacing_slot() && title.profile_present_mask() == 127 && title.active_profile_row() == 0,
+                "Replacement did not retain the complete player profile");
+    } else {
+        Await(boot, [&] { return panel(4) && title.profile_present_mask() == 1; }, "Missing profile editor");
+        Rest(boot, 12);
+        Require(boot.CommitNickname(player), "Could not enter the player name");
+        finish_name();
+        Await(boot, [&] { return title.gender_list_visible(); }, "Missing gender list");
+        Rest(boot, 12);
         Press(boot, circle);
-        Rest(boot, 24);
+        Rest(boot, 34);
+        for (unsigned field = 0; field < 3; ++field) {
+            Press(boot, circle);
+            Rest(boot, 24);
+        }
+        Await(boot, [&] { return title.blood_list_visible(); }, "Missing blood group list");
+        Rest(boot, 12);
+        Press(boot, circle);
+        Rest(boot, 26);
+        Require(boot.CommitNickname("123"), "Could not enter the phone number");
+        finish_name();
     }
-    Await(boot, [&] { return title.blood_list_visible(); }, "Missing blood group list");
-    Rest(boot, 12);
-    Press(boot, circle);
-    Rest(boot, 26);
-    Require(boot.CommitNickname("123"), "Could not enter the phone number");
-    finish_name();
     Await(boot, [&] { return title.profile_present_mask() == 127; }, "Profile did not accept all seven fields");
     Rest(boot, 24);
     Press(boot, circle);
@@ -111,7 +120,8 @@ void AdoptCompanion(BootToDisplay& boot, unsigned actor, bool replace_departed) 
 }
 
 void VerifyStartupRoom(BootToDisplay& boot, unsigned actor, bool replace_departed,
-                       std::shared_ptr<const RoomScriptVisits>* greeting) {
+                       std::shared_ptr<const RoomScriptVisits>* greeting,
+                       std::string_view expected_player) {
     // Keep the room in the midday period while advancing the test's frames.
     // The startup worker still used the Windows clock to initialize the session.
     auto calendar = boot.Calendar();
@@ -157,7 +167,7 @@ void VerifyStartupRoom(BootToDisplay& boot, unsigned actor, bool replace_departe
             const std::string_view name = event.name;
             if (name == "gift-received") ++gifts;
             if (name == "diary-created") {
-                Require(event.text.size() == 1 && event.text.front() == player, "Room did not use the adopted player name");
+                Require(event.text.size() == 1 && event.text.front() == expected_player, "Room did not use the adopted player name");
                 ++diaries;
             }
         }

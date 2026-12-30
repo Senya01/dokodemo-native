@@ -4563,3 +4563,7 @@ An accepted scheduled action owns the first open poll, including when the player
 ## Restore both parts of a custom greeting
 
 The introduction test now saves a custom question, reloads the dictionary and questions together, and checks the composed label and both strings. A second load starts with a previous question still in memory. It checks the later timestamp and verifies that withdrawing the question clears both tags and strings. These are local table round trips. They do not require an external peer.
+
+## The completed profile after a farewell
+
+The normal and extended endings keep the completed slot until a new System save. The replacement driver used to wait for a single filled row and failed after the title began restoring all seven. It now requires confirmation on the complete form, checks the diary against the player from the completed stay and compares the player, gender, birthday, blood group and phone after saving. The linked route covers a new Toro and a different companion, Robo. The first adoption still uses guided entry.

@@ -301,7 +301,7 @@ void CheckLinkedReplacement(const std::filesystem::path& install, unsigned actor
     Require(boot->Initialize() && boot->InitializeClock(date,168) &&
             boot->MountDataArchive(install/"assets/iso/PSP_GAME/USRDIR/data/DATA.BP") && boot->PrepareTitle(),
             "Could not reopen the completed stay for replacement");
-    VerifyStartupRoom(*boot,actor,true);
+    VerifyStartupRoom(*boot,actor,true,nullptr,old.player.text());
     Require(ReadRetailSlot(slot)==prior,"The replacement modified the completed stay before System save");
     unsigned saves=0;
     const auto step=[&](unsigned buttons=0) {
@@ -319,6 +319,10 @@ void CheckLinkedReplacement(const std::filesystem::path& install, unsigned actor
     const auto saved=DecodeRetailUtilityRequest(ReadRetailSlot(slot),RetailSaveProfile{});
     const auto active=saved.profile.ReadProfile();
     const auto retained=saved.profile.ReadLetterSender();
+    Require(active.player.text()==old.player.text() && active.gender==old.gender &&
+            active.packed_birthday==old.packed_birthday && active.blood==old.blood &&
+            active.phone.text()==old.phone.text(),
+            "Replacement System save changed inherited player fields");
     const auto owners=RoomSaveOwners::FromActorGraph(saved.actor);
     Require(saved.profile.FarewellFlag()==0 && active.actor==actor && active.nickname.text()=="NEXT" && active.player.text()=="AKI" &&
             retained && retained->actor==sender->actor && retained->nickname==sender->nickname &&
