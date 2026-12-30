@@ -4947,3 +4947,7 @@ Robo now has a check for each of the three preset questions. Fifteen returns inc
 ## Withdrawing a visiting card
 
 After meeting two contacts with the same name, the player previews and withdraws a card twice. Both privacy choices leave the notebook, inventory, pending story and question records intact after the farewell. The test visits all five companions locally.
+
+## A visit while the travel menu closes
+
+The last frame of the travel menu can coincide with a visit becoming due on day 13. The game used to dispatch the travel request after the visit had taken over. The input gate now drops the delayed menu result. Circle answers the visit once, and the menu becomes available again on return.

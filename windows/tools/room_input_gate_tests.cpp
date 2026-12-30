@@ -1,4 +1,6 @@
 #include "gameplay/room_input_gate.h"
+#include "gameplay/room_activity_phase.h"
+#include "recovered/rng_native.h"
 #include "gameplay/room_options.h"
 #include "gameplay/room_menu.h"
 #include <optional>
@@ -183,6 +185,53 @@ void PendingOrder() {
     Check(gate,circle,open,E::ordinary);
 }
 
+// The last MMENU update and 8DE7C can land on the same display. DrawScene
+// starts day 13's event before the next manager poll can dispatch travel.
+void PenultimateTravelMenu() {
+    constexpr unsigned midnight=13u*1440;
+    for (const int result : {1,2,-1}) {
+        const bool away=result!=2;
+        const unsigned close=result<0 ? 0x4000u : circle;
+        RoomInputGate gate;
+        RoomMenu menu;
+        RoomActivityPhase activity;
+        dokodemo::recovered::RngNativeOwner rng;
+        rng.ApplyInitializerTimeT32(168,1,"Day 13 travel menu");
+        for (unsigned day=1;day<=12;++day) activity.RegisterDay(day*1440);
+        activity.Enter(midnight-1,rng);
+        activity.ReturnToRoom(midnight-1,0,rng);
+        activity.SetAmbientDeadline(midnight);
+        RoomActivityFrame actor{4,true,0,0,1,0,false,{},true};
+        if (away) { actor.scene=12; actor.outing_deadline=midnight-1; }
+        gate.SetMenuEnabled(true);
+        for (unsigned tick=1;tick<=60;++tick) {
+            if (tick==60) actor.period=5;
+            activity.Advance(tick==60 ? midnight : midnight-1,actor,rng);
+            const unsigned keys=tick==20 ? right : tick==40 ? 0x40u : tick>=50 ? close : 0u;
+            const auto closed=menu.active() ? menu.Step(keys) : std::optional<int>{};
+            const auto event=gate.Step(keys,open,closed);
+            if (event!=(tick==20 ? E::menu : E::none) || (tick==60 && closed!=result))
+                throw std::runtime_error("Travel menu missed the calendar update");
+            if (event==E::menu) menu.Open(keys,away);
+        }
+        if (menu.active() || activity.state()!=RoomActivityPhase::State::calendar ||
+            !activity.RegisterDay(midnight) || activity.day_number()!=13 || activity.ScheduledEvent(1)!=2)
+            throw std::runtime_error("Day 13 visit lost priority to the ambient timer or trip");
+        activity.FinishDayRegistration(true);
+        gate.RequestScheduledAction();
+        if (gate.Step(close,open)!=E::none || gate.room_controls_ready())
+            throw std::runtime_error("Closed menu displaced the day 13 visit");
+        Check(gate,right,open,E::none);
+        Check(gate,0,open,E::none);
+        Check(gate,circle,open,E::during_action); // The visit's invitation accepts (12,5).
+        Check(gate,circle,open,E::none);
+        gate.FinishAction();
+        Check(gate,0,open,E::none);
+        Check(gate,0,open,E::none);
+        Check(gate,right,open,E::menu);
+    }
+}
+
 void ReturnWaitsForScript() {
     RoomInputGate gate;
     gate.SetMenuEnabled(true);
@@ -357,6 +406,7 @@ int main() try {
     MenuReturn(2, E::outing);
     for (int result = 8; result <= 11; ++result) MenuReturn(result, E::friends_action);
     ReturnWaitsForScript();
+    PenultimateTravelMenu();
     InventoryMenuReturn();
     OptionsApplyRepeat();
     OptionsButtonHandoff();

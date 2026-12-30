@@ -35,7 +35,12 @@ public:
         else {
             RequestAction();
             // The scene already started before this frame's room input poll.
-            if (phase_ == Phase::room) phase_ = Phase::scheduled_start;
+            // MMENU can have closed on the preceding calendar check. Its
+            // delayed dispatch clears GAME0, and cancel would reopen input.
+            if (phase_ == Phase::room || phase_ == Phase::post_menu_action || phase_ == Phase::cancel_menu) {
+                menu_action_ = -1;
+                phase_ = Phase::scheduled_start;
+            }
         }
     }
     void FinishAction() { request9_ = true; }
