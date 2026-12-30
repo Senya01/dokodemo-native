@@ -1235,6 +1235,25 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             next(filter_summary([(0, 7, 0, 2, 64, 1, 1)]))
 
+    def test_activity_moods_need_all_commands_times_and_backgrounds(self):
+        from test_room_activity_paths import check_mood_paths
+
+        rows = [(0, 331, 1, 2, 1, 9, 1), (7, 443, 62, 1, 1, 1, 1)]
+        home = b"Activity moods 0 331 L 0.250.T8 3.272.T6"
+        away = b"Activity moods 1 443 S 0.110.W60D88T6"
+        check_mood_paths(rows, [home, away])
+        for before, after in ((b"443", b"442"), (b"S ", b"L "), (b"W60", b"W0"),
+                              (b"D88", b""), (b"T6", b"T257"), (b"W60", b"W60X")):
+            with self.assertRaises(ValueError):
+                check_mood_paths(rows, [home, away.replace(before, after)])
+        for first in (home.rsplit(b" ", 1)[0], home.replace(b"3.", b"0."),
+                      home.replace(b"250.", b"0."), home.replace(b"0.250", b"1.250")):
+            with self.assertRaises(ValueError):
+                check_mood_paths(rows, [first, away])
+        for incomplete in ([home], [home, home], [away, away, home]):
+            with self.assertRaises(ValueError):
+                check_mood_paths(rows, incomplete)
+
     def test_missing_previous_activity_checks_every_command(self):
         from test_room_activity_paths import check_absent_producer
 

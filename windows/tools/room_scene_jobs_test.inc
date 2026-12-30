@@ -139,7 +139,7 @@ void Update(Node& v) {
     if(!v.actor.Advance()) throw std::runtime_error("Activity failed: "+v.actor.error());
     if(auto flag=v.actor.game28_write()) v.tv=*flag!=0;
 }
-Node Play(Node v,unsigned id,unsigned pause) {
+Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr) {
     Check(v.actor.RequestActivity(id) && !v.actor.command_ready(),"Could not queue activity");
     Check(!v.actor.RequestActivity(id),"A queued activity accepted a second reservation");
     unsigned ready=0;
@@ -149,6 +149,7 @@ Node Play(Node v,unsigned id,unsigned pause) {
               "Activity start count");
         if(!ready && v.actor.command_ready()) ready=tick;
         if(ready && tick==ready+pause) {
+            if(first_ready) *first_ready=ready;
             // A new occurrence can repeat the last command, even when the
             // actor has cleared the flag that originally ended the wait.
             auto copy=v;
@@ -186,34 +187,29 @@ struct Approaches {
         }
     }
 
-    void Probe(const Node& ending,unsigned row,bool after_walk=false) {
-        auto& table=after_walk?prepared:paths;
-        auto [it,inserted]=table.emplace(row,std::string{});
-        Check(inserted,"Repeated approach probe");
-        auto& marks=it->second;
-        if(!after_walk) ++rows;
+    std::string Trace(const Node& ending,unsigned row,std::string* timings=nullptr) const {
+        std::string marks;
         for(const auto& room:meshes) {
+            unsigned steps=0;
             auto actor=ending.actor;
             const auto start=actor.position();
             const auto request=room.QueryActorRegion(start);
             if(request.inside) {
                 if(!actor.BeginConversationApproach(room,request)) throw std::runtime_error(actor.error());
-                for(unsigned tick=0;tick<256 && !actor.ConversationApproachDone();++tick) {
+                for(;steps<256 && !actor.ConversationApproachDone();++steps) {
                     Step(actor);
                     Check(actor.position()==start,"An in-range turn moved the actor");
                 }
                 Check(actor.ConversationApproachDone() && request.target==start,"In-range turn never completed");
                 marks+='T';
-                if(!after_walk) ++inside;
+                if(timings) *timings+='T'+std::to_string(steps);
                 continue;
             }
             const auto path=room.ActorRoute(start,request.target);
             if(path.empty()) throw std::runtime_error("Missing approach after activity row "+std::to_string(row));
             const bool clear=room.DirectActorRoute(start,request.target);
             marks+=clear?'W':'D';
-            if(!after_walk) {
-                if(clear) ++direct; else ++blocked;
-            }
+
             Check((path.size()==1)==clear && path.back()==request.target && path.size()<=31,"Wrong GAME17 path");
             auto point=start;
             for(const auto& next:path) {
@@ -223,7 +219,7 @@ struct Approaches {
             if(!actor.BeginConversationApproach(room,request)) throw std::runtime_error(actor.error());
             Check(!actor.ConversationApproachDone() && actor.position()==start,"GAME18 released early");
             unsigned arrived=0;
-            for(unsigned tick=0;tick<2500 && !actor.ConversationApproachDone();++tick) {
+            for(;steps<2500 && !actor.ConversationApproachDone();++steps) {
                 const auto before=actor.position();
                 Step(actor);
                 if(before==actor.position()) continue;
@@ -232,14 +228,72 @@ struct Approaches {
             }
             Check(actor.ConversationApproachDone() && actor.position()==request.target &&
                   room.ContainsActor(actor.position()) && arrived==path.size(),"Incomplete approach to conversation");
+            if(timings) *timings+=marks.back()+std::to_string(steps);
         }
+        return marks;
+    }
+    void Probe(const Node& ending,unsigned row,bool after_walk=false) {
+        auto& table=after_walk?prepared:paths;
+        auto [it,inserted]=table.emplace(row,Trace(ending,row));
+        Check(inserted,"Repeated approach probe");
+        if(after_walk) return;
+        ++rows;
+        for(char kind:it->second) {
+            if(kind=='T') ++inside;
+            else if(kind=='W') ++direct;
+            else ++blocked;
+        }
+    }
+
+    // Run each admitted mood on a fresh copy. The main walk keeps its actor,
+    // RNG and timing. For the four rows per companion without a producer for
+    // 62, keep the selector input separate from the idle motion probe.
+    void CheckMoods(const Node& base,const Roster& roster,unsigned index,
+                    const RoomActivitySelector& selector,Engine rng,bool first,bool separate=false) const {
+        const auto& row=roster[index];
+        const auto [prior,pose,tv]=base.key();
+        const int period=FirstBit(row[4]);
+        Check(row[5] && !(row[5]&~63u),"Activity has an unexpected mood mask");
+        std::string results;
+        for(int mood=0;mood<6;++mood) {
+            if(!(row[5]&(1u<<mood))) continue;
+            Node trial=base;
+            trial.actor.SetMood(mood);
+            const RoomActivityInputs input{first,int(row[0]),separate?int(row[2]):int(prior),
+                                           int(pose),period,mood,tv};
+            if(separate) {
+                Engine control=rng;
+                Check(row[2]==62 && prior==0,"Unexpected separate mood test");
+                for(bool initial:{true,false}) {
+                    auto real=selector.Select({initial,int(row[0]),int(prior),int(pose),period,mood,tv},control);
+                    Check(std::find(real.rows.begin(),real.rows.end(),index)==real.rows.end(),
+                          "Missing predecessor entered the real mood list");
+                }
+            }
+            auto draws=rng;
+            std::optional<unsigned> command;
+            for(unsigned attempt=0;attempt<4096;++attempt) {
+                const auto pick=selector.Select(input,draws);
+                if(pick.selected_row!=index) continue;
+                Check(pick.effective_field58==row[2] && pick.command==row[1],"Wrong activity for mood");
+                command=pick.command;
+                break;
+            }
+            Check(bool(command),"No matching mood draw");
+            unsigned ready=0;
+            auto ending=Play(std::move(trial),separate?row[1]:*command,30,&ready);
+            std::string approach;
+            Trace(ending,index,&approach);
+            results+=" "+std::to_string(mood)+"."+std::to_string(ready)+"."+approach;
+        }
+        std::cout<<"Activity moods "<<index<<' '<<row[1]<<' '<<(separate?'S':'L')<<results<<'\n';
     }
 };
 
 // A separate actor setup can produce a state absent from the idle walk.
 // Keep draws local so this probe cannot change the traversal or its order.
 Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
-                 const RoomActivitySelector& selector,Engine draws) {
+                 const RoomActivitySelector& selector,Engine draws,const Approaches& routes) {
     const auto& row=rows[index];
     const int period=FirstBit(row[4]),mood=FirstBit(row[5]);
     v.actor.SetMood(mood);
@@ -255,6 +309,7 @@ Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
     const auto [prev,posture,flag]=v.key();
     const auto position=v.actor.position();
     Check(Eligible(row,row[0],prev,posture,period,mood,flag),"Setup missed its activity state");
+    routes.CheckMoods(v,rows,index,selector,draws,false);
     const RoomActivityInputs input{false,int(row[0]),int(prev),int(posture),period,mood,flag};
     for(unsigned attempt=0;attempt<4096;++attempt) {
         const auto choice=selector.Select(input,draws);
@@ -310,6 +365,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             auto input_actor=v;
             input_actor.actor.SetMood(mood);
             try {
+                routes.CheckMoods(v,rows,i,selector,rng,first);
                 auto next=Play(std::move(input_actor),r[1],30+rng.NextC3234()%31);
                 routes.Probe(next,i);
                 if(history.insert(next.key()).second) states.push_back(std::move(next));
@@ -332,7 +388,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
         // Outside the room, the seated pose required by 309 is absent
         // from the ordinary walk above. Run 306 as a separate test setup.
         if(r[1]==309 && r[2]==0 && r[3]==8) {
-            routes.Probe(FollowSetup(start,306,rows,i,selector,rng),i);
+            routes.Probe(FollowSetup(start,306,rows,i,selector,rng,routes),i);
             totals.classes.at(i)='P';
             ++seated;
         } else {
@@ -346,7 +402,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
             else if(scene==14 && r[2]==117) setup=872;
             else if(scene==15 && r[2]==121) setup=900;
             else if(scene==15 && r[2]==122) setup=901;
-            if(setup) routes.Probe(FollowSetup(start,setup,rows,i,selector,rng),i,true);
+            if(setup) routes.Probe(FollowSetup(start,setup,rows,i,selector,rng,routes),i,true);
             else {
                 // SelectRows and the idle playback below are independent for
                 // these rows. There is no assignment of 62 in the actor bank.
@@ -362,6 +418,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
                           std::find(choice.rows.begin(),choice.rows.end(),i)==choice.rows.end(),
                           "Row with an absent predecessor passed the idle filter");
                 }
+                routes.CheckMoods(v,rows,i,selector,rng,true,true);
                 std::cout<<"Activity separate "<<i<<' '<<scene<<' '<<r[2]<<' '<<r[1]<<'\n';
             }
             Check((r[3]&(1u<<v.actor.source_field50()))!=0,"Wrong initial pose for isolated activity");

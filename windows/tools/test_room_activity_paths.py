@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import mmap
 import os
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -187,7 +188,35 @@ def original(game, actor):
             setups.append(f"Activity setup {i} {scene} {code} {need} 1 {command} {x} {y}".encode())
     require(len(separate) == 4, "Changed activity rows without a producer")
     links = [f"{scene}.{command}" for scene, command, *_ in rows]
-    return labels, len(blocks), len(packed), setups, separate, list(filter_summary(rows)), links
+    return labels, len(blocks), len(packed), setups, separate, list(filter_summary(rows)), links, rows
+
+
+def check_mood_paths(rows, lines):
+    """Match every controlled play to its own KSC mood mask and backgrounds."""
+    seen = set()
+    for line in lines:
+        if not line.startswith(b"Activity moods "):
+            continue
+        _, _, index, command, source, *played = line.split()
+        i = int(index)
+        require(0 <= i < len(rows) and i not in seen, "Unknown or repeated mood row")
+        seen.add(i)
+        scene, actor_command, previous, _, _, moods, _ = rows[i]
+        require(command == str(actor_command).encode() and source == (b"S" if previous == 62 else b"L"),
+                "Wrong mood command or setup")
+        expected = [n for n in range(6) if moods & (1 << n)]
+        require(len(expected) == len(played) and played, "Wrong number of mood trials")
+        for mood, cell in zip(expected, played, strict=True):
+            actual, release, journey = cell.split(b".")
+            require(actual == str(mood).encode() and 1 <= int(release) <= 7970,
+                    "Invalid mood or release time")
+            steps = re.findall(rb"([TWD])([0-9]+)", journey)
+            require(len(steps) == (3 if scene else 1) and b"".join(k+n for k, n in steps) == journey,
+                    "Wrong backgrounds for mood")
+            for kind, ticks in steps:
+                low, high = (0, 256) if kind == b"T" else (1, 2500)
+                require(low <= int(ticks) <= high, "Invalid approach time")
+    require(len(seen) == len(rows), "Incomplete activity moods")
 
 
 def main():
@@ -198,7 +227,7 @@ def main():
     args = parser.parse_args()
     require(os.name == "nt" and os.environ.get("DOKODEMO_TEST_AUDIO") == "null",
             "Windows and the null sound sink are required")
-    labels, commands, packed, setups, separate, filters, links = original(args.game, args.actor)
+    labels, commands, packed, setups, separate, filters, links, rows = original(args.game, args.actor)
     run = subprocess.run([args.executable.resolve(), args.game, "--scene-jobs", str(args.actor)],
                          creationflags=subprocess.CREATE_NO_WINDOW, timeout=600,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -208,6 +237,7 @@ def main():
             sys.stdout.buffer.write(line)
     sys.stdout.buffer.flush()
     require(run.returncode == 0, "Actor walk failed")
+    check_mood_paths(rows, lines)
     expected = [("Activity filters " + " ".join(map(str, row))).encode() for row in filters]
     require([line for line in run.stdout.splitlines() if line.startswith(b"Activity filters ")] == expected,
             "Incomplete activity filters or different candidate distribution")

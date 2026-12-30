@@ -4113,3 +4113,7 @@ The --from-iso path in [generate-user-headers.py](../tools/generate-user-headers
 ## Use the selected build headers even after an older export
 
 With the previous include order, both MSVC probes picked the old headers in the source directory. Both now select DOKODEMO_USER_TABLES_DIR. Release built against the compact pair and passed startup, relocation, music and audio tests. Separately, reading the disc in memory produced the same 634 assets (510,024,517 bytes) as the current local media package. The decoder ships separately from these assets.
+
+## What changes with the companion's mood
+
+The five scene tests ran each row at every mood allowed by the original mask. That made 14,579 trials and 42,329 approaches with the background variants. The selector used the live actor state in 14,539 trials, including the seated and walking setups. The other 40 trials cover 20 rows that require previous activity 62. The idle selector rejected those rows, so the tests exercise selection and playback separately. Each trial waits for the actor, checks a repeat request and follows the approaches after a fixed pause. The comparison holds the other inputs fixed. Two builds returned the same timings for all 7,318 rows.
