@@ -4,6 +4,8 @@
 #include "gameplay/room_pending_topics.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_notebook.h"
+#include "gameplay/room_notebook_renderer.h"
+#include "gameplay/nickname_owner.h"
 #include "gameplay/room_word_entry.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_friends.h"
@@ -1965,6 +1967,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     });
     if(mode=="capacity") return verify(Route::capacity,[&]{
         CheckVocabularyCapacity(base,base_actor,font,species);
+        capacity_test::CheckMemoFocus(base.vocabulary(),font,game);
     });
     if(mode=="home-offers") return verify(Route::places,[&]{
         CheckPlaceVisits(font,species,tracked,dir.parent_path());

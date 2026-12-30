@@ -4771,3 +4771,7 @@ Eight travel choices have no visible row. Four memory choices and eight save cho
 ## Keyboard navigation on the script map
 
 Each grid has one tab stop. Shift and the horizontal arrows change the active companion. Moving focus to the procedure button no longer replaces a selected condition with one from the last companion in the grid. A keyboard check follows the source and separate test links at three widths and compares both the companion and the procedure number.
+
+## A visible word after removing its neighbor
+
+Moving six readings to another tab and deleting the last word used to leave the remaining choice above the top edge. The notebook now bounds the current and target scroll positions when it rebuilds a list. For all five companions the regression checks both highlighted text fields, cancellation and wraparound. It works on a copy of the full 437 lesson dictionary. The first ten paired images match. Both text fields are visible on the corrected eleventh frame and the entire image survives an edit cancellation.

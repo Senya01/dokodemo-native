@@ -125,8 +125,10 @@ void RoomNotebook::FinishDeletion(RoomVocabulary& vocabulary) {
     ReadWords(vocabulary);
     Filter();
     selected_=count()?std::min(cursor,count()-1):0;
-    scroll_=scroll;
-    target_scroll_=(count()>=6 && cursor>=count())?float((count()-6)*22):target;
+    // Reading edits can move several words out of this tab at once.
+    // Keep the selection visible on this draw and while the next modal runs.
+    scroll_=std::min(scroll,22.f*selected_);
+    target_scroll_=std::min(target,count()>6?22.f*(count()-6):0.f);
     frame_=action_=0;
 }
 

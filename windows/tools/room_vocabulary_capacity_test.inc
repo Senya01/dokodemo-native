@@ -1,4 +1,91 @@
 namespace capacity_test {
+// Work on a copy of the 437 completed lessons. Keep dates and spellings.
+void CheckMemoFocus(gameplay::RoomVocabulary words,const recovered::PackageView& font,
+                    const std::filesystem::path& game) {
+    for(unsigned i=0;i<8;++i) words.ChangeMemoReading(163+i,std::string(1,char('A'+i)));
+    gameplay::RoomNotebook book;
+    gameplay::RoomNotebookRenderer renderer;
+    std::string error;
+    if(!renderer.Load(game,error)) throw std::runtime_error(error);
+    const auto press=[&](unsigned button) { book.Step(0); book.Step(button); };
+    const auto visible=[&](unsigned tab,unsigned count,unsigned index,unsigned row) {
+        const auto* item=book.selected_item();
+        Check(book.list_ready() && book.tab()==tab && book.count()==count && book.selection()==index &&
+              item && item->row==row && item->reading==words.FieldText(row,2),"Wrong memo selection");
+        std::vector<std::uint8_t> frame(4*512*272),mask(frame.size());
+        Check(renderer.Draw(book,font,frame,0),"Could not draw the word memo");
+        // MEMO nodes 304/305. Probe both fields at the expected paper row
+        // independently of the controller's current scroll value.
+        const int y=106+22*int(std::min(index,5u));
+        for(unsigned field:{1u,2u}) {
+            const int x=field==1?54:196;
+            gameplay::DrawUiText(words.FieldText(row,field),x,y,font,mask,0,
+                                 {255,255,255},1.f,{0,0,480,272},0.f);
+            unsigned strokes=0;
+            for(int j=y;j<y+16;++j) for(int i=x;i<x+128;++i) {
+                const auto p=4*(512*j+i);
+                if(mask[p]!=255) continue;
+                ++strokes;
+                Check(frame[p]==253 && frame[p+1]==253 && frame[p+2]==253,
+                      "Actionable memo word or reading is off the paper");
+            }
+            Check(strokes>0,"Expected a visible memo glyph");
+        }
+    };
+    const auto actions=[&] {
+        press(0x2000);
+        for(unsigned n=0;n<10;++n) book.Step(0);
+        Check(book.actions_ready() && book.action_cursor()==0,"No memo reading action");
+    };
+    const auto edit=[&](std::optional<std::string> result) {
+        actions();
+        press(0x2000);
+        for(unsigned n=0;n<10;++n) book.Step(0);
+        Check(book.reading_edit_active(),"No memo editor");
+        book.FinishReading(words,std::move(result),0);
+    };
+    book.Open(words,0);
+    press(0x80);
+    visible(13,437,0,165);
+    press(0x10);
+    visible(13,437,436,163);
+    press(0x80);
+    press(0x80);
+    visible(11,8,0,163);
+    // Keep the tab open. Each accepted reading stays at its current index
+    // until deletion forces a new filter pass.
+    for(unsigned i=1;i<=6;++i) {
+        press(0x40);
+        edit(std::to_string(i));
+        Check(words.FieldText(163+i,2)==std::to_string(i),"Memo edit changed the wrong word");
+        visible(11,8,i,163+i);
+    }
+    press(0x40);
+    visible(11,8,7,170);
+    actions();
+    press(0x40);
+    press(0x2000);
+    for(unsigned n=0;n<30 && book.active_delete_choice()<0;++n) book.Step(0);
+    Check(book.active_delete_choice()==0,"No memo deletion prompt");
+    press(0x2000);
+    for(unsigned n=0;n<15 && !book.deletion_pending();++n) book.Step(0);
+    Check(book.deletion_pending(),"Memo deletion was not accepted");
+    book.FinishDeletion(words);
+    visible(11,1,0,163);
+    edit(std::nullopt);
+    visible(11,1,0,163);
+    press(0x20);
+    visible(12,6,0,164);
+    press(0x10);
+    visible(12,6,5,169);
+    press(0x20);
+    visible(13,436,0,165);
+    for(unsigned i=0;i<5;++i) press(0x20);
+    visible(5,429,0,171);
+    press(0x10);
+    visible(5,429,428,599);
+}
+
 std::string Word(unsigned index) {
     // All keys come from the standard hiragana page. Use distinct readings
     // so the duplicate lesson path cannot replace a registration.
