@@ -1086,6 +1086,71 @@ void ExhaustTrait(const gameplay::RoomTalkState& original,const gameplay::ColdRo
              <<" answers "<<accepted<<" draws "<<intervals<<" contacts "<<gaps<<" retry 1\n";
 }
 
+// Day group 1 asks for a food only when the player has not taught a
+// liked one. Change just the last answer of the same lesson.
+void KaeruFood(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+               const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+               ObservedProgram& seen) {
+    constexpr unsigned topic=0x54438;
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::kaeru)) throw std::runtime_error(error);
+    events.SetStayDay(1,14,original.progress_flags());
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,5,"Kaeru first day food");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<256 && choice.topic_pc!=topic;++n) {
+        auto available=events;
+        choice=available.SelectDayGroup(draws);
+    }
+    Check(choice.topic_pc==topic && choice.selected_row==1,"Missing Kaeru food topic");
+    for(bool liked:{false,true}) {
+        auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+        const Answers lesson{7,0,0,0,liked?0u:4u};
+        capacity_test::Lesson(state->talk,state->body,font,0,163,false,8,&lesson);
+        auto& words=state->talk.vocabulary();
+        words.BeginConversation();
+        Check(words.FieldInt(163,7)==128 && words.FieldInt(163,12)==(liked?0x84:0x210) &&
+              words.CountMatches(0x8274)==unsigned(liked) && words.MatchesPredicate(163,0x8274)==liked,
+              "Kaeru ignored the food rating");
+        const auto trace=talk_sweep::Track(state->talk,true);
+        Counts result;
+        TopicProbe visit;
+        Paths path{Draws::zero,false,true};
+        if(liked) visit.draws[0x92a4]={1,0,0,talk_sweep::Kind::lookup};
+        else path.quiz_choices={3,2};
+        RunPath(state->talk,state->body,font,4,0,0,topic,path,liked?Answers{}:Answers{2,1},
+                result,&choice,nullptr,&visit);
+        Check(result.direct==1 && result.accepted==(liked?0u:2u) &&
+              PromptReturns(*trace,4,unsigned(liked),!liked)==Answers{0x54491} &&
+              std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==(liked?0x54627u:0x54497u) && step.opcode==0x31;
+              }),"Wrong Kaeru food branch or return");
+        if(!liked) {
+            const auto& pool=talk_sweep::ReadSpeech(state->talk).pool;
+            Check(visit.options==std::vector<std::vector<std::string>>{
+                      {pool.at(0x9ee4),pool.at(0x9eef),pool.at(0x9efa)},{pool.at(0x9ee4),pool.at(0x9eef)}} &&
+                  visit.messages.count(0x8ed0) && visit.messages.count(0x3e5f) &&
+                  !visit.messages.count(0x544b3),"Missing clarification or refusal for Kaeru's food");
+        } else {
+            Check(visit.draws.at(0x92a4).used==1 && visit.options.empty() &&
+                  visit.messages.count(0x545f0),"Kaeru repeated the question or missed the ending");
+            // The first reply uses both foods. Local 1 later holds a place.
+            const auto check=[&](unsigned line,unsigned control,unsigned local,int row) {
+                const auto& uses=visit.operands.at(line);
+                Check(std::count_if(uses.begin(),uses.end(),[&](const auto& word) {
+                    return word.control_pc==control && word.local==local && word.row==row && word.field==1 &&
+                           visit.messages.at(line).substr(word.offset,word.length)==words.FieldText(row,1);
+                })==1,"Kaeru used a different word in the food story");
+            };
+            check(0x54506,0x54508,1,163);
+            check(0x54506,0x54510,3,27);
+            check(0x5459b,0x5459d,1,131);
+        }
+        RecordProgram(seen,*trace);
+    }
+}
+
 // The evening question needs a learned joke. After either menu answer
 // the script can repeat it or choose one of three other lines.
 void KaeruJoke(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,

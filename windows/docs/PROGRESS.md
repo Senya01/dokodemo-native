@@ -5211,3 +5211,7 @@ After losing and regaining focus between two updates, Enter could look like a co
 ## Inu’s day 23 conversation
 
 Two additional lessons enable the longer path in procedure 1218. The comparison checks the three substitutions and all eleven messages. It covers 107 commands. Together with the no-match path, all 110 are reached. The regression supplies the completed visit at the selector.
+
+## Kaeru’s food preference
+
+Kaeru’s selector reaches row 1 in day group 1. The test compares two ratings of the same food. It checks the clarification and refusal with no qualifying food and the three substitutions after a positive rating. The cases reach all 92 commands of procedure 1206.
