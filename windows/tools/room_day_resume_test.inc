@@ -416,6 +416,39 @@ struct StoreGreeting {
     }
 };
 
+// Enter the festival or waterfall through the ordinary outing path.
+// These two walks stop far enough to the right for the original
+// attention panel to obscure the speaker without triggering framing.
+struct OutingGreetingTrial {
+    bool follow;
+    unsigned arrived=0,activity=0,serial=0,spoken=0,visible=0,ink=0,right=0;
+    unsigned replies=0,editors=0,finished=0,resumed=0,next=0;
+    std::vector<unsigned> messages;
+    void Inspect(const ResumeDayRoom& run) {
+        const auto offset=((run.frames-1)%2)*surface;
+        unsigned text=0,border=0,edge=0;
+        for(unsigned y=0;y<272;++y)for(unsigned x=0;x<480;++x) {
+            const auto* p=run.frame.data()+offset+4*(512*y+x);
+            const auto rgb=(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2];
+            if(rgb==0x552f0d) ++text;
+            if(rgb==0xc79f2f) {++border;edge=std::max(edge,x);}
+        }
+        Require(text==156 && border>1500 && edge>200 && edge<369,
+                "The attention panel crossed the speaker or lost its text");
+        if(!visible){ink=text;right=edge;spoken=run.frames;}
+        else Require(ink==text && right==edge,"The greeting jumped while fully open");
+        ++visible;
+    }
+    void Report(unsigned scene,unsigned model,unsigned home,unsigned last) const {
+        Require(arrived<spoken && spoken<finished && finished<resumed && resumed<last &&
+                messages.size()>=2 && messages[0]==0x8d3e4 && visible>=2 && replies && next && home,
+                "Incomplete outing greeting");
+        std::cout<<"Outing greeting "<<scene<<' '<<follow<<' '<<model<<' '<<activity<<' '<<serial<<' '
+                 <<arrived<<' '<<spoken<<' '<<visible<<' '<<ink<<' '<<right<<' '<<messages.size()<<' '
+                 <<replies<<' '<<editors<<' '<<finished<<' '<<resumed<<' '<<next<<' '<<last<<' '<<home<<'\n';
+    }
+};
+
 struct StoreCameraTrial {
     StoreGreeting* contact=nullptr;
     bool sender=false;
@@ -427,7 +460,8 @@ struct StoreCameraTrial {
 
 int CheckDestinationSlot(const std::filesystem::path& install,const std::filesystem::path& input,
                          unsigned scene,DestinationFixture fixture=DestinationFixture::initial,
-                         StoreCameraTrial* shop=nullptr,bool walker=false) {
+                         StoreCameraTrial* shop=nullptr,bool walker=false,
+                         OutingGreetingTrial* greeting=nullptr) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     auto saved=DecodeRetailUtilityRequest(original,RetailSaveProfile{});
@@ -502,7 +536,10 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     if(walker)
         Require(!named && !shop && !extra && (scene==4 || scene==10),
                 "Unexpected close walk destination");
-    if(walker || (shop && shop->sender)) {
+    if(greeting)
+        Require(!named && !shop && !walker && !extra && (scene==13 || scene==18),
+                "Unexpected greeting trial");
+    if(walker || (shop && shop->sender) || (greeting && greeting->follow)) {
         const auto reader=saved.profile.ReadProfile();
         auto sender=reader;
         sender.actor=1;
@@ -518,7 +555,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                 "No sender in active profile");
     }
     ResumeDayRoom run(install,saved,clock);
-    if(shop && shop->contact) {
+    if(greeting || (shop && shop->contact)) {
         run.keyboard=std::make_unique<TitleRenderer>();
         std::string err;
         Require(run.keyboard->LoadSoftkey(install/"assets/game/title",err),"Store keyboard load");
@@ -671,6 +708,55 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         if(check_deadline)
             Require(arrival_minute>=0 && deadline-arrival_minute>=5 && deadline-arrival_minute<=10,
                     "Outing did not arm a return deadline 5 to 10 minutes after departure");
+        if(greeting) {
+            for(unsigned tick=1;tick<=3200;++tick) {
+                step();
+                const auto now=run.room.activity_snapshot();
+                Require(!returned && now.inputs.scene==scene,"Lost greeting destination");
+                if(!now.wide_view || now.subject_x!=(scene==13?3900.f:3850.f)) continue;
+                greeting->arrived=run.frames;
+                greeting->activity=away;
+                greeting->serial=away_serial;
+                break;
+            }
+            Require(greeting->arrived && away==(scene==13?838u:986u),"No right-hand activity stop");
+            const auto start=run.room.conversation_snapshot().serial;
+            if(greeting->follow){step(0x0200);step();}
+            step();step(0x2000);
+            bool answering=false;
+            for(unsigned tick=1;tick<=2800;++tick) {
+                step();
+                const auto talk=run.room.conversation_snapshot();
+                if(talk.serial<=start) continue;
+                Require(talk.serial==start+1 && !talk.argument && !returned,"Lost attention owner");
+                if(talk.completed){greeting->finished=run.frames;break;}
+                if(talk.message_revealed && !talk.message.empty()) {
+                    auto& log=greeting->messages;
+                    if(log.empty() || log.back()!=talk.message_pc) log.push_back(talk.message_pc);
+                    if(talk.message_pc==0x8d3e4){
+                        const auto now=run.room.activity_snapshot();
+                        Require(now.wide_view!=greeting->follow && now.serial==greeting->serial &&
+                                !talk.displayed_lines.empty(),"Wrong camera during greeting");
+                        greeting->Inspect(run);
+                    }
+                }
+                if(talk.word_entry_interactive) {
+                    ++greeting->editors;
+                    step(0x8000);step();step(0x8000);
+                } else if(talk.option_count && !answering) {
+                    ++greeting->replies;
+                    answering=true;
+                    step(0x2000);
+                } else if(!talk.option_count) answering=false;
+            }
+            Require(greeting->finished,"No return from the greeting");
+            const auto prior=away_serial;
+            until([&]{return returned || away_serial>prior;},"No activity after greeting");
+            const auto now=run.room.activity_snapshot();
+            Require(!returned && now.inputs.scene==scene && now.wide_view,"Lost activity after greeting");
+            greeting->resumed=run.frames;
+            greeting->next=away;
+        }
         if(shop) {
             for(unsigned tick=0;tick<2800;++tick) {
                 step();
@@ -783,6 +869,10 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         Require(returned && ReadRetailSlot(input)==original && !std::filesystem::exists(install/"savedata"),
                 "No home scene adoption or the outing modified save data");
         const auto active=run.room.activity_snapshot();
+        if(greeting) {
+            greeting->Report(scene,model,*active.started_command,run.frames);
+            return 0;
+        }
         if(walker) {
             Require(active.serial>near_serial && run.frames>near_frame+12 &&
                     view_heights.size()==2,"No activity after close walk");

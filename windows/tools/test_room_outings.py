@@ -151,6 +151,11 @@ def main():
             walks = ("walk-4", "walk-10")
             for key in walks:
                 checks[workers.submit(run, int(key[5:]), "--walk-camera-slot", "walk-")] = key
+            greetings = {(scene, lens) for scene in (13, 18) for lens in ("wide", "follow")}
+            for scene, lens in sorted(greetings):
+                check = workers.submit(run, scene, f"--greet-{lens}-slot", f"greet-{lens}-")
+                checks[check] = scene, lens
+            greeted = 0
             walk_passes = 0
             edge_passes = 0
             store_passed = False
@@ -168,6 +173,8 @@ def main():
                     greeting_passed = True
                 elif checks[check] == "store":
                     store_passed = True
+                elif checks[check] in greetings:
+                    greeted += 1
                 elif checks[check] in walks:
                     walk_passes += 1
                 elif checks[check] in edges:
@@ -177,7 +184,8 @@ def main():
     print(f"{edge_passes}/{len(edges)} roof conversations returned home")
     print(f"{passed}/{len(scenes)} destinations returned home")
     print(f"{walk_passes}/{len(walks)} near walks returned home")
-    return int(passed != len(scenes) or edge_passes != len(edges) or
+    print(f"{greeted}/{len(greetings)} outing greetings returned home")
+    return int(greeted != len(greetings) or passed != len(scenes) or edge_passes != len(edges) or
                not store_passed or not greeting_passed or walk_passes != len(walks))
 
 

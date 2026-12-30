@@ -4333,3 +4333,7 @@ Each of the 5,927 walks now checks both camera modes at readiness and for the ne
 ## Motion traces by speaker and camera
 
 Each scene records seven counters for each camera. The reader matches walk counts to the motion run and checks each actor’s ordered trace. It rejected 1,400 individual counter changes and five missing groups. Earlier camera results remain readable without acquiring these measurements.
+
+## Two more places to call Toro
+
+The tests follow Toro to the shrine and the waterfall, then call him on the right edge in the wide and follow views. Both full frames of each greeting contain the same 156 glyph pixels. The two shrine visits each accept two answers. Each waterfall visit accepts one answer and closes the word editor. In all four, Toro starts another activity at the destination before the player takes him home. Each trial starts from an independent slot copy. The follow view uses a previous companion recorded through the profile API.

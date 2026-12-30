@@ -2746,6 +2746,12 @@ int main(int argc, char **argv) try {
         return CheckStoreGreeting(argv[1],argv[3]);
     if (argc==5 && std::string_view(argv[2])=="--store-camera-slot" && std::string_view(argv[4])=="store")
         return CheckStoreCamera(argv[1],argv[3]);
+    if (argc==5 && (std::string_view(argv[2])=="--greet-wide-slot" ||
+                    std::string_view(argv[2])=="--greet-follow-slot")) {
+        OutingGreetingTrial greeting{};
+        greeting.follow=std::string_view(argv[2])=="--greet-follow-slot";
+        return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]),DestinationFixture::initial,nullptr,false,&greeting);
+    }
     if (argc==5 && std::string_view(argv[2])=="--walk-camera-slot")
         return CheckDestinationSlot(argv[1],argv[3],std::stoul(argv[4]),DestinationFixture::initial,nullptr,true);
     if (argc==5 && std::string_view(argv[2])=="--destination-slot")
