@@ -160,11 +160,18 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
         unsigned conflict=0,conflict_lines=0,mentions=0;
         unsigned asked=0,lines=0,last=0;
         unsigned waiting=0,actions=0,idles=0;
+        const auto prompt_drawn=[&] {
+            return SyoukaiPromptDrawn(run.frame,((run.frames-1)%2)*surface);
+        };
         bool visible=false,complete=false;
         for(unsigned tick=0;tick<6000;++tick) {
             const auto view=run.room.conversation_snapshot();
             if(view.boundary_pc) throw std::runtime_error("Introduction stopped at "+std::to_string(view.boundary_pc));
             Require(view.serial==next && view.argument==2,"Introduction lost the room controller");
+            // Sample both alternating surfaces from mid-wait through the timeout.
+            if(start && waiting>=1800)
+                Require(prompt_drawn()==view.introduction_navigation,
+                        "Friends Circle prompt missing or left on screen after timeout");
             if((retry || typed_owner) && view.word_entry_interactive) {
                 Require(asked==2 && !editor && !view.introduction_navigation && view.introduction_title,
                         "Wrong name editor during an introduction");
@@ -223,6 +230,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                 }
                 if(owner && !press && !view.message_pc && waiting>=12) {
                     Require(blocked && tick>blocked+1,"Introduction did not wait for the speech panel");
+                    Require(prompt_drawn(),"Missing Friends Circle prompt before the identity request");
                     press=tick;
                     run.Step(0x2000);
                     continue;
@@ -260,6 +268,7 @@ int CheckIntroduction(const std::filesystem::path& game,const std::filesystem::p
                     Require(press && !view.introduction_navigation && view.introduction_title &&
                             view.displayed_options.at(duplicate?2:1).find(player)!=std::string::npos,
                             "Missing player name in finish option");
+                    Require(!prompt_drawn(),"Friends Circle prompt remained over the identity menu");
                     if(asked==2) reply=tick;
                     else Require(retry && retry_at && tick>retry_at && tick<=retry_at+600,
                                  "No fresh identity question after a blank name");

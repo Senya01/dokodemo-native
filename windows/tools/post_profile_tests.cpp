@@ -207,6 +207,14 @@ struct Visits {
 };
 }
 
+// Both the opening talk and Friends use the same SYOUKAI Circle prompt.
+// Sample the Circle and text once clip 1 is fully open.
+bool SyoukaiPromptDrawn(const std::vector<std::uint8_t>& vram, std::size_t offset) {
+    const auto *first = &vram[offset + 4 * (254 * 512 + 400)];
+    const auto *second = &vram[offset + 4 * (255 * 512 + 415)];
+    return first[0] == 59 && first[1] == 59 && second[0] == 254 && second[1] == 201;
+}
+
 #include "room_day_resume_test.inc"
 #include "room_continuity_test.inc"
 #include "room_away_timer_test.inc"
@@ -1117,12 +1125,7 @@ void FirstConversation(const std::filesystem::path &game, const std::array<uint3
         if (room.music_requested())
             ++tracks;
     };
-    // Oracle SYOUKAI circle and text pixels once the prompt's clip is open.
-    const auto prompt = [&]() {
-        const auto *first = &vram[offset + 4 * (254 * 512 + 400)];
-        const auto *second = &vram[offset + 4 * (255 * 512 + 415)];
-        return first[0] == 59 && first[1] == 59 && second[0] == 254 && second[1] == 201;
-    };
+    const auto prompt = [&]() { return SyoukaiPromptDrawn(vram, offset); };
     do {
         tick(circle);
     } while (!prompt() && frame < 850);

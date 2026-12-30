@@ -5255,3 +5255,7 @@ The memo editor accepts sixteen kana. The local word game accepts fifteen. The t
 ## Timeout during gift selection
 
 The test lets the 5,400-update prompt expire with a place highlighted and follows the cancellation text, contact timer and retained gift. Expiry and explicit cancellation use the same return. The check ends locally before any contact with another player.
+
+## Circle above the Friends menu
+
+The introduction shows a Circle prompt while waiting for an identity request. The regression checks its artwork on alternating display pages, including the last half of the timeout, and verifies that the prompt disappears over the menu.
