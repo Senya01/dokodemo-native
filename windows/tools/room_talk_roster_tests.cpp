@@ -1109,6 +1109,77 @@ void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::Packa
     }
 }
 
+// Kaeru's July question prefers trait 8 for draws of 25 or higher.
+// If neither wearable has that trait, the lookup can still use either.
+void CheckKaeruJulyClothes(const std::filesystem::path& dir,ReturnedVisit& state,
+                           const recovered::PackageView& font,const std::string& player,
+                           ObservedProgram& seen) {
+    constexpr unsigned topic=0x5a1e6;
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::kaeru)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,5,"Kaeru July clothing");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<2 && choice.topic_pc!=topic;++n)
+        choice=calendar.SelectCatalogTopic(1u<<(15+7),true,draws);
+    Check(choice.topic_pc==topic && choice.selected_row==57 && !choice.progress_on_success,
+          "Missing July clothing question");
+
+    auto& words=state.talk.vocabulary();
+    const auto& pool=talk_sweep::ReadSpeech(state.talk).pool;
+    std::set<unsigned> commands;
+    const auto visit=[&](unsigned roll,unsigned candidates,unsigned pick,unsigned answer) {
+        auto run=std::make_unique<gameplay::RoomTalkState>(state.talk);
+        run->vocabulary().BeginConversation();
+        const auto trace=talk_sweep::Track(*run,true);
+        Counts result;
+        Paths path{Draws::zero,false,true};
+        TopicProbe probe;
+        probe.draws[0x9287]={100,roll};
+        const unsigned lookup=roll<25?0x92a4:0x92b9;
+        if(candidates) probe.draws[lookup]={candidates,pick,0,talk_sweep::Kind::lookup};
+        RunPath(std::move(*run),state.body,font,4,0,57,topic,path,{answer},result,&choice,nullptr,&probe);
+        Check(result.direct==1 && result.accepted==1 && result.alternate==answer &&
+              probe.options.size()==1 && probe.draws.at(0x9287).used==1 &&
+              PromptReturns(*trace,4,unsigned(candidates!=0),!candidates)==Answers{0x5a249},
+              "Wrong Kaeru July lookup or menu");
+        if(candidates) {
+            Check(probe.draws.at(lookup).used==1 &&
+                  probe.options.front()==std::vector<std::string>{pool.at(0xdfb2),pool.at(0xbc9b)} &&
+                  probe.messages.count(0x5a369) && probe.messages.count(0x5a3a6),
+                  "Kaeru lost the July question or its common ending");
+            probe.Expect(0x5a2bf,player);
+            CalendarWordAt(probe,words,0x5a324,2,163+pick);
+        } else {
+            Check(probe.options.front().size()==3 && !probe.messages.count(0x5a324),
+                  "Kaeru skipped the missing-word question");
+        }
+        for(const auto& step:trace->program)
+            if(step.site>=topic && step.site<=0x5a3c6) commands.insert(step.site);
+        RecordProgram(seen,*trace);
+    };
+
+    Check(!words.CountMatches(0x87d3),"Unexpected starting wearable");
+    visit(25,0,0,1);
+    for(unsigned n=0;n<2;++n)
+        capacity_test::Lesson(state.talk,state.body,font,n,163+n,false,14);
+    words.BeginConversation();
+    Check(words.CountMatches(0x87d3)==2 && !words.MatchesPredicate(163,0x87dc) &&
+          !words.MatchesPredicate(164,0x87dc),"Unexpected trait before a repeat lesson");
+    visit(25,2,1,0);
+    RepeatForTraits(state.talk,state.body,font,4,1,2,TraitPolicy::general,"Kaeru July traits");
+    words.BeginConversation();
+    Check(words.MatchesPredicate(163,0x87d3) && words.MatchesPredicate(164,0x87d3) &&
+          words.MatchesPredicate(163,0x87dc) && (words.FieldInt(164,15)&0x100) &&
+          !words.MatchesPredicate(164,0x87dc),"Wrong wearable trait answers");
+    for(unsigned answer:{0u,1u}) {
+        visit(24,2,1,answer);
+        visit(25,1,0,answer);
+    }
+    Check(commands.size()==106,"Incomplete July clothing dialogue");
+}
+
 // Usagi's July, August and December contacts can all ask for a
 // wearable. A lesson supplies it before the calendar callback starts.
 void CheckUsagiCalendarClothes(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -2173,6 +2244,14 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(species==4) known_word::KaeruHome(base,base_actor,font,seen);
         if(species==4) known_word::KaeruStory(dir,base,base_actor,font,seen);
         if(species==4) known_word::KaeruJoke(dir,base,base_actor,font,seen);
+        if(species==4) {
+            auto july=std::make_unique<ReturnedVisit>();
+            const auto prior=profile.adopted_at;
+            profile.adopted_at[5]=7;
+            tracked(july->talk,july->body,2,12);
+            profile.adopted_at=prior;
+            CheckKaeruJulyClothes(dir,*july,font,std::string(profile.player.text()),seen);
+        }
         known_word::Residence(dir,base,base_actor,font,species,seen);
         if(species==3) {
             first_day::Inu(dir,font,base,base_actor,seen);

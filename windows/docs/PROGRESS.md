@@ -5123,3 +5123,7 @@ The loaded title starts its fade from the current sample. The test checks the fi
 ## Volume with no track playing
 
 Stop the track while the music slider is selected, then raise its level from one to two. The cursor effect plays through the test sink. Music stays stopped while applying the setting, preloading the home track and opening the room. Update 36 starts a single queue at gain 70.
+
+## Kaeru’s summer clothes
+
+Kaeru’s July question initially reached 28 of 106 commands. The regression teaches two items, changes the answer to trait eight and checks which item the character mentions. Both replies and the missing-word path together cover all 106 commands in procedure 1276. The test selects the calendar row directly and does not measure its frequency.
