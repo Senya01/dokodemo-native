@@ -187,6 +187,50 @@ void CheckGiftScreens(const RoomInventory& source, const RoomInventoryRenderer& 
     check(bag.filter()==5 && bag.count()==7 && draw()==unmarked,"Date tab changed after candidate edits");
     bag=source;
 
+    // A full bag can trade its last gift. The receipt starts at the bottom
+    // of the All tab but sorts first by date, above the older tied rows.
+    {
+        constexpr int last_slot=RoomInventory::slot_count-1;
+        constexpr float end_offset=62.f*(last_slot-1);
+        for (int i=1;i<=last_slot;++i)
+            check(bag.AwardGiftOnDate(i%5,(i/5)%5,"AKI",0x261118)==i,"Missing full-bag gift");
+        check(bag.GiftDestination(last_slot)==last_slot,"Full bag lost the offered slot");
+        bag=bag.WithGiftSwap(last_slot,source.OfferGift(0),0x261119);
+        bag.OpenGift(last_slot,0);
+        bag.Step(0);
+        const auto receipt_focus=[&](unsigned filter,unsigned row,int slot,float offset) {
+            check(bag.viewing_gift() && bag.list_ready() && bag.filter()==filter &&
+                  bag.count()==RoomInventory::slot_count && bag.selection()==row &&
+                  bag.selected_item() && bag.selected_item()->slot==slot && bag.scroll_offset()==offset,
+                  "Wrapped receipt selection is outside the viewport");
+        };
+        receipt_focus(1,last_slot,last_slot,end_offset);
+        const auto tail=draw();
+        bag.Step(down);
+        receipt_focus(1,0,0,0.f);
+        check(draw()!=tail,"Wrapping Down did not repaint the first receipt row");
+        bag.Step(0);
+        bag.Step(up);
+        receipt_focus(1,last_slot,last_slot,end_offset);
+        check(draw()==tail,"Wrapping Up did not restore the last receipt row");
+        key(bag,left);
+        receipt_focus(5,0,last_slot,0.f);
+        const auto newest=draw();
+        bag.Step(up);
+        receipt_focus(5,last_slot,last_slot-1,end_offset);
+        check(draw()!=newest,"The date tab hid the oldest selected gift");
+        bag.Step(0);
+        bag.Step(down);
+        receipt_focus(5,0,last_slot,0.f);
+        check(draw()==newest,"The date tab did not return to the received gift");
+        key(bag,circle);
+        receipt_focus(5,0,last_slot,0.f);
+        key(bag,cross);
+        const auto closed=bag.TakeGiftEvent();
+        check(bag.closed() && closed && closed->id==35 && closed->argument==-1,
+              "Closing the full receipt did not return to the exchange");
+    }
+    bag=source;
     bag.Open(0,0);
     bag.Step(0);
     const auto normal=draw();

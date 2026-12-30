@@ -5011,3 +5011,7 @@ Two copies of the same lesson state follow an invitation. The first runs out of 
 ## Light after midnight
 
 When an outing menu spans a change of date, the first update now advances the sky from the current local time. Kaeru crosses from December into January within the same lighting interval and keeps the existing lamp animation. Three Robo returns also check the morning and evening period boundaries. The test uses an in-memory calendar.
+
+## Wrapping a full list of gifts
+
+Moving from the last gift to the first used to leave the highlighted row off screen. Both directions now jump to the selected end in the same update. Checks cover a full receipt, the date tab and returning to the same selection. Ordinary scrolling and the immediate focus of exchange offers retain their existing timing.

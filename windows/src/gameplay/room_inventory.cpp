@@ -386,14 +386,15 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
     if (phase_==Phase::opening || phase_==Phase::closing) {
         if (fade_complete) phase_=phase_==Phase::opening?Phase::list:Phase::closed;
     } else if (phase_==Phase::list) {
+        bool wrapped=false;
         if (move[0]) {
             if (selection_+1<count()) ++selection_;
-            else if (count() && (edges&dirs[0])) selection_=0;
+            else if (count() && (edges&dirs[0])) { selection_=0; wrapped=true; }
             else return;
             effects_.push_back(6);
         } else if (move[1]) {
             if (selection_) --selection_;
-            else if (count() && (edges&dirs[1])) selection_=count()-1;
+            else if (count() && (edges&dirs[1])) { selection_=count()-1; wrapped=true; }
             else return;
             effects_.push_back(6);
         } else if (move[2] || move[3]) {
@@ -414,9 +415,9 @@ void RoomInventory::Step(std::uint32_t buttons,bool fade_complete) {
             // of the 186-pixel scissor. A wrapped selection moves to an end.
             const float y=float(62*selection_);
             gift_target_=std::clamp(gift_target_,y-62.f,y);
-            // Windows offers accept Circle on the next sample. Reveal the
-            // entire item first if wrapping or repeats outran the viewport.
-            if (offering() && (y<gift_scroll_ || y+62.f>gift_scroll_+186.f))
+            // Keep wrapped rows visible on both screens. Offers also need
+            // immediate focus during repeats because Circle can accept them.
+            if ((offering() || wrapped) && (y<gift_scroll_ || y+62.f>gift_scroll_+186.f))
                 gift_scroll_=gift_target_;
         }
     } else if (phase_==Phase::action_open || phase_==Phase::action_close) {
