@@ -4362,6 +4362,19 @@ def store_camera_measurements(output):
             for field, value in zip(STORE_CAMERA_FIELDS, sample.groups(), strict=True)}
 
 
+def store_greeting_measurements(output):
+    from native_verification import STORE_GREETING_FIELDS
+
+    lines = [line for line in output.splitlines() if line.startswith("Store greeting")]
+    sample = len(lines) == 1 and re.fullmatch(
+        r"Store greeting call (\d+) shown (\d+) ink (\d+) wide (\d+) follow (\d+) messages (\d+) "
+        r"answers (\d+) editors (\d+) reset (\d+) finish (\d+) activity (\d+) at (\d+) home (\d+) at (\d+)",
+        lines[0])
+    require(sample, "Missing store greeting pair")
+    return {"store_greeting_"+field: int(value)
+            for field, value in zip(STORE_GREETING_FIELDS, sample.groups(), strict=True)}
+
+
 def roof_contact_measurements(output):
     rows = [line for line in output.splitlines() if
             line.startswith(("Contact ", "After contact ", "Roof contact ")) or "roof conversations returned" in line]
@@ -4424,6 +4437,7 @@ def travel_measurements(name, output):
             result["travel_roof_"+field] = int(value)
         result.update(roof_contact_measurements(output))
         result.update(store_camera_measurements(output))
+        result.update(store_greeting_measurements(output))
     if name in ("game-named-outings", "game-named-outing-roofs"):
         label = "initial outing" if name == "game-named-outings" else "additional roof"
         require(output.splitlines().count(f"4/4 alternate actors passed the {label} route") == 1,

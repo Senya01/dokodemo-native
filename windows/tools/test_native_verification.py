@@ -6556,6 +6556,33 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(lines[:index] + lines[index+1:]))
 
+    def test_two_store_contacts_keep_the_same_greeting(self):
+        from native_verification import store_greeting
+        from record_native_run import store_camera_measurements, store_greeting_measurements
+        line = ("Store greeting call 3691 shown 3707 ink 156 wide 345 follow 275 messages 5 answers 1 "
+                "editors 1 reset 4380 finish 4380 activity 953 at 4441 home 444 at 4991")
+        route = ("Store camera model 82 serial 12 frame 3687 wide 2658 follow 3406 back 2658 "
+                 "RGB 129411 home 408 update 4249")
+        base = {"travel_0_17_1_model": 82, **store_camera_measurements(route)}
+        obs = {**base, **store_greeting_measurements(line)}
+
+        def check(data, current=True):
+            return store_greeting({"game-out-and-back": {"state": "passed", "observations": data}},
+                                  current=current)
+
+        self.assertEqual(check(base, False), {})
+        self.assertEqual(check(obs)["home"], 444)
+        for key in obs:
+            with self.assertRaises(ValueError):
+                check({k: n for k, n in obs.items() if k != key})
+        for key, n in (("shown", 3690), ("answers", True), ("editors", 0), ("home", 953), ("activity", 444),
+                       ("ink", 0), ("wide", 275), ("finish", 4381), ("resumed", 4380), ("extra", 1)):
+            with self.assertRaises(ValueError):
+                check({**obs, "store_greeting_"+key: n})
+        for malformed in ("", line + "\n" + line, line + " ", line.replace("156", "-1")):
+            with self.assertRaises(ValueError):
+                store_greeting_measurements(malformed)
+
     def test_store_camera_requires_two_visits_and_both_lenses(self):
         from native_verification import store_camera
         from record_native_run import store_camera_measurements
@@ -6605,6 +6632,8 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             rows.append(line)
         rows.extend(("Wide roof travel updates 1650 left 568 right 524 west -1800 east 1781",
                      "Store camera model 82 serial 12 frame 3687 wide 2658 follow 3406 back 2658 RGB 129411 home 408 update 4249",
+                     "Store greeting call 3691 shown 3707 ink 156 wide 345 follow 275 messages 5 answers 1 "
+                     "editors 1 reset 4380 finish 4380 activity 953 at 4441 home 444 at 4991",
                      "Contact 2 topic 7d43a last 7d5fa messages 5 answers 1 editors 1 completed 1 frame 2429",
                      "After contact 2 activity 6 command 796",
                      "Roof contact west zoom 530 wide 35 x -1800 answers 1 editors 1 home 346",

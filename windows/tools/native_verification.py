@@ -1250,6 +1250,34 @@ def store_camera(tests, *, current=True):
     return data
 
 
+STORE_GREETING_FIELDS = ("call", "shown", "ink", "wide", "follow", "messages", "answers", "editors",
+                         "reset", "finish", "activity", "resumed", "home", "update")
+
+
+def store_greeting(tests, *, current=True):
+    """Match two conversations to the visits with the same starting activity."""
+    entry = tests.get("game-out-and-back")
+    if not entry or entry["state"] != "passed":
+        return {}
+    obs = entry["observations"]
+    data = {field.removeprefix("store_greeting_"): n for field, n in obs.items()
+            if field.startswith("store_greeting_")}
+    if not current and not data:
+        return {}
+    require(set(data) == set(STORE_GREETING_FIELDS) and all(type(n) is int for n in data.values()),
+            "Missing store greeting counters")
+    trip = store_camera(tests)
+    require(data["call"] == trip["frame"]+4 and
+            data["call"] < data["shown"] < data["reset"] == data["finish"] < data["resumed"] < data["update"],
+            "Unexpected store contact order")
+    require((data["ink"], data["wide"], data["follow"]) == (156, 345, 275),
+            "Changed store greeting or camera position")
+    require((data["messages"], data["answers"], data["editors"]) == (5, 1, 1)
+            and (data["activity"], data["home"]) == (953, 444),
+            "Incomplete store conversation or return")
+    return data
+
+
 def roof_conversations(tests, *, current=True):
     """Two independent trips check framing between the approach and the next roof activity."""
     row = tests.get("game-out-and-back")
@@ -3431,6 +3459,7 @@ def validate_record(run, *, archived=False):
     outing_returns(run["tests"], current=False)
     roof_conversations(run["tests"], current=False)
     store_camera(run["tests"], current=False)
+    store_greeting(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
@@ -3505,6 +3534,7 @@ def verification(root, features, plan, run=None, local=None):
         outing_returns(results)
         roof_conversations(results)
         store_camera(results)
+        store_greeting(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])

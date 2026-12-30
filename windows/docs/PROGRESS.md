@@ -4209,3 +4209,7 @@ The scene report keeps the two panel draws next to the bound for the same actor.
 ## Calling a companion outside the store
 
 Two more visits call Toro at the end of activity 956. Both render the same 156 text pixels, accept the first answer, close the word editor and finish all five messages. After the last message the follow toggle clears before the camera has returned to wide. Both visits resume activity 953 on the same update and return home to activity 444. The earlier two camera visits still press the button twice and reach activity 408.
+
+## The greeting and the return to wide
+
+The out-and-back record now includes the frame of the call, visible text pixels, the right edge of each gold border and the order of the camera reset, activity and home return. The reader matches the call to the earlier store walk and refuses missing observations. Earlier records still contribute their own camera measurements without receiving a greeting result.
