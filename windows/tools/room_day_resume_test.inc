@@ -18,7 +18,9 @@ struct ResumeDayRoom {
     std::vector<Framing> framing;
     using TripEvent = dokodemo::gameplay::RoomDepartureEvent;
     std::optional<TripEvent> destination;
-    std::vector<TripEvent> notebook_events, inventory_actions, erased;
+    std::vector<TripEvent> notebook_events, inventory_actions, erased, sleep_events;
+    unsigned sleep_serial=0;
+    bool sleep_released=false;
     std::vector<std::vector<std::uint8_t>> calendar_diaries;
     // Include the updates that submit an answer. The next neutral
     // update clears the sound list.
@@ -53,6 +55,13 @@ struct ResumeDayRoom {
         }
         for (const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
+            if(name=="sleep-check") {
+                const auto a=room.activity_snapshot();
+                sleep_serial=a.serial;
+                sleep_released=a.actor_wait_released;
+            }
+            if(name=="sleep-check" || name=="wake-posture" || name=="sleep-check-return")
+                sleep_events.push_back(event);
             if(name=="calendar-diary-staged") {
                 const auto& row=event.text.at(0);
                 calendar_diaries.emplace_back(row.begin(),row.end());

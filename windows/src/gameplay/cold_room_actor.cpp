@@ -406,6 +406,9 @@ bool ColdRoomActor::Parameter(uint32_t key, uint32_t value) {
     case 1:
         // D9910[1] -> 24544 writes the actor's +54 mood field.
         mood_ = static_cast<int>(value);
+        // Only a queued selector activity can update the ambient mood.
+        // Direct requests such as the two farewell walks retain their script owner.
+        if (activity_active_ && activity_ids_.count(command_)) activity_mood_write_=mood_;
         return true;
     case 5:
         field58_ = value;
@@ -467,6 +470,7 @@ bool ColdRoomActor::Advance(std::optional<uint32_t> calendar_minute) {
         invitation_expired_ = false;
         scene_pair_ = -1;
         game28_write_.reset();
+        activity_mood_write_.reset();
         lamp_write_.reset();
         zoom_requested_ = false;
         // 8D922 waits 15 script ticks following GAME44(1). The subsequent

@@ -279,6 +279,8 @@ public:
     int mood() const { return mood_; }
     unsigned mood_age() const { return (script_ticks_ - mood_set_tick_) & 0x0fffffffu; }
     void SetMood(int mood) { mood_=mood; mood_set_tick_=script_ticks_; }
+    // ASC parameter 1 writes actor+54, leaving the script's mood timer alone.
+    void ApplyActivityMood(int mood) { mood_=mood; }
     void SetActorField50(int value) { actor_field50_=value; }
     void SetCalendarMinute(uint32_t minute) {
         calendar_minute_=minute;

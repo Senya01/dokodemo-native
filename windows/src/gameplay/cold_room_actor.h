@@ -37,6 +37,7 @@ class ColdRoomActor {
     bool door_close_requested() const { return scene_pair_ == 3; }
     int scene_pair_requested() const { return scene_pair_; }
     std::optional<unsigned> game28_write() const { return game28_write_; }
+    std::optional<int> activity_mood_write() const { return activity_mood_write_; }
     const std::string &error() const { return error_; }
     const std::vector<RoomSound> &sounds() const { return sounds_; }
     const std::vector<RoomMotionEffectSpawn>& effect_spawns() const { return effect_spawns_; }
@@ -106,6 +107,7 @@ class ColdRoomActor {
     std::vector<std::array<float,2>> approach_waypoints_;
     int scene_pair_ = -1;
     std::optional<unsigned> game28_write_;
+    std::optional<int> activity_mood_write_;
     std::optional<bool> lamp_write_;
     unsigned field5c_ = 0, field60_ = 0;
     bool invite_after_entry_ = true;

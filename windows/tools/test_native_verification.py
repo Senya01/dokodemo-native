@@ -5710,13 +5710,15 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
 
     def test_sleep_requires_fresh_activities_and_the_matching_wake_action(self):
         samples = (("21:4", 3), ("21:10", 4), ("21:20", 4), ("7:0", 5), ("7:1", 3), ("8:1", 0))
-        lines = [f"Night {stamp} mood {mood} posture {7 if mood>=4 else 1} activity 1 "
-                 f"controls{' 150' if stamp=='7:1' else ''} frame {i}" for i, (stamp, mood) in enumerate(samples, 1)]
+        motions = {4: 313, 5: 315}
+        lines = [f"Night {stamp} mood {mood} posture {7 if mood>=4 else 1} activity {motions.get(mood, 1)} "
+                 f"controls{' 146' if stamp=='7:1' else ''} frame {i}" for i, (stamp, mood) in enumerate(samples, 1)]
         lines.append("Actor 0 woke, cancelled a lesson and saved day 2")
         name, log = "game-toro-room-night", "\n".join(lines)
-        self.assertEqual(measurements(name, log)["wake_action"], 150)
+        self.assertEqual(measurements(name, log)["wake_action"], 146)
         for before, after in (("saved day 2", "saved day 1"), ("Actor 0", "Actor 1"), ("frame 2", "frame 1"),
-                              ("7:0 mood 5", "7:0 mood 3"), (" 150 ", " 146 ")):
+                              ("7:0 mood 5", "7:0 mood 3"), ("activity 315", "activity 314"),
+                              (" 146 ", " 150 ")):
             with self.subTest(field=before), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after))
 
@@ -5725,10 +5727,14 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                    "Night 21:10 mood 4 posture 7 activity 2 controls frame 25"]
         rows = [f"Actor 2 stayed asleep then woke for {kind} prompts {n} saved contacts delta {n}"
                 for kind, n in (("talk", 1), ("lesson", 0))]
-        log = "\n".join([*samples, rows[0], *samples, rows[1]])
+        done = "Dream 315 serial 5 start 100 released 1 mood 4 wake 146"
+        live = "Dream 315 serial 5 start 100 released 0 mood 5 wake 150"
+        log = "\n".join([*samples, done, rows[0], *samples, live, rows[1]])
         name = "game-usagi-room-wake"
         self.assertEqual(measurements(name, log)["declined"], 2)
         for bad in (log.replace("delta 0", "delta 1"), log.replace("frame 25", "frame 5"),
+                    log.replace("start 100", "start 101", 1), log.replace("wake 146", "wake 150"),
+                    log.replace("mood 5", "mood 4"), log.replace(live, ""),
                     log.replace("lesson", "talk"), log.replace("Actor 2", "Actor 0"), log + "\n" + log):
             with self.assertRaises(ValueError):
                 measurements(name, bad)

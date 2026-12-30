@@ -92,6 +92,7 @@ void CheckSleepControls() {
 struct NightRoom : ContinuousRoom {
     using ContinuousRoom::ContinuousRoom;
     std::vector<unsigned> controls;
+    static constexpr unsigned turn_ticks=9600;
 
     void NextDay() {
         if (++calendar[4]<=unsigned(dokodemo::gameplay::ProfileMonthDays(calendar[6],calendar[5]))) return;
@@ -104,7 +105,7 @@ struct NightRoom : ContinuousRoom {
         calendar[2]=minute;
         controls.clear();
         const auto prior=room.activity_snapshot().serial;
-        for (unsigned tick=0;tick<9600;++tick) {
+        for (unsigned tick=0;tick<turn_ticks;++tick) {
             Step();
             for (const auto& event:room.departure_events()) {
                 const std::string_view name=event.name;
@@ -145,7 +146,61 @@ struct NightRoom : ContinuousRoom {
                 controls.back()==145,"Sleep position, heading or lying-down action missing");
     }
 
-    void LeaveSleeping() {
+    // The two existing wake sessions start in separate processes from the
+    // same donor. Advance the clock only between natural sleep selections.
+    void WakeFromDream(bool lesson,unsigned after_decline) {
+        auto prior=room.activity_snapshot().serial;
+        unsigned minute=21*60+20, start=0, serial=0;
+        calendar[2]=20;
+        // Share the existing post-decline turn budget across all draws.
+        // Stop before midnight to retain the day-one save assertions.
+        while (frames-after_decline<turn_ticks) {
+            Step();
+            const auto a=room.activity_snapshot();
+            Require(!a.boundary_pc && !room.conversation_snapshot().boundary_pc,"Night scheduler stopped");
+            if (a.serial==prior || !a.started_command) continue;
+            const auto command=*a.started_command;
+            Require(a.selected_command==command && !a.inputs.scene && a.inputs.actor_field50==7,
+                    "Sleep selector did not start its command at home");
+            if (command!=315) {
+                Require(!start && (command==313 || command==314) && a.inputs.mood==4,
+                        "Unexpected activity while waiting for a dream");
+                if (!a.actor_wait_released || !a.remaining_ticks) continue;
+                prior=a.serial;
+                minute+=10;
+                Require(minute<1440,"No scheduled dream before midnight");
+                calendar[3]=minute/60;
+                calendar[2]=minute%60;
+                continue;
+            }
+            Require(a.inputs.mood==5,"Dream did not start in mood 5");
+            if (!start) {
+                Require(!a.actor_wait_released,"Missed dream admission");
+                start=frames;
+                serial=a.serial;
+            }
+            Require(a.serial==serial,"Another activity replaced the dream");
+            // Menu opening consumes ticks. Use it during the live dream,
+            // and press Circle directly in the pause after release.
+            if (lesson ? frames<start+20 : !a.actor_wait_released || a.remaining_ticks<=3) continue;
+            Require(a.actor_wait_released!=lesson,"Wrong dream input window");
+            sleep_events.clear(); // Discard the earlier declined wake-up.
+            Contact(lesson,true);
+            const auto& e=sleep_events;
+            Require(sleep_serial==serial && sleep_released==a.actor_wait_released && e.size()==3 &&
+                    std::string_view(e[0].name)=="sleep-check" &&
+                    e[0].values.at(0).second==int(lesson) && e[0].values.at(1).second==(lesson?5:4) &&
+                    std::string_view(e[1].name)=="wake-posture" && e[1].values.at(0).second==(lesson?150:146) &&
+                    std::string_view(e[2].name)=="sleep-check-return" && e[2].values.at(0).second==1 &&
+                    e[2].values.at(1).second==0,"Wrong live mood, wake motion or sleep return");
+            std::cout<<"Dream 315 serial "<<a.serial<<" start "<<start<<" released "<<int(a.actor_wait_released)
+                     <<" mood "<<e[0].values.at(1).second<<" wake "<<e[1].values.at(0).second<<std::endl;
+            return;
+        }
+        throw std::runtime_error("No scheduled dream input window");
+    }
+
+    void DeclineThenWake(bool lesson) {
         const auto expected=room.conversation_snapshot().serial+1;
         Step();
         Step(0x2000);
@@ -166,9 +221,11 @@ struct NightRoom : ContinuousRoom {
             if (!state.completed) continue;
             Require(answered && replies && !state.running && state.wake_accepted==false,
                     "Missing sleep response to the second answer");
+            const auto after_decline=frames;
             const auto asleep=Turn(21,10);
             Require(asleep.inputs.mood==4 && asleep.inputs.actor_field50==7 && controls.empty(),
                     "Declined wake-up changed the actor's rest");
+            WakeFromDream(lesson,after_decline);
             return;
         }
         throw std::runtime_error("No return to the room after declining a wake-up");
@@ -194,8 +251,7 @@ int CheckRoomNight(const std::filesystem::path& game,const std::filesystem::path
     run->FallAsleep();
     if (route!=NightRoute::morning) {
         const bool lesson=route==NightRoute::lesson;
-        run->LeaveSleeping();
-        run->Contact(lesson,true);
+        run->DeclineThenWake(lesson);
         const auto contact=run->room.conversation_snapshot();
         Require(contact.wake_accepted==true && run->wake_prompts==unsigned(!lesson),
                 "A new action did not follow its own wake-up path");
@@ -220,8 +276,9 @@ int CheckRoomNight(const std::filesystem::path& game,const std::filesystem::path
     Require((last.inputs.mood==4 || last.inputs.mood==5) && last.inputs.actor_field50==7 &&
             run->clears==1 && !run->scheduled,"Sleep ended before the inclusive 07:00 boundary");
     const auto awake=run->Turn(7,1);
-    Require(awake.inputs.mood==3 && !run->controls.empty() &&
-            run->controls.front()==(last.inputs.mood==5 ? 150u : 146u),"Wrong wake-up posture transition");
+    // Turn waited for the dream to finish, including its return to mood 4.
+    Require((last.inputs.mood!=5 || last.started_command==315u) && awake.inputs.mood==3 &&
+            !run->controls.empty() && run->controls.front()==146u,"Wrong wake-up after completed sleep activity");
     Require(run->Turn(8,1).inputs.mood==0,"Quiet-hours mood survived the morning");
     run->Contact(true);
     run->Save();

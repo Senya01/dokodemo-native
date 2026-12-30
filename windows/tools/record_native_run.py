@@ -5712,6 +5712,12 @@ def measurements(name, output):
                 and len(rests) == 4 and all(rests[i][0].endswith(" 145") and not rests[i+1][0]
                 and int(rests[i+1][1]) > int(rests[i][1]) for i in (0, 2)),
                 f"Missing wake choice, continued rest or save for {name}")
+        dreams = re.findall(r"^Dream 315 serial ([1-9]\d*) start ([1-9]\d*) released ([01]) "
+                            r"mood (\d+) wake (\d+)$", output, re.MULTILINE)
+        require(len(dreams) == 2 and dreams[0][:2] == dreams[1][:2]
+                and all(int(dreams[i][1]) > int(rests[2*i+1][1]) for i in range(2))
+                and [d[2:] for d in dreams] == [("1", "4", "146"), ("0", "5", "150")],
+                f"Missing paired completed and live dream wakes in {name}")
         return {"declined": len(outcomes), "woken": len(outcomes), "saved_contacts": 1}
     if name.endswith("-room-night"):
         actor = ("toro", "robo", "usagi", "inu", "kaeru").index(name.split("-")[1])
@@ -5724,7 +5730,9 @@ def measurements(name, output):
                 and samples[4][1] == "3" and samples[5][1] == "0"
                 and f"Actor {actor} woke, cancelled a lesson and saved day 2" in output,
                 f"Missing sleep, wake or save in {name}")
-        wake = 150 if samples[3][1] == "5" else 146
+        require(all(s[3] in (("315",) if s[1] == "5" else ("313", "314")) for s in samples[1:4]),
+                f"Wrong sleeping or dreaming motion in {name}")
+        wake = 146  # Each sampled activity has returned, including ASC 315's mood change.
         require(samples[4][4].split()[:1] == [str(wake)], f"Wrong wake-up action in {name}")
         return {"activities": len(samples), "wake_action": wake, "saved_day": 2}
     if name.endswith("-room-invitations"):

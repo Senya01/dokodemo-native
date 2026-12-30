@@ -16,6 +16,7 @@ inline char ExerciseCommand(ColdRoomActor& actor, unsigned original, unsigned& s
     auto advance=[&] {
         Check(++steps<=20000,"Command did not release its caller");
         cues.Step(actor);
+        Check(!actor.activity_mood_write(),"Direct ASC request wrote the ambient activity mood");
         for (auto v:actor.position()) Check(std::isfinite(v),"Invalid actor position");
         if (actor.command() && actor.command()!=original) transferred=true;
     };

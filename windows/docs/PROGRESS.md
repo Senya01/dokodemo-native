@@ -4747,3 +4747,7 @@ After a reading correction, a partner topic can reserve the only matching word o
 ## An explanation on the Robo topic cell
 
 The interactive cell for Robo rank 186 explains why temporary use of the last word during a visit cannot certify the missing direction in the next conversation. The note requires both partner observations in the run.
+
+## Waking during a dream and after it ends
+
+The controller applies the mood written by a scheduled activity before updating the room script. The script can still change it later on the same update. In two sessions from the same starting state each companion begins motion 315 on the same frame. A lesson during the dream uses mood 5 and action 150. A contact after release uses mood 4 and action 146. The test also checks the next morning.
