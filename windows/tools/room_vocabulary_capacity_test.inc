@@ -69,6 +69,28 @@ void CheckMemoFocus(gameplay::RoomVocabulary words,const recovered::PackageView&
                 Check(selected[p]==(paper[p]*(255-alpha)+127)/255,"Missing memo selection shadow");
             }
         press(0x10);
+        actions();
+        press(0x10); // Wrap from Change Reading to Cancel.
+        const auto count=book.action_count();
+        Check(book.action_cursor()+1==count && (count==2 || count==3),"Missing memo Cancel action");
+        const auto active=snapshot();
+        press(0x2000);
+        for (unsigned tick=0;tick<10;++tick) {
+            Check(book.actions_visible() && book.action_clip()==14 && book.action_frame()==tick,
+                  "Wrong memo closing frame");
+            const auto frame=snapshot();
+            if (tick<2) Check(frame==active,"The memo panel vanished on acceptance");
+            // SELECT clip 14 moves root 2 from +68 to +247 on frames
+            // 1..10. Check the left edge of the highlighted final row.
+            const unsigned x=308+(tick?(tick-1)*179/9:0);
+            const unsigned y=count==3?178:161;
+            const auto p=4*((y+5)*512+x+2);
+            Check(frame[p]==234 && frame[p+1]==125 && frame[p+2]==126,
+                  "Missing sliding memo action highlight");
+            book.Step(0);
+        }
+        Check(book.list_ready() && book.tab()==13 && !book.selection() && snapshot()==selected,
+              "Cancel did not restore the memo page");
     }
     press(0x10);
     visible(13,437,436,163);

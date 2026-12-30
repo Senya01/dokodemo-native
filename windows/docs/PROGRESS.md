@@ -4931,3 +4931,7 @@ The profile form now passes the existing repeat count into the birthday selectio
 ## The selection shadow in Word Memo
 
 Two offset sprites were red copies of the selection bar. Binding their frame-one color keys restores the darker edge. The test samples the stationary paper under both columns before and after the selection moves. All 72 channel checks now match the expected blend.
+
+## Closing the action menu in Word Memo
+
+Selecting Cancel used to remove the entire panel on the first frame. The opening clip owns the reference to the menu artwork, while the closing clip moves the panel. Keeping both tracks restores all ten positions. On the date tab the overlay starts with 12,496 visible pixels and moves off the right edge. The final page matches the selection before opening the menu.

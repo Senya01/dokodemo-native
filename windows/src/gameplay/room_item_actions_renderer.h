@@ -15,7 +15,9 @@ template<class Label>
 bool DrawItemActions(const Cb2aScene& select, unsigned clip, unsigned frame, unsigned count,
                      unsigned cursor, float menu_y, Label label, const recovered::PackageView& font,
                      std::vector<std::uint8_t>& vram, std::size_t offset) {
-    const std::vector<Cb2aClip> controls{{0,0,false},{clip,0,false},{25,0,false},
+    // Clip 13 supplies node 43's reference to root 0. Closing clip 14
+    // only moves root 2, so retain that reference when rebuilding the pose.
+    const std::vector<Cb2aClip> controls{{0,0,false},{13,0,false},{clip,0,false},{25,0,false},
                                         {clip,int(frame),true},{0,int(count),true},{25,1,true}};
     bool rendered=true;
     auto actions=[&](unsigned n,int x,int y) {
