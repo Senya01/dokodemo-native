@@ -454,6 +454,21 @@ dialog #close {display:block}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
 #jobs {container-type:inline-size}
+#jobs-timing {margin:14px 0 6px;max-width:730px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;
+  font:13px/1.5 var(--mono);font-variant-numeric:tabular-nums}
+#jobs-timing > div {padding:6px 7px;background:var(--bg);border-top:2px solid var(--blue);min-width:0}
+#jobs-timing b {display:block;margin-bottom:3px}
+#jobs-timing span {display:flex;justify-content:space-between;gap:3px;color:var(--muted);font:12px/1.6 system-ui,sans-serif}
+#jobs-timing em {font:13px/1.45 var(--mono);color:var(--ink)}
+#jobs-timing em.diff {color:var(--amber);font-weight:bold;text-decoration:underline;text-underline-offset:2px}
+#jobs-timing .off {color:var(--muted);background:none;border-color:var(--line)}
+#jobs-timing-hint {font-size:12px;max-width:730px;color:var(--muted)}
+@container (max-width:745px) {
+  #jobs-timing {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:390px) {
+  #jobs-timing {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #jobs [data-setup=idle] {--shade:var(--green)}
 #jobs [data-setup=sit] {--shade:#84bdc8}
 #jobs [data-setup=walk] {--shade:#ce99ec}
@@ -1015,6 +1030,10 @@ dialog #close {display:block}
         <option value="D">Detour</option>
         <option value="changed">Changed after a walk</option>
       </optgroup>
+      <optgroup label="Mood timing">
+        <option value="ready-time">Different ready times</option>
+        <option value="approach-time">Different approach times</option>
+      </optgroup>
     </select></label>
     <button class="link" id="jobs-clear" type="button">Show all</button>
     <span id="jobs-count" role="status"></span>
@@ -1026,6 +1045,8 @@ dialog #close {display:block}
       <p id="jobs-entry"></p>
       <p id="jobs-path"></p>
       <p id="jobs-mask"></p>
+      <div id="jobs-timing" role="group" aria-label="Activity times by mood" aria-describedby="jobs-timing-hint"></div>
+      <p id="jobs-timing-hint">Ready is the first update when the actor can stop. Approach counts updates to reach the player after a fixed 30-update pause. Underlining marks a difference from the first eligible mood. Tests use the first eligible time period.</p>
     </div>
     <div class="question-actions">
       <button class="link" id="jobs-action" type="button"></button>
@@ -2266,7 +2287,7 @@ dialog #close {display:block}
     $("#jobs-media").href=source+"tools/test_room_activity_paths.py";
     for(const actor of actorNames) {
       byActor.add(new Option(actor,actor));
-      const {rows,paths}=v.activities[actor];
+      const {rows,paths,moods}=v.activities[actor];
       rows.forEach(([scene,command,setup],index)=>{
         const kind=setup===0?"idle":setup<0?"split":setup===306?"sit":"walk";
         const path=paths[index], after=path.slice(3);
@@ -2274,7 +2295,7 @@ dialog #close {display:block}
         const node=el("span");
         node.dataset.setup=kind;
         node.setAttribute("aria-hidden","true");
-        all.push({actor,scene,command,setup,kind,title,node,path,after});
+        all.push({actor,scene,command,setup,kind,title,node,path,after,trials:moods[index]});
       });
     }
     for(let i=0;i<20;i++) byScene.add(new Option(locationName(i),i));
@@ -2305,7 +2326,33 @@ dialog #close {display:block}
         key.append(item);
       }
     }
+    function showTimings(trials) {
+      const strip=$("#jobs-timing");
+      strip.replaceChildren();
+      for(let mood=0;mood<6;mood++) {
+        const sample=trials.find(row=>row[0]===mood);
+        const box=el("div");
+        box.append(el("b","Mood "+mood));
+        if(sample) {
+          for(const [index,label] of [[1,"Ready"],[2,"Approach"]]) {
+            const line=el("span",label);
+            const value=el("em",String(sample[index]));
+            if(sample[index]!==trials[0][index]) {
+              value.className="diff";
+              value.setAttribute("aria-label",value.textContent+" (differs from mood "+trials[0][0]+")");
+            }
+            line.append(value);
+            box.append(line);
+          }
+        } else {
+          box.className="off";
+          box.append(el("span","Excluded"));
+        }
+        strip.append(box);
+      }
+    }
     function select(c) {
+      showTimings(c.trials);
       current?.node.classList.remove("chosen");
       current=c;
       c.node.classList.add("chosen");
@@ -2336,6 +2383,10 @@ dialog #close {display:block}
       if(byScene.value && Number(byScene.value)!==c.scene) return false;
       const k=byKind.value;
       if(k==="changed") return c.after && c.after!==c.path.slice(0,3);
+      if(k==="ready-time" || k==="approach-time") {
+        const col=k==="ready-time"?1:2;
+        return c.trials.some(row=>row[col]!==c.trials[0][col]);
+      }
       if(approaches[k]) return trace(c).includes(k);
       return !k || c.kind===k;
     }

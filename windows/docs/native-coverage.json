@@ -526,7 +526,7 @@
           "id": "room-activity",
           "status": "basic",
           "title": "Autonomous activities",
-          "detail": "Jobs checks selection, readiness and replay for 7,318 rows across all five companions. 7,124 use states from entry or earlier activities. 95 use a controlled seated pose. For 99 rows the filter and motion run separately. The same activity finishes lead to 12,113 turns, 8,009 direct approaches and 924 detours across the registered backgrounds. Two timed actions also exercise the doors and fridge.",
+          "detail": "Jobs checks selection, readiness and replay for 7,318 rows across all five companions. 7,124 use states from entry or earlier activities. 95 use a controlled seated pose and 79 follow a walk. For 20 rows the filter and motion run separately. Across 14,579 tests of eligible moods, readiness varies by mood in 1,761 rows and approach time in 2,154. The same activity finishes lead to 12,113 turns, 8,009 direct approaches and 924 detours across the registered backgrounds. Two timed actions also exercise the doors and fridge.",
           "evidence": "docs/PROGRESS.md",
           "sources": [
             "src/gameplay/room_activity_phase.cpp",

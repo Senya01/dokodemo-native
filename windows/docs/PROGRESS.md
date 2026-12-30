@@ -4121,3 +4121,7 @@ The five scene tests ran each row at every mood allowed by the original mask. Th
 ## Activity and conversation timing for each mood
 
 The report keeps the time until a motion releases the actor and the time to approach a conversation, both in game updates. Changing the mood changed the first time on 1,761 rows and the second on 2,154. The sets overlap. Every approach kept the route type recorded for that setup. All three background variants of each destination agreed on elapsed time. The reader rejects missing trials, a different command, an unmarked separate probe or a changed timing. Earlier reports remain readable without mood data.
+
+## Timing cards in Scene activities
+
+Select any activity to see the measured times for each eligible mood. The map underlines values that differ from the first eligible mood. The two timing filters keep the companion and scene filters intact. The activity description now distinguishes the 79 walking setups from the 20 rows that still need separate tests.
