@@ -185,7 +185,7 @@
             "gfx-camera",
             "gfx-destinations"
           ],
-          "expect": "Compare frames or numeric invariants across active scenes, periods, materials, transparency, shadows, occlusion and animation boundaries.",
+          "expect": "Compare frames or numeric invariants across active scenes, periods, materials, transparency, shadows, occlusion and animation boundaries. Under the title screen’s two lights, compare the title and room renders of Toro and Suzuki at three dance poses each. Check depth across the frame and RGB wherever depth is nonzero, with over 500 visible pixels in every pose.",
           "tests": [
             "game-scene-layers",
             "game-room-emission",

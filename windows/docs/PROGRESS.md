@@ -5163,3 +5163,7 @@ Robo uses the hour for the two pairs of fireworks conditions. At 20:59 the first
 ## Ordinary and restored Inu refusals
 
 The conversation map now links to the separate test that starts with a restored flag. Sixteen controlled cases reach Inu’s backup. They do not increase the count of ordinary outcomes. The card still lists the missing source calls and explains which flags the selector can set.
+
+## Six lighting comparisons on the title screen
+
+The report requires a complete set of six title and room comparisons in addition to the environment map samples. Each comparison checks full-frame depth and requires matching RGB on more than 500 visible pixels. The poses use the fixed title lights and cover Toro and Suzuki. Older summaries stay readable as archived evidence.

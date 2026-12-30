@@ -2410,6 +2410,34 @@ def selection_focus(tests, *, current=True):
     return paths
 
 
+TITLE_LIGHT_POSES = tuple((actor, tick) for actor in (0, 1) for tick in (160, 4800, 12160))
+
+
+def check_reflections(observations):
+    expected = {"models": 3, "views": 6, "pixels": 384}
+    for actor, tick in TITLE_LIGHT_POSES:
+        key = f"dance_{actor}_{tick}"
+        visible = observations.get(key + "_visible")
+        require(type(visible) is int and 500 < visible <= 480*272,
+                f"Missing or invalid title pose for actor {actor} at {tick}")
+        expected[key + "_visible"] = visible
+        expected[key + "_rgb_differences"] = 0
+    require(observations == expected and all(type(n) is int for n in observations.values()),
+            "Incomplete reflections or unequal title lighting")
+
+
+def title_lighting(tests, *, current=True):
+    test = tests.get("game-room-reflections")
+    if not test or test["state"] != "passed":
+        return
+    found = test.get("observations", {})
+    if not current and not any(k.startswith("dance_") for k in found):
+        return
+    require(test["programs"] == ["post-profile-tests.exe"] and test["scripts"] == [],
+            "Unexpected title lighting runner")
+    check_reflections(found)
+
+
 def hall_camera(tests, *, current=True):
     test = tests.get("game-room-actor")
     if not test or test["state"] != "passed":
@@ -4180,6 +4208,7 @@ def validate_record(run, *, archived=False):
     title_storage(run["tests"], current=False)
     title_changes(run["tests"], current=False)
     title_replacement(run["tests"], current=False)
+    title_lighting(run["tests"], current=not archived)
     hall_camera(run["tests"], current=False)
     selection_focus(run["tests"], current=False)
     checked_ratings(run["tests"], current=False)

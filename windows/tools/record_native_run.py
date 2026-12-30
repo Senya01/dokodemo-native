@@ -22,6 +22,7 @@ from native_verification import (
     OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
+    TITLE_LIGHT_POSES, check_reflections,
     TITLE_ACTION_KEYS, title_button_rows, HALL_FIELDS, HALL_PATHS,
     FOCUS_ROUTES, focus_fields,
     PROFILE_FIELDS, REPLACEMENT_KEYS, check_replacement_form, check_returning_players,
@@ -5039,9 +5040,19 @@ def measurements(name, output):
         require(rows == ["DVS culling double-sided=5 controls=4 views=18"], "Missing face orientations")
         return {"double_sided": 5, "controls": 4, "views": 18}
     if name == "game-room-reflections":
-        rows = [line for line in output.splitlines() if line.startswith("DVS reflections ")]
-        require(rows == ["DVS reflections models=3 views=6 pixels=384"], "Incomplete environment-map samples")
-        return {"models": 3, "views": 6, "pixels": 384}
+        rows = [line for line in output.splitlines() if line.startswith(("Title actor", "DVS reflections"))]
+        require(len(rows) == len(TITLE_LIGHT_POSES) + 1 and
+                rows[-1] == "DVS reflections models=3 views=6 pixels=384",
+                "Incomplete title poses or environment-map samples")
+        counts = {"models": 3, "views": 6, "pixels": 384}
+        for (actor, tick), row in zip(TITLE_LIGHT_POSES, rows[:-1], strict=True):
+            pose = re.fullmatch(rf"Title actor {actor} tick {tick} "
+                                r"visible=([1-9][0-9]{0,5}) RGB differences=(0|[1-9][0-9]{0,5})", row)
+            require(pose, "Wrong title lighting pose")
+            key = f"dance_{actor}_{tick}"
+            counts[key + "_visible"], counts[key + "_rgb_differences"] = map(int, pose.groups())
+        check_reflections(counts)
+        return counts
     if name == "game-room-additive":
         rows = [line for line in output.splitlines() if line.startswith("DVS blending ")]
         require(rows == ["DVS blending additive=192 over=128 depth-writes=32 rejected=416"], "Missing source, additive or depth control fragments")

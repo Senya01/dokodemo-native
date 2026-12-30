@@ -6399,13 +6399,43 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 measurements(name, bad)
 
     def test_room_reflections_needs_all_probes(self):
+        from native_verification import title_lighting
         name = "game-room-reflections"
-        text = "DVS reflections models=3 views=6 pixels=384"
-        self.assertEqual(measurements(name, text), {"models": 3, "views": 6, "pixels": 384})
-        for bad in ["", text + "\n" + text] + [text.replace(t, t.split("=")[0] + "=0")
-                                            for t in text.split() if "=" in t]:
+        summary = "DVS reflections models=3 views=6 pixels=384"
+        poses = [f"Title actor {actor} tick {tick} visible={501+actor} RGB differences=0"
+                 for actor in (0, 1) for tick in (160, 4800, 12160)]
+        text = "\n".join([*poses, summary])
+        actual = measurements(name, text)
+        legacy = {"models": 3, "views": 6, "pixels": 384}
+        self.assertEqual({k: actual[k] for k in legacy}, legacy)
+        self.assertEqual(actual["dance_0_160_visible"], 501)
+        self.assertEqual(actual["dance_1_12160_visible"], 502)
+        self.assertEqual(actual["dance_1_4800_rgb_differences"], 0)
+        bad_logs = ["", summary, text + "\n" + summary, text.replace(poses[3], ""),
+                    text.replace(poses[3], poses[0]), text + "\n" + poses[0],
+                    "\n".join([*reversed(poses), summary]), "\n".join([summary, *poses])]
+        for field in ("models=3", "views=6", "pixels=384"):
+            bad_logs.append(text.replace(field, field.split("=")[0] + "=0"))
+        for old, new in (("actor 1", "actor 2"), ("tick 160", "tick 161"),
+                         ("visible=501", "visible=500"), ("visible=502", "visible=130561"),
+                         ("differences=0", "differences=1")):
+            bad_logs.append(text.replace(old, new, 1))
+        for bad in bad_logs:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measurements(name, bad)
+
+        record = dict(state="passed", programs=["post-profile-tests.exe"], scripts=[], observations=actual)
+        title_lighting({name: record})
+        title_lighting({name: dict(record, observations=legacy)}, current=False)
+        partial = actual.copy()
+        del partial["dance_0_4800_visible"]
+        for change in (dict(observations=legacy), dict(observations=partial),
+                       dict(observations=dict(actual, dance_1_160_rgb_differences=1)),
+                       dict(observations=dict(actual, dance_0_160_rgb_differences=False)),
+                       dict(observations=dict(actual, dance_1_4800_visible=500)),
+                       dict(programs=["different.exe"]), dict(scripts=["wrapper.py"])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                title_lighting({name: dict(record, **change)})
 
     def test_room_additive_needs_all_probes(self):
         name = "game-room-additive"
