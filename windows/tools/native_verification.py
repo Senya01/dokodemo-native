@@ -2251,6 +2251,27 @@ RATING_PROBES = {
 }
 
 
+# The registration checks run after the original ordered list comparison.
+# They are paired positive and negative probes, outside the reference corpus.
+CONNECTION_COUNTS = dict(queries=13399, candidates=80244, joins=6326, pairs=506, negative=410)
+GRADED_COUNTS = dict(graded_endings=2, graded_live_pairs=1, graded_restored_pairs=1)
+
+
+def checked_grammar(tests, *, current=True):
+    for name, row in tests.items():
+        values = row.get("observations", {})
+        graded = any(key.startswith("graded_") for key in values)
+        if name != "game-word-connections" or row.get("state") != "passed":
+            require(not graded, f"Unexpected graded endings in {name}")
+            continue
+        if not current and not graded:
+            continue
+        require(row.get("programs") == ["room-conversion-history-tests.exe"] and row.get("scripts") == [],
+                "Unexpected word connection runner")
+        require(values == CONNECTION_COUNTS | GRADED_COUNTS and all(type(n) is int for n in values.values()),
+                "Missing or inconsistent graded ending checks")
+
+
 def rating_fields(name):
     return {k: v for _, counts in RATING_PROBES.get(name, ()) for k, v in counts.items()}
 
@@ -4065,6 +4086,7 @@ def validate_record(run, *, archived=False):
     hall_camera(run["tests"], current=False)
     selection_focus(run["tests"], current=False)
     checked_ratings(run["tests"], current=False)
+    checked_grammar(run["tests"], current=not archived)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)

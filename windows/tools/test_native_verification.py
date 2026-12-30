@@ -1922,10 +1922,27 @@ class JournalTests(unittest.TestCase):
         name = "game-word-connections"
         first = "Grammar boundaries 6326 admitted 506 complete 11725 partial 11662 negative 410"
         second = "Connections lists=13399 candidates=80244 sha256=cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f"
-        log = first + "\n" + second
-        self.assertEqual(measurements(name, log), {"queries": 13399, "candidates": 80244,
-                                                  "joins": 6326, "pairs": 506, "negative": 410})
-        for bad in (first, second, log + "\n" + second, second + "\n" + first):
+        from native_verification import checked_grammar
+        third = "Graded endings 2 live pairs 1 restored pairs 1"
+        legacy = first + "\n" + second
+        log = legacy + "\n" + third
+        counts = measurements(name, log)
+        base = dict(queries=13399, candidates=80244, joins=6326, pairs=506, negative=410)
+        self.assertEqual(counts, dict(base, graded_endings=2, graded_live_pairs=1, graded_restored_pairs=1))
+        row = dict(state="passed", observations=counts, programs=["room-conversion-history-tests.exe"], scripts=[])
+        checked_grammar({name: row})
+        checked_grammar({name: dict(row, observations=base)}, current=False)
+        for changes in (dict(observations=base), dict(programs=[]), dict(scripts=["test_room_text.py"]),
+                        dict(observations=dict(counts, graded_restored_pairs=True)),
+                        dict(observations=dict(counts, queries=13401)), dict(state="failed")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                checked_grammar({name: dict(row, **changes)})
+        with self.assertRaises(ValueError):
+            checked_grammar({"game-toro-lesson-categories": row})
+        for bad in (first, second, legacy, log + "\n" + second, log + "\n" + third,
+                    second + "\n" + first + "\n" + third, third + "\n" + legacy,
+                    log.replace("endings 2", "endings 1"), log.replace("live pairs 1", "live pairs 0"),
+                    log.replace("restored pairs 1", "restored pairs 0")):
             with self.assertRaises(ValueError):
                 measurements(name, bad)
         for token in ("6326", "506", "11725", "11662", "410", "13399", "80244", "cb84fe6d"):
@@ -3114,6 +3131,13 @@ class JournalTests(unittest.TestCase):
             tests, maps = {key: {"observations": obs}}, {actor: record}
             self.assertEqual(topic_condition_groups({}, maps, current=False), {})
             self.assertEqual(topic_condition_groups(tests, maps)[actor]["marks"], "H2W033")
+            # A measured second direction replaces the separate word control.
+            paired = dict(record, decisions=["303", "3", "12"])
+            with self.assertRaises(ValueError):
+                topic_condition_groups(tests, {actor: paired})
+            updated = checked_condition_order(actor, paired, TOPIC_CONDITION_LAYOUTS[actor])
+            fresh = {key: {"observations": {"toro_choice_"+k: v for k, v in updated.items()}}}
+            self.assertEqual(topic_condition_groups(fresh, {actor: paired})[actor]["marks"], "H23033")
             history.return_value = {}
             self.assertEqual(topic_condition_groups(tests, maps)[actor]["marks"], "12W033")
             stock.return_value = {}
@@ -3146,6 +3170,9 @@ class JournalTests(unittest.TestCase):
                 patch("native_verification.lookup_controls", return_value=True):
             result = topic_exit_groups({}, maps)
             self.assertEqual(result["Toro"].count("W"), 2)
+            maps["Toro"]["returns"][914] = "00000f"
+            observed = topic_exit_groups({}, maps)["Toro"]
+            self.assertEqual((observed[914], observed[938], observed.count("W")), ("D", "W", 1))
             self.assertTrue(result["Robo"].endswith("DH"))
             self.assertEqual(result["Robo"][186], "W")
             self.assertEqual(result["Inu"].count("H"), 8)
@@ -8166,6 +8193,18 @@ class MapTests(unittest.TestCase):
         checks = [part for module in self.plan["modules"] for part in module["parts"]
                   if area["id"] in part["tiles"]]
         self.assertTrue(any("game-kaeru-invitation-answers" in check.get("tests", ()) for check in checks))
+
+    def test_rating_and_grammar_probes_do_not_close_the_route_inventory(self):
+        ordered = check_plan(ROOT, self.plan, self.features)
+        checks = {part["id"]: part for part in ordered}
+        self.assertIn("game-toro-lesson-categories", checks["lesson"]["tests"])
+        self.assertIn("game-word-connections", checks["kana-nj"]["tests"])
+        states = requirement_states(ordered, dict.fromkeys(plan_tests(self.plan), "passed"), True)
+        self.assertEqual(states["lesson"], "passed")
+        self.assertEqual(states["kana-nj"], "passed")
+        for key in ("vm-branches", "model-completeness"):
+            self.assertTrue(checks[key].get("gap"))
+            self.assertEqual(states[key], "blocked")
 
     def test_missing_proof_never_preserves_passes(self):
         view = verification(ROOT, self.features, self.plan)

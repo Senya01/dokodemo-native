@@ -4595,3 +4595,7 @@ The preference tests change 12 opinions for Toro and three for Robo. Each checks
 ## Checks for word ratings and title replies
 
 The recorder accepts the rating and reply transcripts only from the corresponding resident and test program. It checks the count, order and contents of their lines and validates the stored fields again when reading a current run. Direction counts continue to come from execution traces. Earlier runs without the new observations get no extra results.
+
+## Graded kana after a dictionary reload
+
+The word connection test reports one accepted ending and one rejected ending for the same registered spelling. It exercises these two endings in the live dictionary and again after restoring history. The recorder requires both checks from this specific test. A transcript from before the reload check cannot establish coverage.

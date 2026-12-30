@@ -226,6 +226,7 @@ int Connections(const std::filesystem::path& directory) {
 
     // Select a real base that cannot take either ending. Registration
     // reclassifies it and permits exactly one of the two joins.
+    unsigned live_pairs=0,restored_pairs=0;
     auto witness=[&] {
         for(unsigned trail=0x9f;trail<=0xf1;++trail) {
             const Text stem{'\x82',static_cast<char>(trail)};
@@ -247,24 +248,27 @@ int Connections(const std::filesystem::path& directory) {
                 check(live.CommitCandidate(head,written,reading,input,8)==true &&
                       absent(live,accepted) && absent(live,blocked),"Joined an incompatible learned base");
                 check(live.FinishWord(written,reading) && reading==stem,"Failed to register a base");
-                const auto verify=[&] {
+                const auto verify=[&](unsigned& pairs) {
                     const auto rows=live.Lookup(stem+accepted);
                     check(rows && std::any_of(rows->begin(),rows->end(),[&](const auto& item) {
                         return item.written==written+accepted && item.reading==stem+accepted &&
                                item.left_pos==198 && item.right_pos==graded.at(accepted).at(101);
                     }),"Missing the registered spelling with its graded terminal");
                     check(absent(live,blocked),"Registered spelling took a disconnected graded terminal");
+                    ++pairs;
                 };
-                verify();
+                verify(live_pairs);
                 const auto saved=live.SaveHistory();
                 check(live.RestoreHistory({}) && live.RestoreHistory(saved),"Failed to reload the registration");
-                verify();
+                verify(restored_pairs);
                 return true;
             }
         }
         return false;
     };
     check(witness(),"No keyboard base distinguishes the graded joins");
+    std::cout<<"Graded endings "<<graded.size()<<" live pairs "<<live_pairs
+             <<" restored pairs "<<restored_pairs<<'\n';
     return 0;
 }
 

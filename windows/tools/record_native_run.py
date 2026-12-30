@@ -4840,11 +4840,17 @@ def measurements(name, output):
                 "Missing or inconsistent long-stem output")
         return {"queries": 29177, "candidates": 108357}
     if name == "game-word-connections":
-        lines = [s for s in output.splitlines() if s.startswith(("Connections ", "Grammar boundaries "))]
-        require(lines == ["Grammar boundaries 6326 admitted 506 complete 11725 partial 11662 negative 410",
+        from native_verification import CONNECTION_COUNTS, GRADED_COUNTS
+        lines = [s for s in output.splitlines() if s.startswith(("Connections ", "Grammar boundaries ", "Graded endings"))]
+        require(len(lines) == 3 and lines[:2] == [
+                          "Grammar boundaries 6326 admitted 506 complete 11725 partial 11662 negative 410",
                           "Connections lists=13399 candidates=80244 sha256=cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f"],
                 "Missing or inconsistent grammar boundaries")
-        return {"queries": 13399, "candidates": 80244, "joins": 6326, "pairs": 506, "negative": 410}
+        match = re.fullmatch(r"Graded endings (\d+) live pairs (\d+) restored pairs (\d+)", lines[2])
+        require(match, "Missing final graded ending comparison")
+        graded = dict(zip(GRADED_COUNTS, map(int, match.groups()), strict=True))
+        require(graded == GRADED_COUNTS, "Incomplete live or restored graded endings")
+        return CONNECTION_COUNTS | graded
     if name == "game-word-punctuation":
         records = [s for s in output.splitlines() if s.startswith("Punctuation ")]
         require(records == ["Punctuation lists=1518 candidates=6092 sha256=acc494e9b6abe1c97ca1893a6e1eed1a29542d89a5cfc4273b57b37952232e32"],
