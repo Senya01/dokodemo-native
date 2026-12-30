@@ -5259,3 +5259,7 @@ The test lets the 5,400-update prompt expire with a place highlighted and follow
 ## Circle above the Friends menu
 
 The introduction shows a Circle prompt while waiting for an identity request. The regression checks its artwork on alternating display pages, including the last half of the timeout, and verifies that the prompt disappears over the menu.
+
+## Usagi’s last answer before midnight
+
+The scheduled test moves to the second answer in questions five and twelve. Midnight passes while the last menu is open. The next date, nickname, cleanup motion and return into day 14 are checked. The combined route covers 364 of 367 commands in procedure 1488.

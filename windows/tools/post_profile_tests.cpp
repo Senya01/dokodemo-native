@@ -158,6 +158,7 @@ struct Visits {
     unsigned actor;
     std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,count> rooms{};
     std::shared_ptr<const gameplay::RoomScriptVisits> toro_reply{};
+    std::shared_ptr<const gameplay::RoomScriptVisits> usagi_reply{};
     std::shared_ptr<const gameplay::RoomScriptVisits> inu_reply{};
     // The alternate reply contributes coverage outside the six complete scenes.
     std::shared_ptr<const gameplay::RoomScriptVisits> kaeru_reply{};
@@ -184,6 +185,12 @@ struct Visits {
             for(const auto& item:log.program)
                 if(item.opcode==0x8b) std::cout<<' '<<item.site;
             std::cout<<'\n';
+        }
+        if (actor==2) {
+            Require(usagi_reply && !usagi_reply->program.empty(),"Missing Usagi midnight visit");
+            RecordProgram(seen,*usagi_reply);
+            Require(seen.switches.at(0x5fe7c)==3 && seen.switches.at(0x6047f)==3 &&
+                    (seen.sites.at(0x6051c)>>9)==3,"Missing Usagi reply or date branch");
         }
         if (actor==4) {
             Require(kaeru_reply && !kaeru_reply->program.empty(),"Missing Kaeru eve reply trace");
@@ -2428,6 +2435,69 @@ void CheckNamedFirstDaySlot(const std::filesystem::path& game, PostProfile& room
     std::cout<<profile.nickname.text()<<" protected slot and cold room returns on days 1 and 2 verified\n";
 }
 
+void CheckUsagiLateVisit(const std::filesystem::path& game,
+                         const dokodemo::gameplay::RetailUtilityContents& saved,
+                         ResumeDayRoom::Calendar clock,ending_program::Visits& visits) {
+    clock[3]=23; clock[2]=59; clock[1]=0;
+    ResumeDayRoom probe(game,saved,clock);
+    visits.usagi_reply=probe.room.TraceCurrentScript(2);
+    const auto resident=saved.profile.ReadProfile();
+    // Count the invitation first. Menus 5 and 12 branch at 5FE7C and 6047F.
+    constexpr unsigned lines[]{0x5ff24,0x5ff4f,0x5ff62,0x5ff7d,0x604b6,0x604d4,0x604ef,
+                               0x60526,0x60540,0x60563};
+    unsigned keys=0,questions=0,accepted=0,line=0;
+    bool offered=false,navigation=false,cleanup=false,returned=false,next_day=false;
+    for(unsigned tick=0;tick<10000 && !next_day;++tick) {
+        const auto held=std::exchange(keys,0u);
+        probe.Step(held);
+        const auto talk=probe.room.conversation_snapshot();
+        if(held==0x40) keys=0x2000;
+        if(held==0x2000 && (questions==5 || questions==12)) {
+            Require(talk.chosen_option==2,"Usagi missed the second reply");
+            ++accepted;
+        }
+        if(line<std::size(lines) && talk.message_revealed && talk.message_pc==lines[line]) {
+            if(talk.message_pc==0x604d4)
+                Require(!resident.nickname.text().empty() &&
+                        talk.message.find(resident.nickname.text())!=std::string::npos,
+                        "Usagi lost the current nickname");
+            if(talk.message_pc==0x60540)
+                Require(talk.message.find(std::to_string(probe.calendar[5]))!=std::string::npos &&
+                        talk.message.find(std::to_string(probe.calendar[4]))!=std::string::npos,
+                        "Usagi lost the date announced before midnight");
+            ++line;
+        }
+        for(const auto& event:probe.room.departure_events()) {
+            const std::string_view name=event.name;
+            if(name=="scheduled-room-event") {
+                Require(event.values.at(0).second==(returned?3:2) &&
+                        event.values.at(1).second==(returned?14:13),"Usagi visit interrupted by day change");
+                next_day=returned;
+            } else if(name=="scheduled-navigation") navigation=event.values.at(0).second!=0;
+            else if(name=="scheduled-actor-command" && !event.values.at(1).second) {
+                if(event.values.at(0).second==79) offered=true;
+                if(event.values.at(0).second==74 && line==std::size(lines)) cleanup=true;
+            } else if(name=="scheduled-room-choice") {
+                Require(talk.option_count==2,"Expected two Usagi visit replies");
+                if(++questions==12) {
+                    // Advance the room clock to midnight with the last menu open.
+                    AdvanceTestDate(probe.calendar);
+                    probe.calendar[3]=probe.calendar[2]=probe.calendar[1]=0;
+                }
+            } else if(name=="scheduled-room-return") {
+                Require(!returned && cleanup && event.values.at(0).second==2 &&
+                        event.values.at(1).second==13,"Usagi missed the midnight cleanup");
+                returned=true;
+            }
+        }
+        if(!held && talk.option_count) keys=(questions==5 || questions==12)?0x40:0x2000;
+        else if(!held && offered && !questions && navigation && tick%4==0) keys=0x2000;
+    }
+    Require(probe.previous==12 && probe.day==13 && probe.scheduled==2 && questions==12 &&
+            accepted==2 && next_day && !probe.saves && !probe.room.return_to_title_requested(),
+            "Usagi did not hand off the completed visit to day 14");
+}
+
 void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay::RetailSaveProfile::Calendar calendar,
                           ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
@@ -2442,6 +2512,7 @@ void CheckNamedPenultimate(const std::filesystem::path& game, dokodemo::gameplay
     ++calendar[4];
     calendar[3]=14;
     calendar[2]=53;
+    if(profile.actor==2 && visits) CheckUsagiLateVisit(game,saved,calendar,*visits);
     ResumeDayRoom run(game,saved,calendar);
     if(visits) visits->Start(run.room,ending_program::Visits::before);
     unsigned buttons=0, choices=0, nav_on=0, nav_off=0;
