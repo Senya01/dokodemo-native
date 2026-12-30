@@ -1005,6 +1005,62 @@ void CheckRoboMornings(const std::filesystem::path& dir,gameplay::AcceptedProfil
     std::cout<<"Robo mornings weekday 14 seasonal 24 returned "<<returned<<'\n';
 }
 
+// Both opening replies can lead to the same lunch editor. Taking the
+// second opening changes the follow-up after the food is recognized.
+void CheckToroLunch(const std::filesystem::path& dir,const recovered::PackageView& font,
+                    const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                    ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    const auto food=capacity_test::Word(0);
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,8,nullptr,food);
+    constexpr int hour=12;
+    state->talk.SetRoomDay(2);
+    state->talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+        {2026,11,20,hour,0})));
+    auto& words=state->talk.vocabulary();
+    words.BeginConversation();
+    Check(words.MatchesPredicate(163,0xdce7) && words.FieldInt(163,7)==128 &&
+          words.FindWritten(food)==163,"Missing prior food lesson for Toro's lunch");
+
+    gameplay::RoomTopicTable table;
+    std::string error;
+    if(!table.Load(dir,gameplay::RoomTopicTable::Actor::toro,0,error)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Toro lunch");
+    gameplay::RoomEventSelection choice;
+    for(unsigned i=0;i<128 && choice.topic_pc!=0x83569;++i)
+        choice=table.Select(100+hour/3,false,draws);
+    Check(choice.topic_pc==0x83569 && choice.selected_row==72 && !choice.progress_on_success &&
+          !choice.queued,"No ordinary lunch topic at noon");
+
+    for(unsigned reply:{0u,1u}) {
+        auto visit=std::make_unique<gameplay::RoomTalkState>(state->talk);
+        const auto trace=talk_sweep::Track(*visit,true);
+        auto after=std::make_unique<ReturnedVisit>();
+        TopicProbe probe;
+        probe.entries={food};
+        probe.expected_reservation=164;
+        Paths path{Draws::zero,false,true};
+        path.quiz_choices={2,2,2};
+        Counts counts;
+        RunPath(std::move(*visit),state->body,font,0,0,0,*choice.topic_pc,path,{1,0,reply},
+                counts,nullptr,after.get(),&probe);
+        const auto& result=after->talk.vocabulary();
+        Check(counts.direct==1 && probe.observed_reservations==1 && probe.messages.count(0x3fcf) &&
+              after->talk.learned_word_serial()==state->talk.learned_word_serial() &&
+              result.FindWritten(food)==163 && !result.HasField(164,0),
+              "Lunch failed to recognize the food or registered a duplicate");
+        CalendarWordAt(probe,result,0x83758,1,163);
+        CalendarWordAt(probe,result,0x8382e,1,163);
+        CalendarWordAt(probe,result,reply?0x83929:0x838d4,1,163);
+        Check(!probe.messages.count(0x83777) && !probe.messages.count(reply?0x838d4:0x83929) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==(reply?0x83946u:0x838f3u) && step.opcode==0x31;
+              }),"Wrong lunch follow-up or return after the second opening");
+        RecordProgram(seen,*trace);
+    }
+}
+
 // Calendar rows can lead straight into a request for a missing word. An
 // answered editor alone does not show whether the later dialogue runs.
 void CheckDecemberLayers(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -1469,6 +1525,7 @@ void CalendarRequirements(const std::filesystem::path& dir,const recovered::Pack
         }
     }
     if(!species) {
+        CheckToroLunch(dir,font,original,actor,seen);
         CheckDecemberLayers(dir,font,original,actor,seen);
         CheckPenultimateTopics(dir,font,original,actor,seen);
     } else if(species==2) CheckUsagiCalendarClothes(dir,font,original,actor,seen);

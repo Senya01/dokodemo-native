@@ -4987,3 +4987,7 @@ The test follows three local word chain sessions in a single restored room. Each
 ## Cancel on the first frame of companion selection
 
 Pressing Back just as the carousel became interactive used to leave the guide looping. The title now submits a pending guide before acting on the fade from that same update. A muted audio test checks both an immediate cancellation and one update later. Each fade contains 39,730 stereo frames and the title intro restarts on update 73.
+
+## Toro’s lunch question after a lesson
+
+After a food lesson, the test enters the noon selector and chooses the second opening reply. Submitting the learned spelling reuses row 163 on all three lines. The temporary row is released and the lesson count stays unchanged. Both replies return to the caller. The combined traces reach all 209 commands in procedure 1954.
