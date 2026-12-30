@@ -2708,6 +2708,10 @@ def ending_measurements(name, output):
         match = re.fullmatch(rf"Ending commands actor {actor}" + r" ([1-9]\d*)"*6,
                              samples[0] if len(samples) == 1 else "")
         require(match, f"Missing distinct ending scenes in {name}")
+        inventory = read_script_index(ROOT)[ACTORS[actor]]["game_services"]["75"]
+        proof = [s for s in output.splitlines() if s.startswith("Ending GAME75 ")]
+        require(proof == [f"Ending GAME75 actor {actor} sites {inventory} scenes 6"],
+                f"Missing or incomplete source comparison for {name}")
         for key, value in zip(("before", "ordinary", "extension", "resume", "eve", "last"),
                               match.groups(), strict=True):
             replacements[key + "_dispatches"] = int(value)

@@ -4647,6 +4647,26 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         with self.assertRaises(ValueError):
             measurements(name, log + "\n" + log.splitlines()[-1])
 
+    def test_ending_calls_match_original_sites_in_each_complete_scene(self):
+        from test_toro_ending import check_farewell_calls
+
+        bindings = {9: 72, 17: 75}
+        probes = [f"room_trace farewell 1 {scene} {hit} 9".encode() + (b" 17" if hit else b"")
+                  for scene, hit in enumerate((0, 1, 1, 0, 0, 1))]
+        self.assertEqual(check_farewell_calls(1, bindings, probes), 1)
+        for source in ({9: 72}, {9: 72, 17: 75, 25: 75}, {9: None, 17: 75}):
+            with self.assertRaises(RuntimeError):
+                check_farewell_calls(1, source, probes)
+        for bad in (probes[:-1], probes + probes[-1:], probes[::-1],
+                    [probes[0].replace(b"farewell 1", b"farewell 0"), *probes[1:]],
+                    [probes[0], probes[1].replace(b" 17", b""), *probes[2:]],
+                    [*probes[:2], probes[2].replace(b" 17", b""), *probes[3:]],
+                    [*probes[:2], probes[2].replace(b"2 1 9", b"2 0 9"), *probes[3:]],
+                    [*probes[:3], probes[3] + b" 17", *probes[4:]],
+                    [*probes[:-1], probes[-1] + b" 17"]):
+            with self.assertRaises(RuntimeError):
+                check_farewell_calls(1, bindings, bad)
+
     def test_ending_binds_each_staff_roll_to_its_own_farewell(self):
         stages = ("farewell-cover-closed", "farewell-save-written",
                   "farewell-save-acknowledged", "scheduled-farewell-complete")
@@ -4682,7 +4702,8 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         for actor, key in enumerate(("toro", "robo", "usagi", "inu", "kaeru")):
             name = f"game-{key}-ending"
             trace = f"Ending commands actor {actor} 8 9 10 13 11 12"
-            log = "\n".join([*(playback(actor, i) for i in range(3)), trace])
+            receipt = f"Ending GAME75 actor {actor} sites 1 scenes 6"
+            log = "\n".join([*(playback(actor, i) for i in range(3)), trace, receipt])
             if not actor:
                 followups = [
                     "Linked normal ending completed and cold Continue returned to the empty room",
@@ -4723,6 +4744,10 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 self.assertEqual(measurements(name, log)["new_stays"], 2)
             result = measurements(name, log)
             self.assertEqual(result["credits"], 3)
+            for bad in ("", receipt.replace("sites 1", "sites 2"), receipt.replace("scenes 6", "scenes 5"),
+                        receipt.replace(f"actor {actor}", "actor 5"), receipt + "\n" + receipt):
+                with self.assertRaises(ValueError):
+                    measurements(name, log.replace(receipt, bad))
             scenes = ("before", "ordinary", "extension", "resume", "eve", "last")
             self.assertEqual([result[k+"_dispatches"] for k in scenes], [8, 9, 10, 13, 11, 12])
             for bad in ("", trace[:-3], trace+" 1", trace.replace(" 11 ", " 0 "),

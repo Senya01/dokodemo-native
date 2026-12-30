@@ -174,6 +174,15 @@ struct Visits {
             std::cout<<' '<<log->program.size();
         }
         std::cout<<'\n';
+        // The wrapper consumes these private positions before printing the
+        // merged route. Keep repeated built-ins and exclude the reply probes.
+        for(unsigned scene=0;scene<count;++scene) {
+            const auto& log=*rooms[scene];
+            std::cout<<std::dec<<"room_trace farewell "<<actor<<' '<<scene<<' '<<int(log.services.test(75));
+            for(const auto& item:log.program)
+                if(item.opcode==0x8b) std::cout<<' '<<item.site;
+            std::cout<<'\n';
+        }
         if (actor==4) {
             Require(kaeru_reply && !kaeru_reply->program.empty(),"Missing Kaeru eve reply trace");
             RecordProgram(seen,*kaeru_reply);

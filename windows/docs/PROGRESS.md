@@ -5079,3 +5079,7 @@ A guest’s saved lookup time was read as an ordinary number. The report could o
 ## Robo’s story about a person and a title
 
 The test teaches the same title before and after changing a negative trait answer to a positive one. The earlier room lacks a matching person. The later room can use the learned name and title. The case starts with a prior visit recorded, checks both missing-word returns, and verifies both final replies. The cases together execute all 145 commands of procedure 1407.
+
+## Farewell service in each ending
+
+Each of the five scripts contains one GAME75 site. Each companion now reports its service calls separately for the day before departure, departure, extension, resume, the later eve and the last day. The check matches the original addresses and expects zero, one, one, zero, zero and one call respectively before it combines alternate replies. An extra call, a missing scene or a call from another companion fails the check.

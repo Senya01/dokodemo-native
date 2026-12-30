@@ -11,12 +11,34 @@ from tempfile import TemporaryDirectory
 from test_slot_recovery import FILES, SLOT, require, snapshot
 
 
+def check_farewell_calls(actor, bindings, probes):
+    """Match GAME75 in each complete scene before alternate replies are merged."""
+    sites = {pc for pc, service in bindings.items() if service == 75}
+    require(sites and None not in bindings.values(), "Incomplete ending service inventory")
+    # Visits::Scene order is before, departure, extension, resume, eve, last.
+    expected = (0, 1, 1, 0, 0, 1)
+    require(len(probes) == len(expected), "Missing or duplicate ending scene")
+    reached = set()
+    for scene, (probe, count) in enumerate(zip(probes, expected, strict=True)):
+        fields = probe.split()
+        require(fields[:5] == [b"room_trace", b"farewell", str(actor).encode(), str(scene).encode(),
+                              str(count).encode()] and all(s.isdigit() for s in fields[5:]),
+                f"Wrong ending actor, scene or GAME75 state at {actor}/{scene}")
+        hits = [pc for pc in map(int, fields[5:]) if pc in sites]
+        require(len(hits) == count, f"Wrong GAME75 dispatch count at {actor}/{scene}")
+        reached.update(hits)
+    require(reached == sites, f"Missing original GAME75 site for actor {actor}")
+    return len(sites)
+
+
 def run_case(test, root, *arguments, milestones=(), ending_actor=None, opening_actor=None):
     run = subprocess.run([test, root, *arguments], creationflags=subprocess.CREATE_NO_WINDOW,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
-    traces = []
+    traces, probes = [], []
     for line in run.stdout.splitlines(keepends=True):
-        if line.startswith(b"room_trace "):
+        if line.startswith(b"room_trace farewell "):
+            probes.append(line)
+        elif line.startswith(b"room_trace "):
             traces.append(line.rstrip(b"\r\n"))
         else:
             sys.stdout.buffer.write(line)
@@ -24,6 +46,7 @@ def run_case(test, root, *arguments, milestones=(), ending_actor=None, opening_a
     if run.returncode:
         print(f"{arguments[0]} exited with 0x{run.returncode:08X}", flush=True)
     else:
+        require(ending_actor is not None or not probes, "Unexpected ending scene trace")
         remaining = run.stdout
         for marker in milestones:
             _, found, remaining = remaining.partition(marker)
@@ -33,6 +56,12 @@ def run_case(test, root, *arguments, milestones=(), ending_actor=None, opening_a
             actor = opening_actor if ending_actor is None else ending_actor
             from test_room_text import original_questions, trace_masks
             data = root / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP"
+            if ending_actor is not None:
+                from room_game_inventory import game_bindings
+                from test_room_text import original_script
+                _, script = original_script(data, actor)
+                sites = check_farewell_calls(actor, game_bindings(script), probes)
+                print(f"Ending GAME75 actor {actor} sites {sites} scenes {len(probes)}", flush=True)
             _, code = original_questions(data, actor)
             print(trace_masks(actor, code, traces, route=39 if ending_actor is None else 38), flush=True)
         else:
