@@ -1225,6 +1225,31 @@ def phone_visits(tests, *, current=True):
     return result
 
 
+STORE_CAMERA_FIELDS = ("model", "serial", "frame", "wide", "follow", "back", "rgb", "home", "update")
+
+
+def store_camera(tests, *, current=True):
+    """Match two controlled store visits to the original destination and visible frames."""
+    entry = tests.get("game-out-and-back")
+    if not entry or entry["state"] != "passed":
+        return {}
+    obs = entry["observations"]
+    data = {field.removeprefix("store_camera_"): n for field, n in obs.items()
+            if field.startswith("store_camera_")}
+    if not current and not data:
+        return {}
+    require(set(data) == set(STORE_CAMERA_FIELDS) and all(type(n) is int for n in data.values()),
+            "Missing store camera counter")
+    require(data["model"] == obs.get("travel_0_17_1_model")
+            and 81 <= data["model"] <= 83 and data["serial"] > 1
+            and 0 < data["frame"] < data["update"]-12 and 0 < data["home"] <= 1294,
+            "Missing store camera route or home activity")
+    require(data["wide"] == data["back"] == 2658 and data["follow"] == 3406
+            and 100000 < data["rgb"] <= 480*272,
+            "Store camera did not leave and restore the wide view")
+    return data
+
+
 def roof_conversations(tests, *, current=True):
     """Two independent trips check framing between the approach and the next roof activity."""
     row = tests.get("game-out-and-back")
@@ -3362,6 +3387,7 @@ def validate_record(run, *, archived=False):
     return_letters(run["tests"], current=False)
     outing_returns(run["tests"], current=False)
     roof_conversations(run["tests"], current=False)
+    store_camera(run["tests"], current=False)
     phone_visits(run["tests"], current=False)
     require(run["record_sha256"] == digest({k: v for k, v in run.items() if k != "record_sha256"}),
             "The run record changed. Regenerate it from a complete test log.")
@@ -3435,6 +3461,7 @@ def verification(root, features, plan, run=None, local=None):
         return_letters(results)
         outing_returns(results)
         roof_conversations(results)
+        store_camera(results)
         phone_visits(results)
     tests = {name: "unverified" if stale else results[name]["state"] for name in sorted(plan_tests(plan))}
     verified_targets = all(tests[name] == "passed" for name in plan["prerequisites"])

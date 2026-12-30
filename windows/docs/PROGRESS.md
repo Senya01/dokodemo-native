@@ -4185,3 +4185,7 @@ The Windows framing strip uses scene order 0 to 19. Each square shows which came
 ## The camera button at the last store
 
 The out-and-back test now adds two independent scene 17 visits to the original 15 destinations and two roof conversations. The second input records a previous Robo through the profile API. Both trials use the same Toro slot, outing selection and activity turns. Activity 956 reaches the last store. In the first stay R leaves the wide view unchanged. With a previous resident it enables follow and a second press restores wide. The two wide frames match in all 130,560 pixels at each matching update. The middle frames differ at 129,411 pixels. Both visits return to activity 408 with the slot unchanged. The controller path is exercised through button bits. Hardware and the full process of earning an earlier stay are separate checks.
+
+## Recording both store views
+
+The new store record must match the model loaded for Toro in scene 17. It records the activity serial, the first observed frame, the three camera positions, the number of differing pixels in the middle frames and the return to a home activity. A missing, extra or malformed report cannot stand in for the two visits. Older reports remain readable without this independent check.

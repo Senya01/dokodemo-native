@@ -6528,6 +6528,36 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, "\n".join(lines[:index] + lines[index+1:]))
 
+    def test_store_camera_requires_two_visits_and_both_lenses(self):
+        from native_verification import store_camera
+        from record_native_run import store_camera_measurements
+
+        line = ("Store camera model 82 serial 12 frame 3687 wide 2658 follow 3406 "
+                "back 2658 RGB 129411 home 408 update 4249")
+        record = {"travel_0_17_1_model": 82, **store_camera_measurements(line)}
+        def check(data, current=True):
+            return store_camera({"game-out-and-back": {"state": "passed", "observations": data}},
+                                current=current)
+
+        self.assertEqual(check(record)["follow"], 3406)
+        self.assertEqual(check({}, current=False), {})
+        self.assertEqual(store_camera({"game-out-and-back": {"state": "failed"}}), {})
+        for key in record:
+            for n in (False, None, 0):
+                with self.assertRaises(ValueError):
+                    check({**record, key: n})
+            with self.assertRaises(ValueError):
+                check({k: n for k, n in record.items() if k != key})
+        for key, n in (("wide", 2657), ("follow", 2658), ("back", 3406), ("serial", 1),
+                       ("frame", 4237), ("rgb", 100000), ("rgb", 130561), ("home", 1295),
+                       ("model", 81), ("extra", 1)):
+            with self.assertRaises(ValueError):
+                check({**record, "store_camera_"+key: n}, current=False)
+        for bad in ("", line + "\n" + line, line + " 0", line.replace("back", "follow"),
+                    line.replace("2658", "-2658")):
+            with self.assertRaises(ValueError):
+                store_camera_measurements(bad)
+
     def test_outing_grid_requires_visible_scenes_and_successive_activities(self):
         plan = outing_routes()
         destinations = [pair for visits in plan.values() for pair in visits]
@@ -6546,6 +6576,7 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                         "activity serials 3 -> 6 -> 7 at update 4100, automatic return, deadline 5 minutes from departure")
             rows.append(line)
         rows.extend(("Wide roof travel updates 1650 left 568 right 524 west -1800 east 1781",
+                     "Store camera model 82 serial 12 frame 3687 wide 2658 follow 3406 back 2658 RGB 129411 home 408 update 4249",
                      "Contact 2 topic 7d43a last 7d5fa messages 5 answers 1 editors 1 completed 1 frame 2429",
                      "After contact 2 activity 6 command 796",
                      "Roof contact west zoom 530 wide 35 x -1800 answers 1 editors 1 home 346",

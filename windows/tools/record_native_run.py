@@ -4340,6 +4340,18 @@ def posture_measurements(output):
     return check_posture_fields(found)
 
 
+def store_camera_measurements(output):
+    from native_verification import STORE_CAMERA_FIELDS
+
+    lines = [line for line in output.splitlines() if line.startswith("Store camera")]
+    sample = len(lines) == 1 and re.fullmatch(
+        r"Store camera model (\d+) serial (\d+) frame (\d+) wide (\d+) follow (\d+) back (\d+) "
+        r"RGB (\d+) home (\d+) update (\d+)", lines[0])
+    require(sample, "Missing store camera pair")
+    return {"store_camera_"+field: int(value)
+            for field, value in zip(STORE_CAMERA_FIELDS, sample.groups(), strict=True)}
+
+
 def roof_contact_measurements(output):
     rows = [line for line in output.splitlines() if
             line.startswith(("Contact ", "After contact ", "Roof contact ")) or "roof conversations returned" in line]
@@ -4401,6 +4413,7 @@ def travel_measurements(name, output):
         for field, value in zip(("left", "right", "west", "east"), sample.groups(), strict=True):
             result["travel_roof_"+field] = int(value)
         result.update(roof_contact_measurements(output))
+        result.update(store_camera_measurements(output))
     if name in ("game-named-outings", "game-named-outing-roofs"):
         label = "initial outing" if name == "game-named-outings" else "additional roof"
         require(output.splitlines().count(f"4/4 alternate actors passed the {label} route") == 1,
