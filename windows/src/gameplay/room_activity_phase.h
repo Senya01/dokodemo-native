@@ -16,7 +16,7 @@ struct RoomActivitySnapshot {
     unsigned boundary_pc = 0;
     std::optional<unsigned> waiting_control;
     // The active room supplies these alongside the activity on the same update.
-    float subject_x = 0, camera_x = 0;
+    float subject_x = 0, camera_x = 0, tracking_x = 0;
     bool wide_view = false;
 };
 

@@ -2893,6 +2893,7 @@ RoomActivitySnapshot PostProfile::activity_snapshot() const {
     status.waiting_control=activity.waiting_control();
     status.subject_x=(data_->suspended_actor ? *data_->suspended_actor : data_->actor).position()[0];
     status.camera_x=data_->camera.ViewX();
+    status.tracking_x=data_->camera.x;
     status.wide_view=data_->camera.mode==RoomCameraState::Mode::wide;
     return status;
 }

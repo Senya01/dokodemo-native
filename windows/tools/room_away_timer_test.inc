@@ -56,14 +56,15 @@ void CheckDeliveryPanel(const ContinuousRoom& game,bool visitor) {
 // the host throughout the move, including while the host stands still.
 struct DeliveryFraming {
     unsigned samples=0,first=0;
-    float start=0,previous=0;
+    float start=0,previous=0,presented=0;
     bool settled=false;
     void Check(const ContinuousRoom& game) {
         if(samples>=26) return;
         const auto view=game.room.activity_snapshot();
         if(!samples) {
             first=game.frames;
-            start=view.camera_x;
+            start=view.tracking_x;
+            presented=view.camera_x;
         }
         Require(!view.wide_view && game.frames==first+samples,"Interrupted gift close-up");
         const auto centre=view.subject_x-400.f;
@@ -71,13 +72,19 @@ struct DeliveryFraming {
         const auto curve=(3.f-2.f*t)*t*t;
         const auto expected=samples<20 ? start+(centre-start)*curve
                                        : std::floor(.95f*previous+.05f*centre);
-        if(std::abs(view.camera_x-expected)>.005f) {
+        // The Windows panel offset belongs to the displayed view for
+        // the first 20 samples. The tracking filter starts from the
+        // unadjusted camera and both views must then agree exactly.
+        const auto display=samples<20 ? presented+(centre-presented)*curve : expected;
+        if(std::abs(view.tracking_x-expected)>.005f || std::abs(view.camera_x-display)>.005f ||
+           (samples>=20 && view.camera_x!=view.tracking_x)) {
             std::cerr<<"Gift camera sample "<<samples<<" frame "<<game.frames<<" start "<<start
-                     <<" centre "<<centre<<" got "<<view.camera_x<<" expected "<<expected<<std::endl;
+                     <<" centre "<<centre<<" got "<<view.tracking_x<<" expected "<<expected
+                     <<" display "<<view.camera_x<<" expected "<<display<<std::endl;
             throw std::runtime_error("Gift camera did not approach the shared centre");
         }
-        previous=view.camera_x;
-        settled=samples>=20 && previous==centre;
+        previous=view.tracking_x;
+        settled=samples>=20 && previous==centre && view.camera_x==centre;
         ++samples;
     }
 };

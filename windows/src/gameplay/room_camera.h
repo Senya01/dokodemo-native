@@ -73,12 +73,15 @@ struct RoomCameraState {
     unsigned room_motion = 0;
 
     float framing = 0, lateral = 0;
-    float ViewX() const { return x + framing + lateral + speaker_x; }
+    // The pair starts on the last rendered solo frame. Fade that frame's
+    // extra panel clearance without feeding it into the tracking filter.
+    float pair_pan = 0.f, pair_lift = 0.f, pair_weight = 0.f;
+    float ViewX() const { return x + framing + lateral + speaker_x + pair_weight * pair_pan; }
 
     // Keep unadjusted GAME44 values for the script. Adapt only walking
     // views, and blend back in as a conversation returns to the wide shot.
     float lift = 0, wider = 0, walk_weight = 1.f;
-    float ViewZ() const { return z + lift + speaker_z; }
+    float ViewZ() const { return z + lift + speaker_z + pair_weight * pair_lift; }
     float ViewFov() const { return fov + wider; }
 
     // A one-person conversation needs room for the four-line panel.
@@ -174,6 +177,7 @@ struct RoomCameraState {
         follow = active;
         ReleaseSpeaker();
         framing = lateral = lift = wider = 0.f;
+        pair_weight = 0.f;
         walk_weight = 1.f;
         // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
         // full weight (8110). The actor target is 600 high (94DC).
@@ -237,8 +241,15 @@ struct RoomCameraState {
         }
         if (pair_request || (request && (mode == Mode::wide || mode == Mode::following))) {
             // GAME44(1) -> 2352C -> 7844 captures the existing wide camera.
-            from_x = ViewX();
-            from_z = ViewZ();
+            if (pair_request) {
+                pair_pan = speaker_x + pair_weight * pair_pan;
+                pair_lift = speaker_z + pair_weight * pair_lift;
+                from_x = x + framing + lateral;
+                from_z = z + lift;
+            } else {
+                from_x = ViewX();
+                from_z = ViewZ();
+            }
             from_fov = ViewFov();
             paired=pair_request;
             // GAME44(2) -> 23544 sets +B3 and restarts the interpolation.
@@ -250,6 +261,7 @@ struct RoomCameraState {
         // The five companions have the same -400 entry at D30E4. Both
         // 8034 (zoom) and 809C (tracking) read it via 82F4 for GAME44(2).
         walk_weight = 1.f;
+        pair_weight = 0.f;
         const float subject_x = paired ? point[0] - 400.f : point[0];
         if (mode == Mode::following) {
             // 86B4..8740 uses abs, sqrt and floor to expand the bounds
@@ -269,6 +281,7 @@ struct RoomCameraState {
             // by 1/(D98D0 * (60 / source tick scalar 2)).
             const float s = ratio * ratio * (3.f - 2.f * ratio);
             shot_weight = s;
+            if (paired) pair_weight = 1.f - s;
             fov = (1.f - s) * from_fov + s * target_fov;
             x = (1.f - s) * from_x + s * subject_x;
             z = (1.f - s) * from_z + s * 600.f;
