@@ -31,8 +31,12 @@ public:
     bool replacing_slot() const { return replacing_slot_; }
     void FinishOverwrite(bool yes);
     void FinishClockNotice();
-    bool space_notice_requested() const { return slot_prompt_ == SlotPrompt::space_notice; }
+    bool space_notice_requested() const {
+        return boot_notice_requested() || slot_prompt_ == SlotPrompt::space_notice;
+    }
     void FinishSpaceNotice();
+    void CheckBootSpace(std::uintmax_t available);
+    bool boot_notice_requested() const { return slot_prompt_ == SlotPrompt::boot_space; }
     void SubmitFreeBytes(std::uintmax_t available);
     void FinishNickname(bool confirmed_nonempty);
     void FinishPlayerName(bool confirmed_nonempty);
@@ -94,6 +98,7 @@ private:
     enum class ListPhase { idle, opening, active, closing };
     enum class ProfileMode { guided, request_confirmation, confirming, review, adopting, leaving };
     enum class MediaPhase { inserted, begin, wait_hidden, read_slot, wait_slot, check_space, finish, ready, blocked };
+    static constexpr std::uintmax_t save_minimum = 800u * 1024u;
     void InstallPanel();
     void UpdateActors();
     void UpdateEntranceVisibility();
@@ -109,7 +114,7 @@ private:
     Phase phase_ = Phase::active;
     Wipe wipe_ = Wipe::closed;
     unsigned menu_variant_ = 1;
-    enum class SlotPrompt { none, overwrite, clock_notice, space_notice };
+    enum class SlotPrompt { none, overwrite, clock_notice, space_notice, boot_space };
     SlotPrompt slot_prompt_ = SlotPrompt::none;
     bool clock_notice_required_ = false, low_space_ = false, replacing_slot_ = false;
     unsigned panel_ = 5, next_ = 5, frame_ = 0, selected_ = 0;

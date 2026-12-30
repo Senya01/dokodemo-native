@@ -46,12 +46,17 @@ void check_empty_slot_space(const Path& root) {
     constexpr std::uintmax_t enough=800u*1024u;
     constexpr unsigned circle=0x2000, cross=0x4000, right=0x20, down=0x40;
     constexpr unsigned confirm=1u<<4, open=1u<<10, close=1u<<11;
-    unsigned prompts=0, arrivals=0;
-    for (const auto bytes : {enough-1,enough,enough+1,std::uintmax_t{0},std::uintmax_t{1}<<32}) {
+    unsigned cold=0, prompts=0, arrivals=0;
+    struct Probes { std::uintmax_t first, second; };
+    constexpr Probes cases[]{
+        {enough,enough-1},{enough,enough},{enough,enough+1},{enough,0},
+        {enough,std::uintmax_t{1}<<32},{enough-1,enough},{0,enough-1},
+    };
+    for (const auto& [first,bytes] : cases) {
         unsigned probes=0;
         auto instance=std::make_unique<BootToDisplay>([&](const Path& location) {
             check(location==root && probes<2,"Wrong storage probe");
-            return ++probes==1 ? enough : bytes;
+            return ++probes==1 ? first : bytes;
         });
         auto& boot=*instance;
         const std::array<std::uint8_t,16> date{0xea,7,11,0,20,0,12};
@@ -67,6 +72,48 @@ void check_empty_slot_space(const Path& root) {
             check(title.panel()==panel && title.interactive(),"Storage route did not reach the requested panel");
             for (unsigned i=0;i<24;++i) step();
         };
+        check(title.boot_notice_requested()==(first<enough),"Wrong first storage decision");
+        const unsigned prior_cold=cold, prior_menu=prompts;
+        if (first<enough) {
+            step(circle);
+            step(circle);
+            check(boot.RequestedEffects()==open,"First notice did not open");
+            for (unsigned i=0;i<330;++i) step(circle);
+            check(title.frame()==0 && title.panel()==5 && title.boot_notice_requested() &&
+                  !title.bgm_requested() && probes==1,"Logos or title started under the first notice");
+            check_space_text(boot);
+            ++cold;
+            step(cross);
+            step();
+            check(title.boot_notice_requested(),"Cross dismissed the first notice");
+            step(circle);
+            check(boot.RequestedEffects()==(confirm|close),"First notice confirmation");
+            for (unsigned i=0;i<20 && title.boot_notice_requested();++i) step();
+            check(!title.space_notice_requested() && !boot.RequestedEffects() && probes==1 &&
+                  title.panel()==5 && title.frame()==0,"First notice entered the carousel");
+
+            // The same 319 reference RGB images as game-logo-sequence, in
+            // order on the live boot buffers even after a long warning.
+            core::Sha256 sequence;
+            std::vector<std::uint32_t> screen;
+            std::vector<std::uint8_t> rgb(480*272*3);
+            for (unsigned i=1;i<=319;++i) {
+                step();
+                check(title.frame()==i && title.panel()==5 && probes==1 &&
+                      boot.Screen().CopyPixels(screen) && screen.size()==480u*272u,"Interrupted opening");
+                auto dst=rgb.begin();
+                for (auto pixel:screen) {
+                    *dst++=std::uint8_t(pixel>>16);
+                    *dst++=std::uint8_t(pixel>>8);
+                    *dst++=std::uint8_t(pixel);
+                }
+                const auto digest=core::sha256(rgb.data(),rgb.size());
+                sequence.update(digest.data(),digest.size());
+            }
+            check(core::hex_digest(sequence.digest())==
+                  "11eb58db8aa3028a161138fb59546362c89d96b2157f5606fc685702ba27120d",
+                  "First notice leaked into the opening sequence");
+        }
         settle(0);
         check(probes==2 && !title.space_notice_requested(),"Missed the independent menu read");
         step(down);
@@ -100,9 +147,13 @@ void check_empty_slot_space(const Path& root) {
               !title.title_complete() && probes==2 && !std::filesystem::exists(root/"savedata"),
               "New selection used a slot operation");
         ++arrivals;
+        std::cout << "Title capacity bytes " << first << ' ' << bytes
+                  << " probes " << probes << " prompts " << cold-prior_cold << ' ' << prompts-prior_menu
+                  << " panel " << title.panel() << '\n';
     }
-    check(prompts==2 && arrivals==5,"Incomplete title space cases");
-    std::cout << "Title storage menu 5 notices " << prompts << " strokes 2369 selections " << arrivals << '\n';
+    check(cold==2 && prompts==3 && arrivals==7,"Incomplete title space cases");
+    std::cout << "Title storage boot " << cold << " logos 319 menu " << prompts
+              << " strokes 2369 selections " << arrivals << '\n';
 }
 
 void check_editor_input(const Path& root) {

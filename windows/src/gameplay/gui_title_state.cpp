@@ -188,15 +188,25 @@ void GuiTitleState::FinishClockNotice() {
     if (clock_notice_requested()) slot_prompt_ = SlotPrompt::none; // 31724, keep Continue selected
 }
 
+void GuiTitleState::CheckBootSpace(std::uintmax_t available) {
+    // 19214/19224. Acknowledge before resource 11, independently of
+    // GuiTitle's later query of the same volume at 34130.
+    if (available < save_minimum) slot_prompt_ = SlotPrompt::boot_space;
+}
+
 void GuiTitleState::SubmitFreeBytes(std::uintmax_t available) {
     if (media_request_ != GuiTitleMediaRequest::free_space) return;
     media_request_ = GuiTitleMediaRequest::none;
     // 34194..341A8 keeps status 4 for the menu, then completes mode 5.
-    low_space_ = available < 800u * 1024u;
+    low_space_ = available < save_minimum;
     media_phase_ = MediaPhase::finish;
 }
 
 void GuiTitleState::FinishSpaceNotice() {
+    if (boot_notice_requested()) {
+        slot_prompt_ = SlotPrompt::none;
+        return;
+    }
     if (!space_notice_requested()) return;
     slot_prompt_ = SlotPrompt::none;
     // 3173C confirms the only option. No existing save is being replaced.
@@ -443,6 +453,7 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
     confirmation_request_ = false;
     fade_requested_ = false;
     submitted_bank_ = -1;
+    if (boot_notice_requested()) return; // 1923C waits for TRC to retire.
     if (phase_ == Phase::finished) return; // CC3 no longer updates the GuiTitle actors.
     voice_duck_ = selecting_ && selection_voice_playing;
     ++panel_ticks_;

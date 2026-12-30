@@ -94,6 +94,7 @@ private:
     bool ReadArchiveMember(const std::string& name,std::vector<std::uint8_t>& bytes,std::uint64_t limit);
     bool UpdateProfile(std::uint32_t buttons);
     bool DrawTitleScene();
+    bool DrawPrompt();
     bool DrawPanel(bool foreground);
     void DrawField(unsigned field, int x, int y);
     struct ReleaseAligned { void operator()(std::uint8_t* p) const noexcept; };

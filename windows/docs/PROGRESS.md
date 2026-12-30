@@ -4397,3 +4397,7 @@ The media builder now reads the three low-space strings used at 31470 from the p
 ## The second space check at Select Menu
 
 A slot can still be absent when the menu reads the volume again at 34130. A result below 800 KiB now keeps the New Pokepi command enabled. Choosing it opens a single confirmation at 31470. Holding Circle through the opening, pressing Cross or combining a direction with Circle leaves it open. A fresh confirmation starts character selection through 3173C. With the boot query reporting 800 KiB, five menu readings exercise zero, one byte below the threshold, the threshold itself, one byte above and 4 GiB. Both notices match the positions of all 2,369 fully opaque font pixels. These tests substitute the reported byte count on an empty installation. They create no save.
+
+## Before the first opening frame
+
+The startup probe at 191E4 now follows 19224 and waits for confirmation before entering the title. The boot and menu strings come from two separate sets of matching BOOT records. The test holds Circle through 330 updates of the first warning, checks its text, dismisses it with a new press and compares all 319 RGB frames against the existing opening reference. One volume recovers by the menu, another stays below 800 KiB and warns again. Together with the five menu cases all seven reach the character carousel without creating a save. Windows uses the reported available bytes even above 4 GiB. This checks controlled readings on a real empty installation, without filling a disk.

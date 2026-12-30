@@ -240,7 +240,7 @@ bool BootToDisplay::PrepareTitle() {
         if (!LoadSavedRoomRequest(false)) return false;
         if (!saved_room_) {
             frontier_ = 0x191e4;
-            if (AvailableSaveBytes() < 800u * 1024u) return false;
+            title_.CheckBootSpace(AvailableSaveBytes());
         }
 
         // 1914C selects the title; 1916C selects the saved room. The port
@@ -315,6 +315,7 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
         rotation_ = music_timer_.Advance(MusicTime(), room_bank_, next_scene_.room_controller_free(),
                                         music.playing, music.prepared, [this] { return rng_.NextC3234(); });
     }
+    const bool before_title = title_.boot_notice_requested();
     const unsigned old_panel = title_.panel();
     title_.Advance(buttons, character_voice_playing);
     if (old_panel != 0 && title_.panel() == 0) {
@@ -346,7 +347,9 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
     }
     if (title_.media_blocked()) return false;
     if (!UpdateProfile(buttons)) return false;
-    if (clear_queued_ || title_.title_complete() || title_.panel() != 5 || title_frame_ >= 319) {
+    // The warning can be open longer than the entire logo sequence.
+    // Clear both buffers as control returns to the first animation.
+    if (clear_queued_ || before_title || title_.title_complete() || title_.panel() != 5 || title_.frame()==1) {
         // BOOT DC4: color, stencil and depth zero. Row padding is preserved.
         constexpr unsigned pitch = 512;
         for (unsigned y = 0; y < Display::height; ++y) {
@@ -411,6 +414,8 @@ bool BootToDisplay::AdvanceTitle(std::uint32_t buttons, bool character_voice_pla
             room_request_ = room_preload_ = false;
             room_bank_ = view_bank_ = -1;
         }
+    } else if (before_title) {
+        if (confirmation_.visible() && !DrawPrompt()) return false;
     } else if (title_.panel() == 5) {
         if (title_.frame() <= 319 && !logos_.Render(title_.frame(), *vram_, draw_offset_)) return false;
     } else if (!DrawTitleScene()) return false;
@@ -589,27 +594,32 @@ bool BootToDisplay::DrawTitleScene() {
                     else label = std::to_string((mode == 3 ? date_editor_.base_year() : 1) + int(item));
                     DrawProfileField(label,x,y,item == cursor,common_font_,*vram_,draw_offset_,scale,top,bottom);
                 })) return false;
-    } else if ((editor_ == Editor::confirmation || editor_ == Editor::slot_prompt) && confirmation_.visible()) {
-        const bool slot = editor_ == Editor::slot_prompt;
-        const auto& prompt = title_.space_notice_requested() ? space_prompt_ :
-                             title_.clock_notice_requested() ? clock_prompt_ : replacement_prompt_;
-        const unsigned rows = slot ? unsigned(prompt.size()) + unsigned(confirmation_.choices()) : 2u;
-        using Prompt = TitleRenderer::Prompt;
-        const auto layout = !slot ? Prompt::profile : confirmation_.choices() ? Prompt::replacement : Prompt::notice;
-        if (!title_renderer_.RenderConfirmation(confirmation_.progress(),confirmation_.cursor(),*vram_,draw_offset_,
-                [&](int x,int y,float scale){
-                    if (slot) {
-                        for (const auto& line : prompt) {
-                            DrawConfirmationText(line,x,y,scale,common_font_,*vram_,draw_offset_);
-                            y += int(23*scale);
-                        }
-                    } else {
-                        DrawConfirmationText(ProfileConfirmation::question(),x,y,scale,common_font_,*vram_,draw_offset_);
-                    }
-                }, slot ? 20u : 11u, rows, layout)) return false;
+    } else if ((editor_ == Editor::confirmation || editor_ == Editor::slot_prompt) &&
+               confirmation_.visible() && !DrawPrompt()) {
+        return false;
     }
     if (title_.wipe_visible()) ApplyRadialWipe(title_.radius(), *vram_, draw_offset_);
     return true;
+}
+
+bool BootToDisplay::DrawPrompt() {
+    const bool slot = editor_ == Editor::slot_prompt;
+    const auto& prompt = title_.space_notice_requested() ? space_prompt_ :
+                         title_.clock_notice_requested() ? clock_prompt_ : replacement_prompt_;
+    const unsigned rows = slot ? unsigned(prompt.size()) + unsigned(confirmation_.choices()) : 2u;
+    using Prompt = TitleRenderer::Prompt;
+    const auto layout = !slot ? Prompt::profile : confirmation_.choices() ? Prompt::replacement : Prompt::notice;
+    return title_renderer_.RenderConfirmation(confirmation_.progress(),confirmation_.cursor(),*vram_,draw_offset_,
+            [&](int x,int y,float scale){
+                if (slot) {
+                    for (const auto& line : prompt) {
+                        DrawConfirmationText(line,x,y,scale,common_font_,*vram_,draw_offset_);
+                        y += int(23*scale);
+                    }
+                } else {
+                    DrawConfirmationText(ProfileConfirmation::question(),x,y,scale,common_font_,*vram_,draw_offset_);
+                }
+            }, slot ? 20u : 11u, rows, layout);
 }
 
 bool BootToDisplay::ReadMember(const std::string& name, std::vector<std::uint8_t>& bytes) {
