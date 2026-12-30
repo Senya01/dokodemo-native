@@ -4361,3 +4361,9 @@ Two links jump to Toro at the shrine and waterfall. Enter and Space select the c
 ## Find a destination by name
 
 The scene selector, activity squares, camera records and outing summaries share the same 20 English labels. The number in parentheses is the scene ID. The 478 nonempty destination entries across the five scripts cover 19 places outside the home. Scene 6 represents both the public bath and the pool. Scene 7 is the street stall. Scene 13 is the shrine where the festival stalls appear.
+
+## Leave room for a speaker beside a full dialogue panel
+
+On Windows the full dialogue panel could hide an ear, a hand or part of the speaker's face. In the solo nine-column view the panel stays on the right. The camera checks the current pose and the same motion clip as it approaches. It reserves more room when the pose needs it and releases the offset with the zoom. Paired shots, small greetings and script targets keep their own rules.
+
+Seven headless journeys from the same test inputs produced matching message addresses, dimensions, styles and shot modes for 16,364 fully open frames. The original Windows overlay covered actor pixels in 7,765 of those frames. The revised view had no measured intersections or actor pixels on the screen edge. Seven aligned panel interiors matched, including four with visible glyphs. A trial that shifted every shot left failed the cabinet check before Toro's farewell. The conditional placement passed the unchanged check. These figures describe the sampled Windows paths.

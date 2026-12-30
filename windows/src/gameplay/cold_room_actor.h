@@ -52,7 +52,7 @@ class ColdRoomActor {
         return presentation_pose_ ? std::array<float,2>{(*presentation_pose_)[0],(*presentation_pose_)[1]} : position();
     }
     unsigned command() const { return command_; }
-    bool FrameCamera(RoomCameraState& camera) const;
+    bool FrameCamera(RoomCameraState& camera, bool solo_dialogue = false) const;
 
   private:
     friend class ActorCueTest;

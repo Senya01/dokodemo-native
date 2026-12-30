@@ -705,20 +705,36 @@ std::array<float,16> ColdRoomActor::World() const {
     const float angle = Wrap(heading + pi), c = std::cos(angle), s = std::sin(angle);
     return {{c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, xy[0], xy[1], z_, 1}};
 }
-bool ColdRoomActor::FrameCamera(RoomCameraState& camera) const {
-    if (!camera.walk_weight) return true;
-    WalkerBounds bounds(camera.fov);
+bool ColdRoomActor::FrameCamera(RoomCameraState& camera, bool solo_dialogue) const {
+    const bool speaking = solo_dialogue && camera.SingleShot();
+    if (!speaking) camera.ReleaseSpeaker();
+    if (!camera.walk_weight && !speaking) return true;
+    const bool entering = speaking && camera.mode == RoomCameraState::Mode::approaching;
+    const auto lens = entering ? camera.target_fov : camera.fov;
+    WalkerBounds bounds(lens);
     const auto world=World();
     const RoomJointLayer layer{secondary_nodes_,secondary_clip_,secondary_time_};
     if (!mesh_.MeasureWalker(bounds,world,clip_,time_,blend_elapsed_<blend_ticks_?&blend_:nullptr,&layer))
         return false;
+    // The walk lookahead narrows the allowed track to spread motion
+    // over several ticks. The return from a portrait must instead use
+    // the actual visible edge, including the first tick of walking.
+    const float right = bounds.right;
     // Ease toward the visible part of the current motion before a high
     // step or jump reaches the top of the frame. Only evaluate the clip
     // already playing. Never step the action or dispatch a motion key.
     const auto duration = mesh_.Duration(clip_);
     const bool vertical = camera.follow || draw_position()[1] < -250.f;
-    if (bounds.nearest && (vertical || camera.framing != 0.f) && time_ < duration) {
-        const float eye = camera.ViewZ(), center = camera.ViewX();
+    // Follow the same clip at the target lens throughout the zoom.
+    // Deferring the first prediction to the settled shot would let a
+    // raised hand or ear shift the whole room on that one frame.
+    const bool portrait = entering || (speaking && camera.mode == RoomCameraState::Mode::close);
+    if (bounds.nearest && ((camera.walk_weight && (vertical || camera.framing != 0.f)) || portrait) &&
+        time_ < duration) {
+        const float eye = portrait ? (entering ? 600.f : camera.z) + camera.shot_lift
+                                   : camera.z + camera.lift;
+        const float center = portrait ? (entering ? position()[0] : camera.x) + camera.reserve
+                                      : camera.x + camera.framing + camera.lateral;
         const unsigned remaining = blend_ticks_ - std::min(blend_ticks_,blend_elapsed_);
         for (const unsigned wait : {2u, 4u, 7u, 10u}) {
             const unsigned advance = 160 * (wait - std::min(remaining,wait));
@@ -729,10 +745,17 @@ bool ColdRoomActor::FrameCamera(RoomCameraState& camera) const {
             auto blend = blend_;
             if (wait < remaining)
                 blend.weight = float(blend_elapsed_ + wait) / blend_ticks_;
-            WalkerBounds ahead(camera.fov);
+            WalkerBounds ahead(lens);
             if (!mesh_.MeasureWalker(ahead,world,clip_,next,wait<remaining?&blend:nullptr,&lower))
                 return false;
-            if (vertical) bounds.Anticipate(ahead,eye,wait);
+            if (vertical || portrait) bounds.Anticipate(ahead,eye,wait);
+            if (portrait) {
+                if (ahead.nearest)
+                    bounds.for_message = std::max(bounds.for_message,
+                                                  center + (ahead.for_message - center) / wait);
+                if (next == duration) break;
+                continue;
+            }
             if (ahead.nearest) {
                 bounds.left = std::max(bounds.left, center + (ahead.left - center) / wait);
                 bounds.right = std::min(bounds.right, center + (ahead.right - center) / wait);
@@ -741,6 +764,7 @@ bool ColdRoomActor::FrameCamera(RoomCameraState& camera) const {
         }
     }
     camera.FitWalker(bounds);
+    if (speaking) camera.FitSpeaker(bounds, position(), right);
     return true;
 }
 bool ColdRoomActor::SpeechAnchor(std::array<float,3>& position) const {

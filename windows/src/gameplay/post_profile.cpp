@@ -2213,8 +2213,11 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                     actor.zoom_requested() || conversation.close_camera() || scheduled_camera==1u,
                     return_wide || departure_wide || conversation.wide_camera() || scheduled_camera==0u,
                     scheduled_camera==2u, scene!=0);
+    const bool solo_dialogue = profile && !scheduled_camera_held && !actor_departed &&
+                               !secondary_visible && !suspended_actor && camera.SingleShot() &&
+                               talk.message_style()==0 && talk.cols()==9 && talk.rows()==4;
     if (!scheduled_camera_held && !actor_departed &&
-        !(suspended_actor ? *suspended_actor : actor).FrameCamera(camera))
+        !(suspended_actor ? *suspended_actor : actor).FrameCamera(camera,solo_dialogue))
         throw std::runtime_error("Unable to frame room actor");
     if (camera.follow!=following_before)
         DepartureEvent("room-camera", {{"follow",int(camera.follow)},{"scene",int(scene)},
@@ -2363,6 +2366,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (profile && talk.visible()) {
         if (solo_greeting) greeting_layout.Place(speech_band,placement);
         else project_speech();
+        if (solo_dialogue) placement.center_x=WalkerBounds::panel_center;
         std::vector<RoomTextLine> text;
         for (const auto &line : talk.lines())
             text.push_back({line, float(text.size() * 18) - talk.scroll(), 0});

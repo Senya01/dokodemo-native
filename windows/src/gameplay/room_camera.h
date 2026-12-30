@@ -29,6 +29,13 @@ struct WalkerBounds {
     const float slope;
     static constexpr float aspect = 238.f / 134.f;
     float low = 0, high = 0, left = 0, right = 0, nearest = 0;
+    // On Windows a full four-line panel sits to the right of a single
+    // speaker. Keep the 72-pixel text half, its six-pixel frame and a
+    // three-pixel gap clear. Only the tail tracks gestures horizontally.
+    static constexpr float panel_half = 72.f;
+    static constexpr float panel_center = 370.f;
+    static constexpr float panel_clearance = panel_center - 240.f - (panel_half + 6.f + 3.f);
+    float for_message = 0;
 
     // Start the vertical pan before the extreme pose is reached. A
     // disjoint prediction may require a little more width, but can
@@ -45,6 +52,8 @@ struct WalkerBounds {
         const float half = depth * slope;
         low = nearest ? std::max(low, z - half) : z - half;
         high = nearest ? std::min(high, z + half) : z + half;
+        const float anchor = x - half * (panel_clearance / 134.f);
+        for_message = nearest ? std::max(for_message, anchor) : anchor;
         const float reach = half * aspect;
         left = nearest ? std::max(left, x - reach) : x - reach;
         right = nearest ? std::min(right, x + reach) : x + reach;
@@ -64,14 +73,56 @@ struct RoomCameraState {
     unsigned room_motion = 0;
 
     float framing = 0, lateral = 0;
-    float ViewX() const { return x + framing + lateral; }
+    float ViewX() const { return x + framing + lateral + speaker_x; }
 
     // Keep unadjusted GAME44 values for the script. Adapt only walking
     // views, and blend back in as a conversation returns to the wide shot.
     float lift = 0, wider = 0, walk_weight = 1.f;
-    float ViewZ() const { return z + lift; }
+    float ViewZ() const { return z + lift + speaker_z; }
     float ViewFov() const { return fov + wider; }
 
+    // A one-person conversation needs room for the four-line panel.
+    // These are Windows view offsets. Keep them out of the tracking
+    // filter, the GAME44 targets and the second speaker's framing.
+    float speaker_x = 0.f, speaker_z = 0.f;
+    float reserve = 0.f, shot_lift = 0.f, shot_weight = 0.f;
+    bool SingleShot() const {
+        return !paired && (mode == Mode::approaching || mode == Mode::close || mode == Mode::retreating);
+    }
+    void ReleaseSpeaker() {
+        speaker_x = speaker_z = shot_lift = reserve = 0.f;
+    }
+    void FitSpeaker(const WalkerBounds& bounds, const std::array<float,2>& subject, float right) {
+        if (!bounds.nearest) return;
+        const float center = mode == Mode::approaching ? subject[0] : x;
+        const float needed = std::max(bounds.for_message - center, 0.f);
+        // Keep space for a moving hand until this shot ends. Ease out
+        // with the same sample as the camera, before the next ratio.
+        const float per_pixel = (4400.f + subject[1]) * bounds.slope / 134.f;
+        if (mode == Mode::approaching && shot_weight == 0.f && needed > 0.f) {
+            // If the opening pose would cover the text, frame the actor
+            // in the space beside it from the start of the zoom. Leave
+            // the original composition alone when the pose already fits.
+            reserve = WalkerBounds::panel_half * per_pixel;
+        }
+        if (mode != Mode::retreating) reserve = std::max(reserve, needed);
+        const float weight = mode == Mode::close ? 1.f : shot_weight;
+        const float limit = std::max(0.f, right - (center + framing + lateral));
+        const float offset = weight * std::min(limit, reserve);
+        // A new clip can start just as the first line opens. Ease a
+        // growing offset by up to six pixels per zoom tick at the target
+        // depth. The settled shot always respects the full silhouette.
+        speaker_x = mode == Mode::approaching ? std::min(offset, speaker_x + 6.f * per_pixel) : offset;
+        if (mode == Mode::retreating) {
+            speaker_z = weight * shot_lift;
+        } else {
+            const float aim = mode == Mode::approaching ? 600.f : z;
+            const float top = bounds.low - aim, bottom = bounds.high - aim;
+            const float prior = std::abs(shot_lift) < .05f ? 0.f : .94f * shot_lift;
+            if (top <= bottom) shot_lift = std::clamp(prior, top, bottom);
+            speaker_z = weight * shot_lift;
+        }
+    }
     void FitWalker(const WalkerBounds& bounds) {
         if (!bounds.nearest || !walk_weight) {
             lateral = lift = wider = 0;
@@ -121,6 +172,7 @@ struct RoomCameraState {
     void SetFollow(bool active) {
         if (active == follow) return; // NEKO 206D, ROBO 206E, others 2083.
         follow = active;
+        ReleaseSpeaker();
         framing = lateral = lift = wider = 0.f;
         walk_weight = 1.f;
         // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
@@ -216,6 +268,7 @@ struct RoomCameraState {
             // 7FCC samples 4308 with zero endpoint tangents, then advances
             // by 1/(D98D0 * (60 / source tick scalar 2)).
             const float s = ratio * ratio * (3.f - 2.f * ratio);
+            shot_weight = s;
             fov = (1.f - s) * from_fov + s * target_fov;
             x = (1.f - s) * from_x + s * subject_x;
             z = (1.f - s) * from_z + s * 600.f;
@@ -227,6 +280,7 @@ struct RoomCameraState {
             }
         } else if (mode == Mode::retreating) {
             const float s = ratio * ratio * (3.f - 2.f * ratio);
+            shot_weight = s;
             walk_weight = 1.f - s;
             fov = (1.f - s) * 30.f + s * from_fov;
             x = (1.f - s) * wide_target_x + s * from_x;
@@ -243,6 +297,7 @@ struct RoomCameraState {
             x = std::floor(.95f * x + .05f * subject_x);
         }
         if (mode == Mode::wide) walk_weight = 1.f;
+        if (!SingleShot()) ReleaseSpeaker();
         FrameWalker(point);
     }
 };
