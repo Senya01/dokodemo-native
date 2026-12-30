@@ -5299,3 +5299,7 @@ Back used to erase an outcome already received by the room. When the last pass o
 ## Two presents and a wallpaper
 
 The test places gifts 98 and 47 with wallpaper 117. It compares visible RGB after the scene is rebuilt and after an in-memory restore. Removing each gift leaves the other objects intact, including the replacement wallpaper. Storing the wallpaper restores the initial room.
+
+## Kuro at the door
+
+On day 13, Kuro appeared behind the television for three updates. The actor now waits to draw until command 280 writes its entrance position. His script, sounds and camera still advance. The left corner stayed clear with both menu exits. The two hall images at the first response and 21 updates later matched the earlier render in all 130,560 pixels each.

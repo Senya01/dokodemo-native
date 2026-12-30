@@ -49,6 +49,7 @@ int CheckMidnightTravel(const std::filesystem::path& game) {
 
         unsigned input=0,shown=0,hidden=0,offers=0,press=0,confirms=0,choices=0,returns=0;
         bool dialogue=false;
+        unsigned entering=0,meeting=0,flashes=0;
         for (unsigned tick=0;tick<6000 && !returns;++tick) {
             const auto held=std::exchange(input,0u);
             run.Step(held);
@@ -65,6 +66,11 @@ int CheckMidnightTravel(const std::filesystem::path& game) {
             }
             for (const auto& event:run.room.departure_events()) {
                 const std::string_view name=event.name;
+                if(name=="scheduled-actor-command" && event.values.at(1).second==1) {
+                    const auto action=event.values.at(0).second;
+                    if(action==280) entering=run.frames;
+                    if(action==39 && !meeting) meeting=run.frames;
+                }
                 if (name=="scheduled-room-event" || name=="scheduled-room-return") {
                     Require(event.values.at(0).second==2 && event.values.at(1).second==13,
                             "Incorrect day or scheduled callback");
@@ -77,6 +83,16 @@ int CheckMidnightTravel(const std::filesystem::path& game) {
                     Require(!held && confirms==1 && view.option_count==2,"Unexpected visit question");
                     ++choices;
                     input=circle;
+                }
+            }
+            // The camera is still during the setup of ASC 280. The left
+            // cabinet must not show a clipped guest for a few frames.
+            if (entering && run.frames-entering<4) {
+                const auto before=(run.frames%2)*surface;
+                const auto now=((run.frames-1)%2)*surface;
+                for (unsigned y=128;y<208;++y) for (unsigned x=0;x<40;++x) {
+                    const auto at=4*(512*y+x);
+                    if (std::memcmp(run.frame.data()+before+at,run.frame.data()+now+at,3)) ++flashes;
                 }
             }
             Require(run.room.activity_snapshot().secondary_loaded==(returns==0),"Incorrect visitor lifetime");
@@ -93,6 +109,8 @@ int CheckMidnightTravel(const std::filesystem::path& game) {
             }
             if (press && run.frames==press+1) Require(confirms==1,"Visit ignored the first eligible Circle");
         }
+        Require(entering && meeting>entering+3 && flashes==0,
+                "Kuro appeared behind the cabinet before his hall entrance");
         Require(dialogue && shown==1 && hidden==1 && offers==1 && confirms==1 && choices==4 && returns==1,
                 "Incomplete day-13 travel interruption");
         run.Until([&]{return run.room.room_controller_free();},"Visit retained input after return",55);

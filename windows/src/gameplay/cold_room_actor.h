@@ -97,6 +97,7 @@ class ColdRoomActor {
     // A selected ASC contains at most one active 8020 block.
     unsigned loop_start_ = 0, loop_remaining_ = 0;
     int zoom_delay_ = -1, repeat_delay_ = -1;
+    bool waiting_for_visit_point_ = false;
     bool in_loop_ = false, ready_ = false, repeat_ready_ = false;
     bool zoom_requested_ = false, greeting_ = false, invitation_expired_ = false;
     std::optional<uint32_t> invitation_deadline_;

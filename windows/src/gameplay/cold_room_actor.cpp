@@ -217,6 +217,9 @@ bool ColdRoomActor::StartLogical(unsigned record) {
 }
 void ColdRoomActor::StartCommand(unsigned record) {
     command_ = record;
+    // GAME37 enables Kuro before ASC 280 moves him to the hall. His load
+    // pose is still behind the TV for the first two parameter updates.
+    waiting_for_visit_point_ = species_ == 5 && record == 280;
     cursor_ = 0;
     in_loop_ = false;
     interrupt_region_ = false;
@@ -419,6 +422,7 @@ bool ColdRoomActor::Parameter(uint32_t key, uint32_t value) {
         const auto p = points_.at(value);
         x_ = p[0];
         y_ = p[1];
+        waiting_for_visit_point_ = false;
         heading_ = pi;
         return StartLogical(9);
     }
@@ -783,6 +787,7 @@ bool ColdRoomActor::SpeechAnchor(std::array<float,3>& position) const {
 }
 bool ColdRoomActor::Draw(const std::array<float, 16> &vp, std::vector<uint8_t> &vram, size_t offset,
                          const RoomLighting *lights, RoomDrawBand* band) const {
+    if (waiting_for_visit_point_) return true;
     const RoomJointLayer layer{secondary_nodes_,secondary_clip_,secondary_time_};
     return mesh_.Draw({{clip_, time_}}, World(), vp, vram, offset, lights,
                       blend_elapsed_ < blend_ticks_ ? &blend_ : nullptr, &layer, nullptr, band);
