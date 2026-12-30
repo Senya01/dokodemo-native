@@ -4547,3 +4547,7 @@ The recorder reads thirteen observations from eleven test cases. The archive tes
 ## Input checks in the interactive map
 
 Under Room menu commands, six controls and five character notebooks link to the test and Windows code that own each result. A selected tile explains the input and what stayed visible. Use the arrow keys to step between them, Home for Lesson and End for the last notebook. The panel requires current observations.
+
+## Input tiles on the README map
+
+The menu grid now has a row of six controls and five character notebooks. Green tiles describe the verified control, blue tiles show the number of focus checks. These are measurements from existing tests, so adding the row leaves the overall progress denominator unchanged.

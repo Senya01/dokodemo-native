@@ -697,6 +697,40 @@ def map_svg(data: dict) -> str:
         caption = "Column numbers are menu results. Green and blue squares trace the input event to its receiving controller."
         svg.append(text(margin, bottom, caption, 12, "#aec6db"))
         bottom += 11
+    if verification.get("selection_focus") and not progress["stale"]:
+        controls = verification["selection_focus"]
+        legend = (("#39b873", "Control"), ("#7abfff", "Word notebook"))
+        top = section(bottom+18, f"Menu focus and input    {len(controls)} / 11 tests passed", legend)
+        tile = (width-2*margin)//11
+        for i, check in enumerate(controls):
+            rows = check["rows"]
+            item = rows[0]
+            kind = check["kind"]
+            if kind == "memo":
+                label = ("Toro", "Robo", "Usagi", "Inu", "Kaeru")[item["actor"]]
+                value = f"{item['probes']:,} checks"
+            elif kind == "lesson":
+                label, value = "Lesson", f"{item['probes']} checks"
+            elif kind == "keyboard":
+                label, value = "Keyboard", f"{item['boards']} boards"
+            elif kind == "gift":
+                label, value = "Offer", f"Slot {item['selected']}"
+            elif kind == "archive":
+                label, value = "Archive", f"Slot {item['slot']}"
+            elif kind == "draft":
+                label, value = "Profile", f"To row {item['down']+1}"
+            elif kind == "options":
+                label, value = "Apply", "Held "+" / ".join(str(r["held"]) for r in rows)
+            else:
+                raise ValueError(f"Unknown control {kind}")
+            x = margin+tile*i
+            svg.append(f'<g data-series="focus"><title>{escape(check["name"])}</title>')
+            svg.append(rectangle(x, top+4, tile-3, 44, legend[int(kind == "memo")][0]))
+            for y, line in ((21, label), (40, value)):
+                svg.append(text(x+(tile-3)/2, top+y, line, 12, "#0b1720", center=True))
+            svg.append("</g>")
+        svg.append(text(margin, top+67, "Apply checks two hold timings. Each notebook tests wraps and repeats in a list of 437 words.", 12, "#aec6db"))
+        bottom = top+78
     if verification.get("actor_commands") and not progress["stale"]:
         from native_verification import actor_cells
         plan = verification["run"]["tests"]["game-motion-source"]["observations"]
