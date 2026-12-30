@@ -4405,3 +4405,7 @@ The startup probe at 191E4 now follows 19224 and waits for confirmation before e
 ## Returning from the character carousel
 
 Back resets the profile at 30E70. It does not change the mounted volume. All seven cases now enter the carousel twice, with the same menu decision on each visit. The tests count two storage queries, eight visible warnings across boot and both menu visits, fourteen carousel entries and seven arrivals at the nickname keyboard. No profile is adopted.
+
+## The title capacity matrix
+
+The release verifier requires all seven ordered pairs from game-title-transition, each with its boot notice, first and repeated menu decisions, query count and final panel. It also checks the opening length, complete text mask size and carousel total. A missing decision, another runner or a changed reading prevents a current pass. Older runs without these measurements have no storage rows.

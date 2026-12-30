@@ -21,6 +21,7 @@ from native_verification import (
     PARTNER_WIDTHS, ROOM_PROGRAMS, rotation_routes, rotation_summary,
     OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
+    TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     pack_activity_moods, activity_mood_summary,
@@ -4535,6 +4536,25 @@ def travel_measurements(name, output):
     return result
 
 
+def read_title_capacity(output):
+    rows = [s for s in output.splitlines() if s.startswith(("Title capacity", "Title storage"))]
+    require(len(rows) == len(TITLE_CAPACITIES) + 1, "Missing or duplicate title storage line")
+    counts = {}
+    for i, line in enumerate(rows[:-1]):
+        match = re.fullmatch(r"Title capacity bytes ([0-9]+) ([0-9]+) probes ([0-9]+) "
+                             r"prompts ([01]) ([01]) ([01]) panel ([0-9]+)", line)
+        require(match, "Bad title storage decision")
+        counts.update({f"space_{i}_{key}": int(val)
+                       for key, val in zip(TITLE_CAPACITY_FIELDS, match.groups())})
+    summary = re.fullmatch(r"Title storage boot ([0-9]+) logos ([0-9]+) menu ([0-9]+) "
+                           r"strokes ([0-9]+) selections ([0-9]+)", rows[-1])
+    require(summary, "Bad title storage totals")
+    keys = "boot_notices", "opening_frames", "menu_notices", "notice_pixels", "carousel_entries"
+    counts.update({key: int(val) for key, val in zip(keys, summary.groups())})
+    check_title_storage(counts)
+    return counts
+
+
 def measurements(name, output):
     """Project only allowlisted numbers. CTest text can contain private payloads."""
     if name == "game-room-timed-actions":
@@ -5192,6 +5212,8 @@ def measurements(name, output):
         return diary_measurements(output)
     if name == "game-room-memories":
         return archive_measurements(output)
+    if name == "game-title-transition":
+        return read_title_capacity(output)
     if name == "game-title-clock":
         lines = [s for s in output.splitlines() if s.startswith("Title clock ")]
         require(lines == ["Title clock earlier/equal/later, 2 changes before validation, notices=4, "

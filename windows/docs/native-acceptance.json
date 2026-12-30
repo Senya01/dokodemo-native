@@ -87,7 +87,7 @@
             "boot-title",
             "gfx-ui"
           ],
-          "expect": "The title menu starts normal transitions. Tests verify rendering and the circular reveal.",
+          "expect": "The title reaches the carousel and nickname keyboard after both normal input and a low storage warning. Tests cover two independent capacity checks, all 319 opening frames after a warning, the circular reveal and returning to Select Menu.",
           "tests": [
             "game-title-transition",
             "radial_wipe"

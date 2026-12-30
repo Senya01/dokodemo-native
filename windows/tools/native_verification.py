@@ -2105,6 +2105,44 @@ def first_moves(tests, *, current=True):
     return rows if FIRST_MOVES.keys() <= measured.keys() else []
 
 
+# Ordered free byte readings on an empty installation. The two owners
+# query the same volume at different times. A menu return reuses its result.
+TITLE_CAPACITIES = (
+    (819200, 819199), (819200, 819200), (819200, 819201), (819200, 0),
+    (819200, 4294967296), (819199, 819200), (0, 819199),
+)
+TITLE_CAPACITY_FIELDS = ("boot_bytes", "menu_bytes", "queries", "boot_warning",
+                         "menu_warning", "repeat_warning", "last_panel")
+
+
+def title_storage(tests, *, current=True):
+    """Report each decision only after the actual transition and repeat."""
+    test = tests.get("game-title-transition")
+    if not test or test["state"] != "passed":
+        return []
+    found = test.get("observations", {})
+    if not current and not found:
+        return []
+    require(test["programs"] == ["title-transition-tests.exe"] and test["scripts"] == [],
+            "Unexpected title storage test runner")
+    return check_title_storage(found)
+
+
+def check_title_storage(found):
+    rows = []
+    expected = {"boot_notices": 2, "opening_frames": 319, "menu_notices": 6,
+                "notice_pixels": 2369, "carousel_entries": 14}
+    for i, (first, second) in enumerate(TITLE_CAPACITIES):
+        low = int(second < 800 * 1024)
+        checks = first, second, 2, int(first < 800 * 1024), low, low, 3
+        row = dict(zip(TITLE_CAPACITY_FIELDS, checks))
+        expected.update({f"space_{i}_{key}": value for key, value in row.items()})
+        rows.append(row)
+    require(expected == found and all(type(value) is int for value in found.values()),
+            "Missing title storage check or incorrect free space decision")
+    return rows
+
+
 def menu_dispatch(tests, *, current=True):
     """Admit only selections with both a result and a verified input recipient."""
     test = tests.get("game-room-menu-matrix")
@@ -3759,6 +3797,7 @@ def validate_record(run, *, archived=False):
     new_year_contacts(run["tests"])
     first_moves(run["tests"], current=False)
     controller_input(run["tests"], current=False)
+    title_storage(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -3835,6 +3874,7 @@ def verification(root, features, plan, run=None, local=None):
         new_year_contacts(results)
         first_moves(results)
         controller_input(results)
+        title_storage(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)

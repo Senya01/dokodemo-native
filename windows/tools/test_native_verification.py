@@ -4471,6 +4471,50 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
                 with self.subTest(actor=key, field=before), self.assertRaises(ValueError):
                     measurements(name, log.replace(before, after, 1))
 
+    def test_title_free_space_requires_two_independent_probes_and_a_repeat(self):
+        from native_verification import title_storage
+        name = "game-title-transition"
+        lines = [
+            "Title capacity bytes 819200 819199 probes 2 prompts 0 1 1 panel 3",
+            "Title capacity bytes 819200 819200 probes 2 prompts 0 0 0 panel 3",
+            "Title capacity bytes 819200 819201 probes 2 prompts 0 0 0 panel 3",
+            "Title capacity bytes 819200 0 probes 2 prompts 0 1 1 panel 3",
+            "Title capacity bytes 819200 4294967296 probes 2 prompts 0 0 0 panel 3",
+            "Title capacity bytes 819199 819200 probes 2 prompts 1 0 0 panel 3",
+            "Title capacity bytes 0 819199 probes 2 prompts 1 1 1 panel 3",
+            "Title storage boot 2 logos 319 menu 6 strokes 2369 selections 14",
+        ]
+        output = "\n".join(lines)
+        actual = measurements(name, "DOKODEMO_NULL_PCM_V1\n" + output)
+        record = dict(programs=["title-transition-tests.exe"], scripts=[], state="passed", observations=actual)
+        rows = title_storage({name: record})
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(rows[1]["menu_warning"], 0)
+        self.assertEqual(rows[4]["menu_bytes"], 1 << 32)
+        self.assertEqual([x["boot_warning"] for x in rows], [0, 0, 0, 0, 0, 1, 1])
+        self.assertEqual([x["menu_warning"] for x in rows], [1, 0, 0, 1, 0, 0, 1])
+        for line in lines:
+            with self.assertRaises(ValueError):
+                measurements(name, output.replace(line, ""))
+        for bad in (output + "\n" + lines[1], output.replace(lines[0], lines[1]),
+                    output.replace("1 0 0 panel", "1 0 1 panel"), output.replace("319", "318"),
+                    output.replace("probes 2", "probes 3"), output.replace("panel 3", "panel 2"),
+                    output.replace("2369", "0")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
+        for key in actual:
+            for replacement in (actual[key] + 1, float(actual[key])):
+                with self.assertRaises(ValueError, msg=key):
+                    title_storage({name: dict(record, observations={**actual, key: replacement})})
+        old = {name: dict(record, observations={})}
+        self.assertEqual(title_storage(old, current=False), [])
+        with self.assertRaises(ValueError):
+            title_storage(old)
+        with self.assertRaises(ValueError):
+            title_storage({name: dict(record, programs=["other.exe"])})
+        self.assertEqual(title_storage({name: dict(record, state="failed")}), [])
+        self.assertEqual(title_storage({}), [])
+
     def test_title_clock_notice_includes_text_and_the_other_choice(self):
         row = ("Title clock earlier/equal/later, 2 changes before validation, notices=4, text pixels=2528, "
                "declined=1, character selection=1, Continue=2, empty room=1, slot unchanged before entry")
