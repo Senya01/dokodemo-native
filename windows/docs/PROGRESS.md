@@ -5127,3 +5127,7 @@ Stop the track while the music slider is selected, then raise its level from one
 ## Kaeru’s summer clothes
 
 Kaeru’s July question initially reached 28 of 106 commands. The regression teaches two items, changes the answer to trait eight and checks which item the character mentions. Both replies and the missing-word path together cover all 106 commands in procedure 1276. The test selects the calendar row directly and does not measure its frequency.
+
+## Sunlight after other full-screen panels
+
+Word Memo and the other full-screen lists pause the scene draw. The same clock update used for Options now keeps their solar track current at home and on outings. The main menu still draws the scene underneath. The test checks the change at dusk, an afternoon pause lasting three hours, and a one-second change on a trip without a new minute or deadline.

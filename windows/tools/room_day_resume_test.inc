@@ -155,6 +155,13 @@ struct ResumeDayRoom {
         check(5);
         for(unsigned i=0;i<5;++i) Key(0x80);
         check(13);
+        // Keep the outing's minute and deadline unchanged while Word Memo owns the screen.
+        const auto second=calendar[1];
+        calendar[1]=(second+1)%60;
+        Step();
+        Require(room.activity_snapshot().solar_tick==((calendar[3]*60+calendar[2])*60+calendar[1])*60,
+                "Word Memo left the outing's seasonal clock paused");
+        calendar[1]=second;
         CloseSection();
         Require(notebook_events.size()==2 && std::string_view(notebook_events[0].name)=="notebook-open" &&
                 std::string_view(notebook_events[1].name)=="notebook-return","Missing notebook transitions");

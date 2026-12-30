@@ -19,6 +19,7 @@ struct RoomActivitySnapshot {
     float subject_x = 0, camera_x = 0, tracking_x = 0;
     bool wide_view = false;
     bool secondary_loaded = false, secondary_visible = false;
+    unsigned solar_tick = 0; // Seasonal clip position for the next scene draw.
 };
 
 struct RoomActivityFrame {

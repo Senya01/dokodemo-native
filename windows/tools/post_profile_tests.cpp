@@ -736,7 +736,12 @@ void CheckRoomPanelReturn(const std::filesystem::path& game, bool next_day,
             "Word Memo did not open over the activity");
     if (next_day) {
         const auto serial=room.conversation_snapshot().serial+1;
+        calendar[3]=17; // Three hours in Word Memo on the same day.
+        step();
+        Require(room.notebook_snapshot().list_ready && room.activity_snapshot().solar_tick==1030u*3600u,
+                "Word Memo kept the earlier home sunlight");
         ++calendar[4];
+        calendar[3]=14;
         step();
         unsigned clears=0,events=0,offers=0,hides=0,returns=0;
         const auto resume=[&](unsigned held=0) {
@@ -770,8 +775,10 @@ void CheckRoomPanelReturn(const std::filesystem::path& game, bool next_day,
     }
     calendar[2]=10;
     step();
+    const auto dusk_tick=room.activity_snapshot().solar_tick;
     step(back);
     for (unsigned i=0;i<3500 && room.activity_snapshot().serial<2;++i) step();
+    Require(dusk_tick==1090u*3600u,"The seasonal track did not follow dusk in Word Memo");
     const auto next=room.activity_snapshot();
     Require(!room.notebook_snapshot().visible && room.first_activity()==first.selected_command &&
             switches==std::vector<int>{153,157} && next.serial==2 && next.inputs.period==4 &&
