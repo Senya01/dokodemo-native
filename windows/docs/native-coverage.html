@@ -7326,6 +7326,8 @@ dialog #close {display:block}
   };
   const search=$("#find"), only=$("#open");
   const searchable=new Map();
+  // Only tile maps use the count of matching tiles to decide section visibility.
+  const tileSections=new Set(Array.from(document.querySelectorAll("main>section>.map"),map=>map.parentElement));
   for (const item of entries.values()) {
     searchable.set(item.id,[item.id,item.title,item.name,item.group,item.data?.source,item.data?.expect,item.data?.gap,
       item.data?.detail,item.data?.function,item.data?.owner,item.data?.scope,...(item.data?.sources||[])].filter(Boolean).join(" ").toLowerCase());
@@ -7374,10 +7376,11 @@ dialog #close {display:block}
     $("#topics").hidden=$("#topic-link").hidden || only.checked || !!query;
     $("#questions").hidden=!v.questions || !fresh || only.checked || !!query;
     $("#procedures").hidden=$("#program-link").hidden || only.checked || !!query;
+    $("#topic-exits").hidden=!$("#exit-grid").childElementCount || only.checked || !!query;
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#storage):not(#menus):not(#motion):not(#attention):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#trips):not(#excursions):not(#souvenirs):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of tileSections)
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

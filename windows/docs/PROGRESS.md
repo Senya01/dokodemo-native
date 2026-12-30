@@ -4835,3 +4835,7 @@ An actor can start while the notebook obscures the room. Its start signal lasts 
 ## The wake question outlasting a dream
 
 The room can stop waiting on a sleeping resident while the wake question stays open. It now records the change to regular sleep when the running animation finishes. The test holds confirmation across the transition, declines the request and verifies that regular sleep resumes without a wake posture. Ten cases cover the five companions and both night and wake commands.
+
+## The return map after clearing search
+
+The returns panel uses its own grid. The search refresh used to treat it as an empty tile group and permanently hide it. Tile counts now affect only sections that contain tiles. Search, open requirements and the procedure links preserve the selected return when the filter clears.
