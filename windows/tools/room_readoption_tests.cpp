@@ -137,6 +137,55 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
                 "The title ignored options from a newly mounted slot");
         report("mounted",*fresh);
     }
+    // A real completed slot, with a controlled four-character nickname.
+    // 31B28 replaces a draft as soon as the chosen character changes.
+    // Only returning to the main menu reloads the saved nickname (30E98).
+    {
+        auto recent=original.profile;
+        auto custom=recent.ReadProfile();
+        Require(custom.nickname.Assign("RIN0"),"Cannot stage a custom nickname");
+        recent.Adopt(custom);
+        WriteRetailSlot(slot,install,BuildRetailUtilityRequest(recent,old.ToActorGraph()));
+        const auto before=ReadRetailSlot(slot);
+        auto draft=std::make_unique<BootToDisplay>();
+        prepare(*draft);
+        const auto& title=draft->Title();
+        const auto wait=[&](unsigned frames) { while (frames--) step(*draft); };
+        const auto tap=[&](unsigned key) { step(*draft,key); step(*draft); };
+        const auto panel=[&](unsigned n) {
+            for(unsigned i=0;i<720 && (!title.interactive() || title.panel()!=n);++i) step(*draft);
+            Require(title.interactive() && title.panel()==n,"Nickname draft did not reach the expected panel");
+            wait(18);
+        };
+        const auto choose_new=[&] {
+            panel(0);
+            if(title.menu_variant()==2) tap(down);
+            Require(title.menu_variant()==3,"Missing replacement choice");
+            tap(circle); wait(20);
+            Require(title.overwrite_requested(),"Expected a replacement confirmation");
+            tap(circle); panel(2);
+            Require(title.selected_actor()==0 && title.actor_x(0)==0,"Carousel did not start on the saved character");
+        };
+        const auto edit_cancel=[&](unsigned actor,unsigned expected) {
+            for(unsigned i=0;i<90 && (title.selected_actor()!=actor || title.actor_x(actor)!=0);++i) step(*draft);
+            Require(title.selected_actor()==actor && title.actor_x(actor)==0,"Wrong character before editing");
+            tap(circle); panel(3);
+            unsigned erased=0;
+            while(draft->BackspaceNickname()) ++erased;
+            std::cout<<"Replacement nickname actor "<<actor<<" length "<<erased<<" expected "<<expected<<std::endl;
+            Require(erased==expected,"31B28 nickname ownership differs after switching characters");
+            tap(0x8000); tap(0x80); tap(0x80); tap(circle); panel(2);
+        };
+        choose_new();
+        edit_cancel(0,4); // Same actor, current saved name.
+        tap(right); edit_cancel(1,3);
+        tap(0x80); edit_cancel(0,2); // Back to Toro's default in this draft.
+        tap(cross); choose_new();
+        edit_cancel(0,4); // A new draft starts from the saved slot.
+        Require(ReadRetailSlot(slot)==before,"Cancelled nickname edits changed the saved game");
+        draft.reset();
+        WriteRetailSlot(slot,install,staged);
+    }
     CheckDepartedRoom(install);
     const auto prior=ReadRetailSlot(slot);
     const auto old_profile=original.profile.ReadProfile();

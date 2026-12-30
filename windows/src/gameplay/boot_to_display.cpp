@@ -473,9 +473,13 @@ bool BootToDisplay::UpdateProfile(std::uint32_t buttons) {
         editor_ = Editor::slot_prompt;
         editor_sounds_ = confirmation_.se_mask();
     } else if (title_.nickname_requested()) {
-        if (title_.panel() == 3 && nickname_actor_ != title_.selected_actor())
+        if (title_.panel() == 3 && nickname_actor_ != title_.selected_actor()) {
             nickname_.Open(title_.selected_actor(), buttons, title_.direction_samples());
-        else nickname_.OpenName(chosen_nickname_.text(), buttons, title_.direction_samples());
+            // 31B48 installs the default before 31CA0 opens the keyboard.
+            // Cancelling leaves this draft in place, even on an actor change.
+            if (!chosen_nickname_.Assign(nickname_.text())) return false;
+            nickname_actor_ = title_.selected_actor();
+        } else nickname_.OpenName(chosen_nickname_.text(), buttons, title_.direction_samples());
         editor_ = Editor::nickname;
         editor_sounds_ = nickname_.se_mask();
     } else if (title_.player_name_requested()) {
