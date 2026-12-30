@@ -5395,3 +5395,7 @@ A keyboard tap can finish between two controller samples. When the following sam
 ## Space at the lesson limit
 
 At eight pending kana the space key used to commit the whole reading without inserting a space. The Windows editor now reports the same limit as a ninth kana and keeps all conversion choices. After removing one kana the space key works again. Original hardware timing was not compared.
+
+## A final reply arriving with Back
+
+The peer can finish before the local next update. If local readiness has already drained, Back allows one final receive. If local output is pending, cancellation sends nothing. Tests cover a delivered reply, no reply, disconnection and pending output in both record formats, including a valid row zero. A reply still in transit can miss that receive.

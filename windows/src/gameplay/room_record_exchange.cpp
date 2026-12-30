@@ -274,8 +274,13 @@ RoomRecordExchange::RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> chann
     supplement_=std::move(supplement);
 }
 
-RecordExchangeState RoomRecordExchange::Poll() try {
+RecordExchangeState RoomRecordExchange::Poll(bool cancel) try {
     if (state_==RecordExchangeState::complete || state_==RecordExchangeState::failed) return state_;
+    // Back must never flush a queued offer or readiness message. Once our
+    // readiness has drained, the peer can already have committed. Allow one
+    // receive-only poll for its reply before abandoning this exchange.
+    if (cancel && (sending_!=Phase::complete || channel_->HasPendingOutput()))
+        return state_=RecordExchangeState::failed;
     const auto connection=channel_->Poll();
     if (connection==MeetingConnection::looking && !first_) return state_;
     if (connection!=MeetingConnection::connected) return state_=RecordExchangeState::failed;
@@ -329,6 +334,7 @@ RecordExchangeState RoomRecordExchange::Poll() try {
         row_=commit_(*received_);
         return state_=RecordExchangeState::complete;
     }
+    if (cancel) return state_=RecordExchangeState::failed;
     return state_;
 } catch (const std::logic_error&) {
     return state_=RecordExchangeState::failed;

@@ -227,8 +227,50 @@ void CheckSeats() {
     std::cout<<"Meeting participants pairs "<<pairs<<" cleared "<<cleared<<" refused "<<refused
              <<" reversed 1\n";
 }
+
+// Queue the two ready messages on different updates. Back can meet a
+// delivered reply even though the previous local poll was still waiting.
+void CheckBackAtReady(bool extended) {
+    enum class Cut { pending, waiting, disconnected, delivered };
+    for(const auto cut:{Cut::pending,Cut::waiting,Cut::disconnected,Cut::delivered}) {
+        Owner left(1),right(2);
+        left.Open(extended,&right.wire);
+        right.Open(extended,&left.wire);
+        const bool pending=cut==Cut::pending, delivered=cut==Cut::delivered;
+        auto& late=pending ? left : right;
+        late.wire.blocked=3;
+        for(unsigned tick=0;tick<12;++tick) {
+            left.exchange->Poll();
+            right.exchange->Poll();
+        }
+        const std::string staged=extended?"POA":"P";
+        Require(left.calls==staged && right.calls==staged && !left.live && !right.live &&
+                !late.wire.sent.empty() && late.wire.sent.back()==Frame{2},"Missing asymmetric readiness wait");
+        if(pending || delivered) {
+            late.wire.blocked=0;
+            Require(late.exchange->Poll()==State::exchanging && late.wire.pending &&
+                    late.wire.sent.back()==Frame{3},"Missing queued readiness");
+        }
+        if(delivered)
+            Require(right.exchange->Poll()==State::complete && right.live==1 &&
+                    left.wire.next+1==left.wire.inbox.size() && left.wire.inbox.back()==Frame{3},
+                    "Peer did not commit on the crossed readiness update");
+        if(cut==Cut::disconnected) left.wire.connection=MeetingConnection::disconnected;
+        const auto sent=left.wire.sent;
+        const auto expected=delivered?State::complete:State::failed;
+        Require(left.wire.pending==pending && !sent.empty() && sent.back()==Frame{3} &&
+                left.exchange->Poll(true)==expected && left.exchange->Poll()==expected &&
+                left.wire.sent==sent && left.wire.pending==pending &&
+                left.calls==staged+(delivered?"C":"") && left.live==(delivered?2u:0u) &&
+                (delivered ? left.exchange->received_row()==(extended?602u:0u) : !left.exchange->received_row()),
+                "Back flushed an offer, discarded a delivered reply or committed twice");
+    }
+}
+
 int Run() {
     CheckSeats();
+    CheckBackAtReady(false);
+    CheckBackAtReady(true);
     Pair(false);
     Pair(true);
     const auto card=FrameFor(4,Card(2));

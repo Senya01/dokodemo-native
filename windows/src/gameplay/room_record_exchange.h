@@ -73,7 +73,7 @@ public:
                        Prepare prepare,Commit commit);
     RoomRecordExchange(std::unique_ptr<RoomMeetingChannel> channel,const KscSaveValue& record,
                        Prepare prepare,Commit commit,Supplement supplement);
-    RecordExchangeState Poll();
+    RecordExchangeState Poll(bool cancel=false);
     RecordExchangeState state() const { return state_; }
     std::optional<unsigned> received_row() const { return row_; }
     std::optional<bool> first_participant() const {

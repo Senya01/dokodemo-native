@@ -978,7 +978,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
     if (request.mode==MeetingMode::gifts && !talk.gift_offer()) return;
     if (request.mode==MeetingMode::cards && !record_exchange && story_review.Update(edges,talk,rng)) return;
     const bool cancel=(edges&0x4000) && (!shiritori || shiritori->can_cancel());
-    if (cancel && (!shiritori || !shiritori->awaiting_result())) { FinishMeeting(true); return; }
+    if (cancel && !record_exchange && (!shiritori || !shiritori->awaiting_result())) { FinishMeeting(true); return; }
 
     if (request.mode==MeetingMode::shiritori) { UpdateShiritori(request,minute,cancel); return; }
 
@@ -1072,7 +1072,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         if (prepared_card) prepared_card->SetCalendarMinute(minute);
         meeting_draw=*rng;
     }
-    const auto state=record_exchange->Poll();
+    const auto state=record_exchange->Poll(cancel);
     // The draw occurs when the validated identity arrives, exactly once.
     // Never hold a borrowed pointer to an earlier room update.
     if (cards) *rng=std::move(meeting_draw);
@@ -1101,7 +1101,7 @@ void PostProfile::Data::UpdateMeeting(MeetingPlace request,std::uint32_t buttons
         return;
     }
     if (state==RecordExchangeState::complete || state==RecordExchangeState::failed)
-        FinishMeeting(false);
+        FinishMeeting(cancel);
 }
 
 void PostProfile::Data::UpdateShiritori(MeetingPlace request,std::uint32_t minute,bool cancel) {
