@@ -5263,3 +5263,7 @@ The introduction shows a Circle prompt while waiting for an identity request. Th
 ## Usagi’s last answer before midnight
 
 The scheduled test moves to the second answer in questions five and twelve. Midnight passes while the last menu is open. The next date, nickname, cleanup motion and return into day 14 are checked. The combined route covers 364 of 367 commands in procedure 1488.
+
+## Sound settings after adoption
+
+A replacement inherits the three saved Options values. The test reads the settings at adoption and checks the returning song, the title and guide, the selection effect and the first Robo song with the silent PCM output. It does not claim that a real Windows mixer was exercised.

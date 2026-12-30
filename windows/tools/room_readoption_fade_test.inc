@@ -12,6 +12,9 @@ struct RoomAudioFrameTests {
     static audio::NullQueueSnapshot Inspect(const TitleBgm& music) {
         return music.player_.InspectNullQueue().value();
     }
+    static audio::NullQueueSnapshot Character(const TitleEffects& effects) {
+        return effects.character_.InspectNullQueue().value();
+    }
 };
 }
 
@@ -122,12 +125,12 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
         Require(room.clip->samples[n] == int(dry->samples[n]) * 105 / 128,
                 "Continue lost the first room bank or its gain");
     wait(4);
-    const auto system = [&] {
+    const auto system = [&](bool select_save = true) {
         press(0x20); wait(14); press(0x10);
         Require(boot->RoomTeaching().menu_open && boot->RoomTeaching().menu_cursor == 3,
                 "Missing System row in the departed room");
         press(0x2000); wait(25);
-        press(0x40);
+        if (select_save) press(0x40);
     };
     // Result 14 saves without returning. Its successful write must leave
     // exactly the same looping music on the original timeline.
@@ -247,6 +250,75 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
         }
         revealed = clock.Microseconds();
     }
+    // Keep both audio owners alive. Return to the departed room and change
+    // both sliders through System before accepting a different companion.
+    room = {};
+    constexpr unsigned circle = 0x2000, down = 0x40, left = 0x80;
+    const auto& title = boot->Title();
+    const auto until = [&](auto ready, const char* message) {
+        for (unsigned i = 0; i < 300 && !ready(); ++i) step();
+        Require(ready(), message);
+    };
+    wait(12);
+    if (title.menu_variant() == 3) press(0x10);
+    Require(title.menu_variant() == 2, "Cannot Continue after carousel cancel");
+    step(circle); wait(71);
+    const int home = boot->RequestedMusic();
+    Require(home >= 9 && home <= 13 && title.title_complete(), "Missing second Continue");
+    wait(4); system(false); press(circle);
+    until([&] { return boot->Options().active; }, "No Options in the departed room");
+    press(down); press(left); press(left); press(left);
+    press(down); press(left); press(left);
+    constexpr std::array<int,3> inherited{2,0,1};
+    Require(boot->Options().values == inherited, "Cannot set independent SE and BGM levels");
+    press(circle); wait(24); press(circle);
+    until([&] { return boot->RequestedMusic() == home; }, "No song after applying Options");
+    const auto check_gain = [&](int expected) {
+        const auto state = inspect();
+        const auto* source_clip = music.PreparedClip(expected);
+        Require(boot->RequestedMusic() == expected && boot->Options().values == inherited &&
+                source_clip && state.playing && state.loop && state.clip && !state.elapsed_frames &&
+                state.clip->samples.size() == source_clip->samples.size(), "Missing inherited music intro");
+        bool audible = false;
+        for (std::size_t n = 0; n < source_clip->samples.size(); ++n) {
+            const int sample = int(source_clip->samples[n]) * 35 / 128;
+            Require(state.clip->samples[n] == sample, "A profile transition lost BGM setting 1");
+            audible |= sample != 0;
+        }
+        Require(audible, "Muted SE also muted music");
+    };
+    check_gain(home);
+    wait(4); system(); press(down); press(circle);
+    until([&] { return !title.title_complete(); }, "Second System return failed");
+    ++calendar[2];
+    boot->SetUpdateCalendar(calendar);
+    until([&] { return boot->RequestedMusic() == 0; }, "Missing title after applying Options");
+    check_gain(0);
+    wait(12);
+    Require(title.menu_variant() == 2 && title.selected_actor() == 0, "Missing saved Toro");
+    press(down); press(circle); wait(20); press(circle);
+    until([&] { return boot->RequestedMusic() == 1; }, "Missing replacement guide");
+    check_gain(1);
+    press(0x20); wait(14);
+    Require(title.replacing_slot() && title.selected_actor() == 1 && title.actor_x(1) == 0,
+            "Cannot choose Robo");
+    step(circle);
+    const auto voice = RoomAudioFrameTests::Character(effects);
+    Require(boot->RequestedEffects() == (1u << 3) && voice.clip && voice.playing &&
+            !voice.elapsed_frames && !voice.clip->samples.empty() &&
+            std::all_of(voice.clip->samples.begin(), voice.clip->samples.end(),
+                        [](auto sample) { return sample == 0; }), "Robo selection ignored muted SE");
+    until([&] { return title.panel() == 3 && title.interactive(); }, "Missing Robo nickname");
+    wait(12); press(0x8000); press(circle);
+    until([&] { return title.panel() == 4 && title.interactive(); }, "Missing replacement form");
+    wait(24); press(circle);
+    until([&] { return title.title_complete(); }, "Cannot accept Robo");
+    const int robo = boot->PreloadMusic();
+    Require(robo >= 9 && robo <= 13 && boot->Options().values == inherited,
+            "Robo lost the saved Options on the first update");
+    wait(35);
+    check_gain(robo);
+    std::cout << "Robo music title 0 guide 1 room " << robo << " gain 35 selection SE 0\n";
     Require(ReadRetailSlot(source) == original && bool(session->Close()), "Changed source or failed audio shutdown");
     std::cout << "System music room " << bank << " save_fades 0 return_fades 1 fade_frames " << length
               << " silent_updates 9 title_bank 0 title_update 37\n";
