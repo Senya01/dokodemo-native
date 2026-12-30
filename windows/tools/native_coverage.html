@@ -6757,6 +6757,7 @@ dialog #close {display:block}
       const jumps=[], waiting=[], later=[];
       let nextTrained=0;
       let selected=-1, nextGap=0, shown=0, loaded=0, commands=0, points=0, visits=0;
+      let visibleConditions=0, visiblePairs=0;
       for(const {actor,list} of sections) {
         const cells=list.filter(row=>byTopic ? row.topic && (category==="all" || category===row.pairing) :
           afterRetry?(row.retried & states):selecting?(row.selection & selection):
@@ -6773,9 +6774,12 @@ dialog #close {display:block}
         shown+=cells.length;
         loaded+=cells.filter(c=>c.loaded).length;
         visits+=reached;
-        const local=cells.map(c=>c.decisions).join("");
+        const local=byTopic?cells.map(c=>c.decisions).join(""):"";
+        const paired=(local.match(/3/g)||[]).length;
+        visibleConditions+=local.length;
+        visiblePairs+=paired;
         const caption=!byTopic?count(seen,subtotal)+" cmds":local?
-          count((local.match(/3/g)||[]).length,local.length)+" paired":"No conditions";
+          count(paired,local.length)+" paired":"No conditions";
         group.append(title,el("p",caption),field);
         grid.append(group);
         field.setAttribute("role","slider");
@@ -6863,13 +6867,17 @@ dialog #close {display:block}
           +" distinct procedures. Each group includes the whole conversation, including earlier declined subjects. A procedure can appear in more than one group.";
       }
       if(byTopic) {
-        const totals=Object.values(v.programs);
-        const sum=key=>totals.reduce((n,value)=>n+value[key],0);
-        const paired=count(sum("paired_topics"),sum("branching_topics"));
-        $("#pairing-info").textContent=paired+" branching topics with all conditions paired · "
-          +number(topicRows.length-sum("branching_topics"))+" without a condition · "
-          +number(shown)+" topics shown.";
-        $("#procedure-total").textContent=count(sum("topic_both"),sum("topic_conditions"))+" conditions tested both ways";
+        const coverage=visibleConditions?
+          count(visiblePairs,visibleConditions)+" conditions tested both ways":"No conditions";
+        $("#procedure-total").textContent=coverage;
+        let summary=number(shown)+" topics shown";
+        if(category==="all") {
+          const totals=Object.values(v.programs);
+          const sum=key=>totals.reduce((n,value)=>n+value[key],0);
+          summary+=" · "+count(sum("paired_topics"),sum("branching_topics"))+" branching topics with all conditions paired"+
+            " · "+number(shown-sum("branching_topics"))+" without a condition";
+        } else summary+=" · "+coverage;
+        $("#pairing-info").textContent=summary+".";
       }
       if(afterRetry) {
         const {retried,paths}=retryTotals(rank);

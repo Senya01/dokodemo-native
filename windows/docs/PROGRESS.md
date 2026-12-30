@@ -5051,3 +5051,7 @@ Alt with an arrow key used to move the active square and cancel the shortcut. De
 ## Returning to a hidden test
 
 Going back to a check hidden by Find or Open checks only now reveals the check and brings it into view. Closing the narrow inspector returns focus to the same tile. Checks at widths of 320, 390 and 1,360 pixels cover a text search and the open checks filter.
+
+## Condition totals for the visible topics
+
+The heading for With gaps used to count every condition in the game’s ordinary conversations. It now sums the visible actors. The live summary shows the same fraction on narrow screens. Topics without a branch show No conditions. The all-topics summary still distinguishes fully paired topics from conversations with no decisions.
