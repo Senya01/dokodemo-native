@@ -4775,3 +4775,7 @@ Each grid has one tab stop. Shift and the horizontal arrows change the active co
 ## A visible word after removing its neighbor
 
 Moving six readings to another tab and deleting the last word used to leave the remaining choice above the top edge. The notebook now bounds the current and target scroll positions when it rebuilds a list. For all five companions the regression checks both highlighted text fields, cancellation and wraparound. It works on a copy of the full 437 lesson dictionary. The first ten paired images match. Both text fields are visible on the corrected eleventh frame and the entire image survives an edit cancellation.
+
+## The outing deadline while a menu is open
+
+On an automatic return the room keeps the pending timer until the player closes the active menu or text editor and the scene has faded back in. Toro retains control of the next input poll for the scripted return. The tests cover the roof and Robo's outing through Word memo. There must be a single home arrival.

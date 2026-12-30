@@ -682,6 +682,13 @@ struct PostProfile::Data {
 
     void UpdateWordEntry(std::uint32_t buttons, const recovered::PackageView* font);
     void UpdateConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
+    // The timer stays pending across menu ownership. On notebook return
+    // the gate is released before the room has faded back in.
+    bool TimedReturnReady() const {
+        return activity.state()==RoomActivityPhase::State::return_home &&
+               input_gate.room_controls_ready() && radius==std::hypot(240.5f,136.5f) &&
+               !talk.busy_for_room_input() && !word_open;
+    }
     bool HandleNamedOuting(unsigned minute,unsigned period,recovered::RngNativeOwner& rng);
     bool PrepareConversation(unsigned period);
     void UpdateNamedConversation(unsigned minute, unsigned period, recovered::RngNativeOwner& rng);
@@ -1546,8 +1553,7 @@ bool PostProfile::Data::HandleNamedOuting(unsigned minute,unsigned period,recove
         }
         return true;
     }
-    const bool returning=pending_input==RoomInputEvent::return_home ||
-                         activity.state()==RoomActivityPhase::State::return_home;
+    const bool returning=pending_input==RoomInputEvent::return_home || TimedReturnReady();
     if(pending_input!=RoomInputEvent::outing && !returning) return false;
     const bool has_activity=activity.BeginOrdinary();
     const bool has_conversation=has_activity && conversation.Begin(returning?4u:3u);
@@ -2199,8 +2205,8 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
             UpdateConversation(minute, period, *rng);
         } else {
             AdvanceRoomActivity(minute,period,*rng);
-            if (activity.state() == RoomActivityPhase::State::return_home && conversation.Begin(4) && activity.BeginOrdinary()) {
-                input_gate.RequestAction();
+            if (TimedReturnReady() && conversation.Begin(4) && activity.BeginOrdinary()) {
+                input_gate.RequestScheduledAction();
                 UpdateConversation(minute,period,*rng);
             }
         }

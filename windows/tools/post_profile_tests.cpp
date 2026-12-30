@@ -1137,6 +1137,8 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000, cross=0x4000, up=0x10, right=0x20, down=0x40;
     unsigned placed=0,stored=0;
+    int trip_minutes=-1;
+    unsigned memo_open=0,memo_return=0,home_arrivals=0;
     bool diary_stamped=false;
     const auto step=[&](unsigned held=0) {
         const auto offset=(frame++%2)*surface;
@@ -1144,6 +1146,17 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
             throw std::runtime_error("Robo home menu at update "+std::to_string(frame)+": "+room.last_error());
         for(const auto& event:room.departure_events()) {
             const std::string_view name=event.name;
+            if(name=="consumed" || name=="notebook-open" || name=="notebook-return") {
+                const auto field=[&](std::string_view key) {
+                    for(const auto& [label,value]:event.values) if(key==label) return value;
+                    throw std::runtime_error("Missing Robo trip field");
+                };
+                const auto scene=field("scene");
+                if(name=="consumed" && scene==19) trip_minutes=field("deadline")-field("minute");
+                if(name=="consumed" && scene==0) ++home_arrivals;
+                if(name=="notebook-open" && scene==19) ++memo_open;
+                if(name=="notebook-return" && scene==19) ++memo_return;
+            }
             if(name=="inventory-action-applied") {
                 const auto action=std::find_if(event.values.begin(),event.values.end(),
                     [](const auto& field){return std::string_view(field.first)=="event";});
@@ -1170,8 +1183,8 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
     };
     const auto rest=[&](unsigned ticks) { while(ticks--) step(); };
     const auto key=[&](unsigned button) { step(); step(button); step(); };
-    const auto until=[&](const auto& ready,const char* error) {
-        for(unsigned ticks=0;ticks<190 && !ready();++ticks) step();
+    const auto until=[&](const auto& ready,const char* error,unsigned limit=190) {
+        for(unsigned ticks=0;ticks<limit && !ready();++ticks) step();
         Require(ready(),error);
     };
     const auto open_menu=[&] {
@@ -1252,6 +1265,48 @@ void CheckRoboHomeMenus(PostProfile& room,const dokodemo::recovered::PackageView
     const auto serial=room.activity_snapshot().serial;
     for(unsigned ticks=0;ticks<1800 && room.activity_snapshot().serial==serial;++ticks) step();
     Require(room.activity_snapshot().serial>serial,"Room menu did not resume Robo's activity loop");
+
+    // The first-day Robo has one destination in period 2. Open the menu
+    // during an away pause, then cross the deadline on its last tick.
+    open_menu(); key(down);
+    Require(room.teaching_snapshot().menu_cursor==1,"Missing Robo outing command");
+    key(circle);
+    until([&]{return room.conversation_snapshot().option_count==2;},"Missing first outing choice",1800);
+    key(circle);
+    until([&]{
+        const auto turn=room.activity_snapshot();
+        return turn.inputs.scene==19 && turn.remaining_ticks>=30 && room.room_controller_free();
+    },"Robo did not settle at the first destination",4800);
+    const auto trip=room.conversation_snapshot();
+    Require(trip.argument==3 && trip.completed && trip_minutes>=5 && trip_minutes<=10,
+            "Missing actual Robo outing deadline");
+    key(right); rest(11);
+    const auto pause=room.activity_snapshot();
+    Require(room.teaching_snapshot().menu_open && pause.remaining_ticks>1,"No menu before outing expiry");
+    rest(pause.remaining_ticks-1);
+    calendar[2]+=unsigned(trip_minutes+1); // The fixture starts at 11:32, before any invitation can be due.
+    rest(3);
+    Require(room.teaching_snapshot().menu_open && !room.room_controller_free() &&
+            !room.activity_snapshot().remaining_ticks && room.conversation_snapshot().serial==trip.serial,
+            "The automatic return took control under an open menu");
+
+    key(down); key(down);
+    Require(room.teaching_snapshot().menu_cursor==3,"Missing notebook on the outing");
+    key(circle); rest(24); key(down); key(circle);
+    until([&]{const auto page=room.notebook_snapshot();return page.resource==8 && page.list_ready;},
+          "Word memo did not open after the return deadline");
+    Require(room.teaching_snapshot().menu_result==4 && memo_open==1 && !memo_return && !home_arrivals &&
+            !room.room_controller_free() && room.conversation_snapshot().serial==trip.serial,
+            "Word memo lost its outing owner");
+    key(cross);
+    until([&]{
+        const auto talk=room.conversation_snapshot();
+        return talk.serial==trip.serial+1 && talk.argument==4 && talk.completed &&
+               room.room_controller_free() && room.home_music_owner();
+    },"Automatic return did not resume after closing the memo",4800);
+    Require(memo_return==1 && home_arrivals==1,
+            "Expected one memo return at the destination and one home arrival");
+    std::cout<<"Robo deadline deferred through Word memo and returned once\n";
 
     // The same diary record becomes readable at the actual room owner's
     // evening threshold. This changes the test calendar only.

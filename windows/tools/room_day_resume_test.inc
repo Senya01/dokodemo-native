@@ -930,7 +930,26 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                       "No away activity turn at or before the return deadline");
                 Require(!returned && !home_control,"Automatic return occurred before the deadline expired");
             }
-            run.calendar[2]=elapsed+1;
+            if(scene==12) {
+                // Both actor paths must leave the return pending through the
+                // last tick of this pause and the next named actor update.
+                key(0x20);
+                Require(run.room.teaching_snapshot().menu_open,"No menu before roof expiry");
+                until([&]{return run.room.activity_snapshot().remaining_ticks!=0;},"No roof pause");
+                const auto before=run.room.conversation_snapshot().serial;
+                const auto pause=run.room.activity_snapshot();
+                run.calendar[2]=elapsed+1;
+                for(unsigned i=0;i<pause.remaining_ticks+2;++i) step();
+                const auto held=run.room.activity_snapshot();
+                Require(!returned && !home_control && run.room.teaching_snapshot().menu_open &&
+                        !held.remaining_ticks && held.serial==pause.serial &&
+                        run.room.conversation_snapshot().serial==before,
+                        "Timed return took control under the away menu");
+                key(0x4000);
+                const auto resumed=run.room.conversation_snapshot();
+                Require(!run.room.teaching_snapshot().menu_open && resumed.serial==before+1 &&
+                        resumed.argument==4,"Menu cancellation lost the pending return");
+            } else run.calendar[2]=elapsed+1;
         } else {
             for (unsigned i=0;i<80 && !run.room.teaching_snapshot().menu_open;++i) key(0x20);
             Require(run.room.teaching_snapshot().menu_cursor==0,"Away menu did not open");
