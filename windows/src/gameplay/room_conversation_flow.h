@@ -51,6 +51,7 @@ struct RoomConversationFrame {
 class RoomPosture {
 public:
     void Begin(std::optional<unsigned> target);
+    void ObserveActor(std::optional<unsigned> started, bool ready);
     bool Advance(const RoomConversationFrame& frame);
     std::optional<unsigned> command() const { return request_; }
     unsigned site_offset() const { return site_; }

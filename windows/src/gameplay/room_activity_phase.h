@@ -66,6 +66,8 @@ public:
     void ResumeRoomTurn();
     void ReturnToRoom(std::uint32_t minute, int mood, recovered::RngNativeOwner& rng,
                       bool reset_contact_timer = true);
+    // Record a running actor's receipts without resuming the script or consuming a tick.
+    void ObserveActor(std::optional<unsigned> started, bool ready);
     void Advance(std::uint32_t minute, const RoomActivityFrame& frame, recovered::RngNativeOwner& rng);
     std::optional<unsigned> control_command() const { return control_request_; }
     std::optional<unsigned> waiting_control() const {

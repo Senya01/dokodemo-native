@@ -16,6 +16,12 @@ bool RoomPosture::Request(unsigned command, unsigned site) {
     return false;
 }
 
+void RoomPosture::ObserveActor(std::optional<unsigned> started, bool ready) {
+    if (state_==State::wait && started==current_) started_=true;
+    if (ready && (state_==State::interrupt || (state_==State::wait && started_)))
+        state_=State::compare;
+}
+
 bool RoomPosture::Advance(const RoomConversationFrame& f) {
     request_.reset();
     interrupt_=false;
@@ -26,11 +32,8 @@ bool RoomPosture::Advance(const RoomConversationFrame& f) {
         break;
     case State::read: break;
     case State::interrupt:
-        if (f.ready) state_=State::compare;
-        return false;
     case State::wait:
-        if (f.started==current_) started_=true;
-        if (started_ && f.ready) state_=State::compare;
+        ObserveActor(f.started,f.ready);
         return false;
     case State::compare:
         // 8D75D compares the saved posture, then waits one tick before

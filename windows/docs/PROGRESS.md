@@ -4827,3 +4827,7 @@ The resident receives a Robo card and a Usagi card in separate local trials. The
 ## A long second answer
 
 At rank 832 the second answer starts with an eight-character object and continues for eleven more characters. The test compares the wrapped text and highlight using the loaded font and moves down before confirming. The response is a single choice.
+
+## The notebook opening at dusk
+
+An actor can start while the notebook obscures the room. Its start signal lasts for one update. The controller now records starts and completions while the transition is playing, without running the room script early. The test keeps Word memo open as the calendar crosses dusk, then checks the lamp, recentering and next activity. A separate test covers 35 updates during the switch itself.

@@ -548,7 +548,7 @@ void NaturalTimedControls(const std::filesystem::path& game) {
 
 // Enter just before a room period boundary. The introductory history is
 // isolated here; both light requests and the walk back use the shipped ASCs.
-void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit) {
+void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit, bool cover_switch = false) {
     using namespace dokodemo::gameplay;
     using State = RoomActivityPhase::State;
     const unsigned before = start_lit ? 0 : 3, after = start_lit ? 1 : 4;
@@ -572,11 +572,18 @@ void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit) {
     phase.ReturnToRoom(now, 0, rng);
     const auto seed = rng.Snapshot().seed;
     std::vector<unsigned> requested, started;
+    unsigned covered = 0;
     bool source_lamp_write = false;
     for (unsigned i = 0; i < 2500 && phase.state() != State::select; ++i) {
         Require(actor.Advance(now + 1), "Actual light/walk ASC failed");
         if (actor.started_activity()) started.push_back(*actor.started_activity());
         if (actor.lamp_write()) source_lamp_write |= *actor.lamp_write() == !start_lit;
+        // The notebook wipe leaves the actor running after the switch was posted.
+        if (cover_switch && requested.size()==1 && covered<35) {
+            ++covered;
+            phase.ObserveActor(actor.started_activity(),actor.command_ready());
+            continue;
+        }
         phase.Advance(now + 1, {after, actor.light_on(), 0, 0, actor.source_field50(),
                       actor.source_field5c(), actor.source_flag25a(), actor.started_activity(),
                       actor.command_ready()}, rng);
@@ -585,10 +592,72 @@ void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit) {
             requested.push_back(*cmd);
         }
     }
-    Require(requested == std::vector<unsigned>{command, 157} && started == requested &&
+    Require((!cover_switch || covered==35) &&
+            requested == std::vector<unsigned>{command, 157} && started == requested &&
             source_lamp_write && actor.light_on() == !start_lit && phase.state() == State::select &&
             !phase.snapshot().serial && rng.Snapshot().seed == seed,
             "8D7DA did not return via the actual lamp and recenter motions");
+}
+
+void NotebookAtDusk(const std::filesystem::path& game) {
+    using namespace dokodemo::gameplay;
+    constexpr unsigned circle=0x2000, back=0x4000, right=0x20, down=0x40;
+    std::array<uint32_t,7> calendar{0,0,9,18,18,11,2026}; // row 1, one minute before dusk
+    AcceptedProfile profile{};
+    Require(profile.nickname.Assign("TORO") && profile.player.Assign("AKI"),"Notebook profile");
+    profile.actor=0;
+    profile.gender=2;
+    profile.adopted_at=calendar;
+    PostProfile room;
+    std::string error;
+    if (!room.Load(game,profile,calendar,error)) throw std::runtime_error(error);
+    const auto font=RoomFont(game);
+    std::vector<uint8_t> vram(2*1024*1024);
+    dokodemo::recovered::RngNativeOwner rng;
+    rng.ApplyInitializerTimeT32(168,1,"Notebook at dusk");
+    unsigned frame=0, previous=0;
+    std::vector<int> switches;
+    const auto step=[&](unsigned held=0) {
+        if (!room.Draw(vram,(frame++%2)*surface,held,&font,&rng,&calendar))
+            throw std::runtime_error("Notebook at dusk "+room.last_error());
+        previous=held;
+        for (const auto& event:room.departure_events()) {
+            if (std::string_view(event.name)!="room-control-request") continue;
+            const auto cmd=event.values.at(0).second;
+            if (cmd==153 || cmd==154 || cmd==157) switches.push_back(cmd);
+        }
+    };
+    bool accepted=false,closed=false;
+    for (unsigned i=0;i<6500 && !room.introduction_finished();++i) {
+        const auto talk=room.conversation_snapshot();
+        unsigned held=0;
+        if (!previous && !accepted && talk.invitation_ready) { held=circle; accepted=true; }
+        else if (!previous && talk.option_count) held=circle;
+        else if (!previous && !closed && room.inventory_snapshot().list_ready) { held=back; closed=true; }
+        step(held);
+    }
+    Require(accepted && closed && room.introduction_finished(),"No room before the dusk notebook");
+    // Open Word Memo. The ten closing updates end on 8DE68's sixtieth
+    // update, immediately after the room posts its first neutral command.
+    for (unsigned tick=1;tick<=60;++tick) {
+        const unsigned held=tick==5 ? right : (tick==17 || tick==19 || tick==44) ? down :
+                            (tick==21 || tick==50) ? circle : 0;
+        step(held);
+    }
+    const auto first=room.activity_snapshot();
+    Require(first.serial==1 && first.inputs.period==3 && first.selected_command && !first.started_command,
+            "Notebook close missed the pending afternoon activity");
+    for (unsigned i=0;i<200 && !room.notebook_snapshot().list_ready;++i) step();
+    Require(room.notebook_snapshot().resource==8 && room.notebook_snapshot().list_ready,
+            "Word Memo did not open over the activity");
+    calendar[2]=10;
+    step();
+    step(back);
+    for (unsigned i=0;i<3500 && room.activity_snapshot().serial<2;++i) step();
+    const auto next=room.activity_snapshot();
+    Require(!room.notebook_snapshot().visible && room.first_activity()==first.selected_command &&
+            switches==std::vector<int>{153,157} && next.serial==2 && next.inputs.period==4 &&
+            !next.inputs.first_after_cleanup,"Word Memo lost the pending actor or the dusk lamp turn");
 }
 
 // Circle inside a room whose live TV control and actor both came from ASC444.
@@ -3009,6 +3078,8 @@ int main(int argc, char **argv) try {
     FirstActivityPhase();
     NaturalRoomLamp(game, false);
     NaturalRoomLamp(game, true);
+    NaturalRoomLamp(game, false, true);
+    NotebookAtDusk(game);
     FirstConversation(game, calendar, 168, false);  // F6 common-list selection
     FirstConversation(game, calendar, 1431, true);  // same-session teaching and the converter after the ordinary return
     Require(actor_frames.size() == 5, "Character selections produced indistinguishable room frames");

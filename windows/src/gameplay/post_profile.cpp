@@ -1841,6 +1841,10 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     }
     if (!actor_departed && !actor.Advance(minute))
         throw std::runtime_error(actor.error().empty() ? "Room actor update failed" : actor.error());
+    // The menu can close on the update that queues an ASC. The actor keeps
+    // running during the wipe, but its start signal lasts only one update.
+    if (switching && !actor_departed)
+        activity.ObserveActor(actor.started_activity(),actor.command_ready());
     if (secondary_visible && !secondary_actor->Advance(minute))
         throw std::runtime_error(secondary_actor->error().empty() ?
                                  "Secondary room actor update failed" : secondary_actor->error());

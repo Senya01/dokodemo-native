@@ -195,6 +195,26 @@ void RoomActivityPhase::OtherPath(unsigned pc) {
     state_ = State::other_source_path;
 }
 
+void RoomActivityPhase::ObserveActor(std::optional<unsigned> started, bool ready) {
+    if (state_==State::wait_actor) {
+        // B1D4 posts the new request. Its actor update runs 24700 and
+        // resets the old command's 258/25E before a new receipt can count.
+        if (!current_.started_command && started && started==current_.selected_command) {
+            current_.started_command=started;
+            if (!first_started_) first_started_=started;
+        }
+        if (current_.started_command && ready) {
+            current_.actor_wait_released=true;
+            state_=State::resume_actor;
+        }
+    } else if (state_==State::wait_control) {
+        if (started==control_actor_) control_started_=true;
+        if (control_started_ && ready) state_=State::resume_control;
+    } else if (state_==State::prepare_control) {
+        posture_.ObserveActor(started,ready);
+    }
+}
+
 void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& frame,
                                 recovered::RngNativeOwner& rng) {
     mood_write_.reset();
@@ -205,27 +225,14 @@ void RoomActivityPhase::Advance(std::uint32_t now, const RoomActivityFrame& fram
         if (--entry_delay_) return;
         break;
     case State::wait_actor:
-        // B1D4 posts the new request. Its actor update runs 24700 and
-        // resets the old command's 258/25E before a new receipt can count.
-        if (!current_.started_command && frame.started && frame.started == current_.selected_command) {
-            current_.started_command = frame.started;
-            if (!first_started_) first_started_ = frame.started;
-        }
-        if (current_.started_command && frame.ready) {
-            current_.actor_wait_released = true;
-            state_ = State::resume_actor;
-        }
-        return;
+    case State::wait_control:
+        return ObserveActor(frame.started,frame.ready);
     case State::resume_actor:
         // 1E768 wakes the suspended caller. The next scheduler update
         // resumes at 1384B before 2919 can consume the random draw.
         return StartPause(rng);
     case State::prepare_control:
         return PrepareControl(now,frame,rng);
-    case State::wait_control:
-        if (frame.started==control_actor_) control_started_=true;
-        if (control_started_ && frame.ready) state_=State::resume_control;
-        return;
     case State::resume_control:
         if (control_==Control::promotion) {
             // 13877 waited for ASC 288. Resume at 138A5 without repeating the rest check.
