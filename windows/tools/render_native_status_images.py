@@ -119,7 +119,7 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
         panel = cols*step + 2*padding
         accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM",
                     "mood-times": ("same", "ready", "approach", "both"),
-                    "wide-limit": "NWEB", "follow-limit": "NWEB", "walk-frame": "NWFB",
+                    "wide-limit": "NWEB", "follow-limit": "NWEB", "walk-frame": "NWFB", "greet-gap": "CFR",
                     "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
@@ -665,6 +665,28 @@ def map_svg(data: dict) -> str:
                         f"{len(clearance)} endpoint frames in scenes 13 and 17 kept at least {min(clearance)} px on the right.")
                 svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
                 bottom += 19
+                views = [(s, lens) for s in (13, 17) for lens in ("wide", "follow")]
+                if all("greeting" in rows[a]["cameras"][s]["framing"][lens] for a in grid for s, lens in views):
+                    palette = {"C": ("#39b873", "Already clear"), "F": ("#efbe60", "Overlap fixed"),
+                               "R": ("#7abfff", "Restored")}
+                    marks, gaps = {}, []
+                    for actor in grid:
+                        marks[actor] = ""
+                        for s, lens in views:
+                            endpoint = rows[actor]["cameras"][s]["framing"][lens]
+                            speech = endpoint["greeting"]
+                            gaps.append(endpoint["left"]-speech["right"]-1)
+                            marks[actor] += "R" if not speech["old_pixels"] else "F" if speech["old_cover"] else "C"
+                    cells = "".join(marks.values())
+                    legend = [(color, f"{label}  {cells.count(kind)}")
+                              for kind, (color, label) in palette.items() if kind in cells]
+                    label = f"Greeting clearance    {len(cells)} views"
+                    top = section(bottom+18, label, legend)
+                    bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 32, "greet-gap")
+                    note = (f"Scenes 13 and 17, wide then follow. The greeting and its tail leave "
+                            f"at least {min(gaps)} px beside the actor. Colour compares the earlier placement.")
+                    svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
+                    bottom += 19
     if verification.get("run") and not progress["stale"]:
         from native_verification import attention_contacts
         contacts = attention_contacts(verification["run"]["tests"], current=False)

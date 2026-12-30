@@ -4221,3 +4221,7 @@ The scene grid adds the greeting envelope in gold beside the actor in green. Eac
 ## Twenty greeting tiles
 
 The framing grid includes four greeting tiles per companion. A tile shows the measured horizontal gap in pixels. Its colour indicates a restored panel, a corrected overlap or an already clear placement. Clicking a tile selects the corresponding camera and scene. Arrow keys move between gaps, with Home and End for the first and last samples.
+
+## The greeting strip in the README
+
+The README plots the four attention views for each companion in scene order, with wide before follow. Gold marks earlier overlap, blue a missing panel that is now visible and green an earlier view that was already clear. All twenty checked views are clear on Windows. The interactive page links the same samples to the actor and panel bounds.
