@@ -2240,6 +2240,12 @@ def effect_measurements(output):
     expected.append("Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1")
     expected.append("Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1")
     expected.append("Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0")
+    # A click and five local result keys at five SE settings. Both seats
+    # run each wheel, with 84 or 86 clicks followed by one result.
+    spins = 5 * 2 * 5
+    clicks = (84 + 86) * 5 * 5
+    starts = clicks + spins
+    expected.append(f"Effect roulette cells 30 spins {spins} clicks {clicks} started {starts} muted {starts//5}")
     expected.append(f"Effects banks 6 notes {notes} absent {absent} scaled {notes*50} menu 75 "
                     f"stereo {frames} concurrent 4 ended 4 reused 1")
     found = [line for line in output.splitlines()
@@ -2253,6 +2259,8 @@ def effect_measurements(output):
             "motion_45_completions": 5, "motion_45_frames": 159880,
             "zero_gain_notes": 27, "zero_gain_frames": 268884,
             "stop_keys": 14, "stop_calls": 140, "parallel_voices": 9, "stop_frames": 0,
+            "roulette_cells": 30, "roulette_spins": spins, "roulette_clicks": clicks,
+            "roulette_starts": starts, "roulette_muted": starts//5,
             "cap_sequences": 2, "cap_ports": 4, "cap_completed": 10, "cap_muted": 2,
             "cap_timed_frames": 76249, "cap_final_wait_frames": 3087, "cap_simultaneous_frames": 33320,
             "scaled_clips": 50*notes, "stereo_frames": frames, "overlapping_voices": 4,

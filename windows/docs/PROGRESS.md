@@ -4655,3 +4655,7 @@ A script check traces the first visit flag, the helper that writes it and the gr
 ## Reading a word after changing companions
 
 A fresh Robo keeps three matching words after the lesson series. With the dictionary passed on by Toro, only one matches. A repeat lesson makes it eligible for a reading question. That question marks the word, but the next contact can use it again. The results are recorded separately from the fresh dictionary count.
+
+## Gift wheel audio
+
+The effects check runs 50 spins across five companions, two seats and five settings. It compares the submitted samples with the dry notes. There are 4,250 clicks and 50 results, including 860 muted voice starts. The test uses no output device.

@@ -5334,6 +5334,7 @@ Effect catalogue extra 65 frames 881468 zero_gain 27 zero_frames 268884
 Effect CComCap sequence 1 second 3925 stops 70075 73162 frames 76249 ended 5 muted 1
 Effect CComCap sequence 3 second 0 stops 16660 33320 frames 33320 ended 5 muted 1
 Effect standalone D1 keys 14 requests 140 parallel 9 new_frames 0
+Effect roulette cells 30 spins 50 clicks 4250 started 4300 muted 860
 Effects banks 6 notes 283 absent 4 scaled 14150 menu 75 stereo 186970660 concurrent 4 ended 4 reused 1
 Actor sounds runs=3 updates=100 events=5 sha256=a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
@@ -5350,6 +5351,13 @@ Actor playback started=4 missing=1 overlaps=2 peak=3 reused=1 frames=1000"""
         self.assertEqual((result["reference_banks"], result["reference_clips"], result["reference_frames"],
                           result["reference_gain"]), (6, 283, 3716288, 93))
         self.assertEqual((result["motion_45_completions"], result["motion_45_frames"]), (5, 159880))
+        self.assertEqual((result["roulette_cells"], result["roulette_spins"], result["roulette_clicks"],
+                          result["roulette_starts"], result["roulette_muted"]), (30, 50, 4250, 4300, 860))
+        wheel = next(line for line in log.splitlines() if line.startswith("Effect roulette "))
+        for bad in ("roulette cells 29", "spins 49", "clicks 4249", "started 4299", "muted 859"):
+            key = bad.rsplit(" ", 1)[0]
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                measurements(name, log.replace(wheel, re.sub(key + r" \d+", bad, wheel)))
         self.assertEqual((result["catalogue_extra"], result["zero_gain_notes"], result["zero_gain_frames"]),
                          (65, 27, 268884))
         self.assertEqual((result["stop_keys"], result["stop_calls"], result["parallel_voices"],

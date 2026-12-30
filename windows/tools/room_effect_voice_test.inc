@@ -3,6 +3,8 @@
 #include "core_hash.h"
 #include "room_actor_commands_test.inc"
 #include "gameplay/post_profile_mesh.h"
+#include "gameplay/room_gift_roulette.h"
+#include "gameplay/room_inventory.h"
 #include <fstream>
 #include <set>
 
@@ -167,6 +169,11 @@ struct TitleEffectTests {
         }
 
         void Submit(unsigned tick,const RoomSound& request) override {
+            check(request.scaled,"Motion cue lost its event gain");
+            SubmitAtGain(tick,request,std::min(128u,3*(request.volume>>2)));
+        }
+
+        void SubmitAtGain(unsigned tick,const RoomSound& request,unsigned gain) {
             const auto time=origin+std::uint64_t(tick)*1001000/30;
             check(clock.SetMicroseconds(time),"Motion timeline moved backwards");
             const auto prior=CheckSlots();
@@ -180,7 +187,12 @@ struct TitleEffectTests {
                 return;
             }
             const auto state=effects.menu_.at(free)->InspectNullQueue().value();
-            CheckPcm(*note,{state.clip,false},std::min(128u,3*(request.volume>>2)));
+            CheckPcm(*note,{state.clip,false},gain);
+            if (!request.scaled) {
+                const auto& pcm=state.clip->samples;
+                check(std::any_of(pcm.begin(),pcm.end(),[](auto v){return v!=0;})==(gain!=0),
+                      "Unexpected PRESENT silence or mute leak");
+            }
             const auto generation=free<slots.size()?slots[free].generation+1:1;
             const auto count=state.clip->FrameCount();
             const auto end=time+(count*1000000+note->rate-1)/note->rate;
@@ -194,6 +206,62 @@ struct TitleEffectTests {
             frames+=count;
         }
     };
+
+    // PRESENT uses unscaled cues. The full dry-note sweep exercises a
+    // different gain law even when the bank and sequence match.
+    static void CheckGiftPlayback(const std::filesystem::path& directory) {
+        RoomInventory bag;
+        std::string error;
+        if (!bag.Load(directory.parent_path() / "game",error)) throw std::runtime_error(error);
+        check(bag.AwardGiftOnDate(0,0,{},0x261119)==0 && bag.AwardGiftOnDate(1,3,{},0x261119)==1,
+              "Missing gift labels for PRESENT");
+        const RoomGiftRoulette::Labels labels{bag.slot_item(0)->name,bag.slot_item(1)->name};
+        constexpr unsigned gains[]{0,15,45,70,105};
+        std::set<std::array<unsigned,4>> cells;
+        MotionQueue player(directory);
+        unsigned spins=0,clicks=0,muted=0;
+        for (unsigned actor=0; actor<5; ++actor) for (unsigned seat : {0u,1u}) {
+            const unsigned end=seat ? 239 : 232;
+            for (unsigned setting=0; setting<5; ++setting) {
+                player.Begin();
+                player.effects.SetVolumeSetting(setting);
+                RoomGiftRoulette wheel(labels,seat,actor,{},{});
+                std::vector<RoomSound> cues;
+                check(!wheel.Advance(cues) && cues.empty(),"Premature gift cue");
+                wheel.Start(1-seat);
+                unsigned count=0,last=0;
+                for (unsigned tick=1; tick<=end; ++tick) {
+                    cues.clear();
+                    const bool done=wheel.Advance(cues);
+                    check(done==(tick==end) && cues.size()<=1 && (!done || !cues.empty()),
+                          "Missing or duplicate gift completion");
+                    if (cues.empty()) continue;
+                    const auto& cue=cues.front();
+                    const Key key{cue.bank,cue.group,cue.sequence};
+                    check(!cue.scaled && cue.volume==128 && key==(done ? Key{actor,4,12} : Key{5,1,4}),
+                          "Unexpected PRESENT sound key or gain mode");
+                    player.SubmitAtGain(tick,cue,gains[setting]);
+                    cells.insert({cue.bank,cue.group,cue.sequence,setting});
+                    if (!setting) ++muted;
+                    if (!done) {
+                        if (!count) check(tick==1,"PRESENT lost its initial click");
+                        ++count;
+                        last=tick;
+                    }
+                }
+                check(count==(seat ? 86u : 84u) && last==(seat ? 226u : 228u),"Wrong gift click cadence");
+                cues.clear();
+                check(!wheel.Advance(cues) && cues.empty(),"PRESENT repeated its final cue");
+                clicks+=count;
+                ++spins;
+            }
+        }
+        player.Begin(); // Inspect every slot after the last result has retired.
+        check(cells.size()==30 && spins==50 && clicks==4250 && player.launched==4300 &&
+              !player.missing && muted==860,"Incomplete PRESENT audio matrix");
+        std::cout<<"Effect roulette cells "<<cells.size()<<" spins "<<spins<<" clicks "<<clicks
+                 <<" started "<<player.launched<<" muted "<<muted<<'\n';
+    }
 
     static void CheckActorPlayback(const std::filesystem::path& directory) {
         MotionQueue player(directory);
@@ -622,6 +690,7 @@ struct TitleEffectTests {
         CheckAdditional(effects,motions);
         CheckPortCues(directory);
         CheckPortStops(directory);
+        CheckGiftPlayback(directory);
         CheckCardPreview(effects);
         CheckChannels(effects);
         check(audio::Win32Player::UsesNullOutput() && !audio::Win32Player::DeviceCount() &&
