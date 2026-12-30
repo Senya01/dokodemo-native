@@ -4659,3 +4659,7 @@ A fresh Robo keeps three matching words after the lesson series. With the dictio
 ## Gift wheel audio
 
 The effects check runs 50 spins across five companions, two seats and five settings. It compares the submitted samples with the dry notes. There are 4,250 clicks and 50 results, including 860 muted voice starts. The test uses no output device.
+
+## The final cue before a room becomes empty
+
+The last live update may submit a sound. Once the resident leaves, the previous motion stops advancing. The room no longer submits its cached cue on every empty update. The test follows the live cue, 31 empty updates with music and the first sound of the restricted menu.

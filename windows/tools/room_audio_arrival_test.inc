@@ -190,6 +190,53 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             check(visited && !boot.RoomBag().visible && !boot.RoomConversation().running &&
                   activity.actor_wait_released && starts == 3 && preloads == 3 && generation == 9 &&
                   confirms == 1 && bag_cues == 8 && music.Playing(), "Incomplete room audio return");
+            if (rotation == RotationCase::expiry) {
+                // Same seed as the busy deadline. Toro's ASC 344 releases
+                // the caller but clip 110 keeps looping (24 updates + seek).
+                check(activity.started_command == 344 && day == 10, "Missing expiry motion");
+                frame();
+                frame(0x20);
+                check(boot.RoomTeaching().menu_open, "Cannot hold the room for expiry");
+                // Simulate resuming with this menu open after fourteen days.
+                // The controller postpones music and the menu holds day registration.
+                calendar[6] = 2027; calendar[5] = 1; calendar[4] = 11;
+                boot.SetUpdateCalendar(calendar);
+                await([&] { return !boot.RoomActivity().remaining_ticks; }, "No pending calendar turn");
+                const auto pulse = [&] {
+                    const auto& cues = boot.RoomEffects();
+                    return cues.size() == 1 && cues[0].bank == 0 && cues[0].group == 4 &&
+                           cues[0].sequence == 4 && cues[0].volume == 5 && cues[0].scaled;
+                };
+                await(pulse, "Missing Toro motion cue before departure");
+                // Cross starts a ten-update close. The next pulse must land
+                // on the final menu update, immediately before RegisterDay.
+                rest(14);
+                frame(0x4000);
+                rest(9);
+                const auto before = room_voices;
+                frame();
+                check(!boot.RoomTeaching().menu_open && pulse() && room_voices == before + 1,
+                      "Lost final live Toro cue");
+                const auto last = room_voices;
+                frame();
+                const auto& events = boot.DepartureEvents();
+                check(std::any_of(events.begin(), events.end(), [](const auto& event) {
+                    return std::string_view(event.name) == "departed-room";
+                }), "Expired stay did not enter the empty room");
+                for (unsigned i = 0; i <= 30; ++i) {
+                    if (i) frame();
+                    check(boot.RoomEffects().empty() && room_voices == last && music.playing_bank_ == day,
+                          "Departed actor replayed a cue or interrupted music");
+                }
+                frame(0x20);
+                const auto& menu = boot.RoomEffects();
+                check(boot.RoomTeaching().menu_open && menu.size() == 1 && menu[0].bank == 5 &&
+                      menu[0].group == 0 && menu[0].sequence == 13 && !menu[0].scaled &&
+                      menu[0].volume == 128 && room_voices == last + 1,
+                      "Restricted menu lost its own opening cue");
+                std::cout << "Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music " << day << '\n';
+                return;
+            }
             const auto prefix=rotation==RotationCase::invitation?"Invitation ":"";
             std::cout << prefix << "Audio arrival banks " << day << " 2 " << day << " starts " << starts
                       << " music_queues " << generation << " editor_voices " << editor

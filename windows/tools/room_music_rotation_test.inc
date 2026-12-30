@@ -11,12 +11,14 @@
 
         // Independent local calendar input. The first idle pause expires just
         // before the next deadline, so an invitation owns the room controls.
-        auto invited = std::make_unique<BootToDisplay>();
-        const std::array<std::uint8_t,16> date{0xea,0x07,12,0,28,0,17,0,13,0,6};
-        check(invited->Initialize() && invited->InitializeClock(date,1798477986u) &&
-              invited->MountDataArchive(game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
-              invited->PrepareTitle(), "Cannot start the independent rotation scene");
-        Natural(session, *invited, directory, reference, RotationCase::invitation);
+        for (const auto scenario : {RotationCase::invitation, RotationCase::expiry}) {
+            auto invited = std::make_unique<BootToDisplay>();
+            const std::array<std::uint8_t,16> date{0xea,0x07,12,0,28,0,17,0,13,0,6};
+            check(invited->Initialize() && invited->InitializeClock(date,1798477986u) &&
+                  invited->MountDataArchive(game / "assets/iso/PSP_GAME/USRDIR/data/DATA.BP") &&
+                  invited->PrepareTitle(), "Cannot start the independent rotation scene");
+            Natural(session, *invited, directory, reference, scenario);
+        }
     }
 
     static void Rotation(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,

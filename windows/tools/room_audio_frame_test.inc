@@ -108,7 +108,7 @@ struct RoomAudioFrameTests {
         }
     }
 
-    enum class RotationCase { none, menu, invitation };
+    enum class RotationCase { none, menu, invitation, expiry };
     static void Arrival(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects, const TitleEffects& reference,
                         audio::ScopedNullClock& clock, unsigned display, unsigned release, RotationCase rotation);
 

@@ -1854,7 +1854,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (const auto value = actor.game28_write())
         activity_flag = *value != 0;
     if (!switching && radius == std::hypot(240.5f, 136.5f)) {
-        effects.insert(effects.end(), actor.sounds().begin(), actor.sounds().end());
+        // A departed actor no longer advances to clear its last frame's cues.
+        if (!actor_departed)
+            effects.insert(effects.end(), actor.sounds().begin(), actor.sounds().end());
         if (secondary_visible)
             effects.insert(effects.end(), secondary_actor->sounds().begin(), secondary_actor->sounds().end());
     }
