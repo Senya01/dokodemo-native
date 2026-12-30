@@ -106,6 +106,7 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
         const auto state=room.conversation_snapshot();
         if(state.boundary_pc) throw std::runtime_error("Gift boundary "+std::to_string(state.boundary_pc));
         if(state.serial==previous) continue;
+        Require(state.serial==previous+1 && !state.argument,"A second action interrupted delivery");
         if(state.message_revealed && !state.message.empty() && state.message_pc!=last) {
             last=state.message_pc;
             const auto& lines=expected.panels;
@@ -151,7 +152,13 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
             answered=true;
             if(last==expected.prompt) {
                 Require(!answered_choice && state.option_count==2,"Unexpected number of present choices");
-                if(choice==2) {game.Step(0x40);game.Step();}
+                if(choice==2) {
+                    // The departure was at minute zero. Expire every 5–10
+                    // minute trip while the two speakers still own the gift.
+                    Require(!homes,"Gift returned before its choice");
+                    game.calendar[2]=11;
+                    game.Step(0x40);game.Step();
+                }
                 answered_choice=true;
             }
             game.Step(0x2000);
@@ -231,11 +238,14 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
     Require(before==19 && scene==int(expected.scene),"Expected the starting place one contact before the counter threshold");
     if(choice) {
         const auto activity=run->room.activity_snapshot().serial;
+        const auto serial=run->room.conversation_snapshot().serial;
         AwayDelivery(*run,choice,game,actor);
         run->Until([&]{
             const auto next=run->room.activity_snapshot();
             return !next.inputs.scene && next.serial>activity && next.started_command;
         },"Missing home activity after delivery",6400);
+        Require(run->room.conversation_snapshot().serial==serial+1,
+                "The expired trip started a second return after delivery");
     } else {
         // The timer is checked before credit for the next conversation.
         run->Contact();
@@ -244,11 +254,41 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
         Require(run->room.conversation_snapshot().topic_pc==expected.entry &&
                 run->room.activity_snapshot().inputs.scene==int(expected.scene),"Cancelled lesson did not remain at the destination");
         const auto prev=run->room.activity_snapshot().serial;
-        run->OpenMenu();run->Key(0x40);run->Key(0x2000);
+        const auto prior=run->room.conversation_snapshot().serial;
+        if(controlled) {
+            // Contact finishes in an idle pause. Let the trip expire
+            // under the menu before choosing or cancelling an action.
+            Require(run->room.activity_snapshot().remaining_ticks>3,"No pause after gift cancellation");
+            run->Step(0x20);
+            run->calendar[2]=11; // All departures here were at minute zero.
+            run->Rest(64); // The longest ambient pause is 60 updates.
+            Require(run->room.teaching_snapshot().menu_open &&
+                    !run->room.activity_snapshot().remaining_ticks &&
+                    run->room.conversation_snapshot().serial==prior,"Menu lost the expired trip");
+            if(actor) {
+                run->Key(0x40);
+                Require(run->room.teaching_snapshot().menu_cursor==2,"Missing return row");
+                run->Key(0x2000); // Accept the manual action despite the pending timer.
+            } else {
+                run->Key(0x10);run->Key(0x2000);run->Rest(30);run->Key(0x40);
+                const auto menu=run->room.teaching_snapshot();
+                Require(menu.menu_cursor==6 && menu.menu_column==1,"Missing System save row");
+                run->Key(0x4000);run->Step(0x4000);
+                run->Until([&]{return run->room.room_controller_free();},"System did not release controls",24);
+                run->Step(0x20); // Fresh Right on the return's first update.
+            }
+            const auto trip=run->room.conversation_snapshot();
+            Require(!run->room.teaching_snapshot().menu_open && trip.serial==prior+1 &&
+                    trip.running && trip.argument==4 && !run->saves,
+                    "Lost the selected return or reopened the away menu");
+        } else {
+            run->OpenMenu();run->Key(0x40);run->Key(0x2000);
+        }
         run->Until([&]{
             const auto next=run->room.activity_snapshot();
             return !next.inputs.scene && next.serial>prev && next.started_command;
-        },"Missing manual return after cancellation",6400);
+        },"Missing return after cancellation",6400);
+        Require(run->room.conversation_snapshot().serial==prior+1,"Duplicate return after cancellation");
     }
     const auto activity=*run->room.activity_snapshot().started_command;
     run->Save();

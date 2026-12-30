@@ -4791,3 +4791,7 @@ The music rotation scenario holds Right through an invitation that starts on the
 ## The minute of a roof gift decision
 
 A conversation can cross a minute boundary before the partner declines the previous topic. The gift test now samples the current minute once to check both waiting periods and restart the timer. Adjacent runs compare a steady clock and a minute change on the same itinerary.
+
+## A missed deadline during delivery
+
+A gift can be pending when the player is due home. The delivery path must finish and start a home activity. When the player cancels, an explicit return or the end of the System menu must not allow a second trip home.
