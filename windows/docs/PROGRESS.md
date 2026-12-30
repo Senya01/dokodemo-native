@@ -4161,3 +4161,7 @@ In the festival scene the camera could stop before the companion reached the las
 ## Wide view and dialogue return
 
 An off-axis rendering of the two wide views showed 63 pixels beyond the last column at the festival and 28 at the stores, all on the rabbit. Reusing the close margin still lost one pixel. Wide framing now allows 544 world units and the view adjusts gradually as a conversation ends. This Windows adjustment leaves the original track, timing and scene boundaries in place. The ten wide endpoint renders now end at column 473 or earlier. All ten follow renders still match the prior fix byte for byte. The first combined test request stopped before execution because it lacked two helper targets. Building both helpers allowed the five scene checks, five delivery checks and the out-and-back test to pass.
+
+## Checking past the right edge
+
+Each companion walks to the stalls in scene 13 and the shops in scene 17. At the endpoint the test shifts the projection by 144 pixels, preserving depth. Comparing the same view with and without the actor detects pixels that would fall outside the normal viewport. The 20 samples cover two views, two poses per companion and five companions. Their last occupied columns were 412 to 474 with a 480 pixel viewport. This checks those specific poses with daytime lighting. It does not certify every animation frame.

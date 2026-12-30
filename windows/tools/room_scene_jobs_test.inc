@@ -217,6 +217,46 @@ struct ActivityCameras {
     bool away=false;
     unsigned plays=0,updates=0,west=0,east=0,far_west=0,far_east=0;
     float low=10000.f,high=-10000.f;
+    const OutingScene* model=nullptr;
+    unsigned command=0, endpoint=0;
+    bool inspected=false;
+
+    void CheckEndpoint(const ColdRoomActor& actor,const RoomCameraState& shot,const char* name) const {
+        // Inspect pixels beyond the actual right edge. Translating clip X by
+        // -0.6 W moves the same projection 144 pixels left on a 480 px screen.
+        auto matrix=RoomCamera(shot.ViewX(),shot.z,shot.fov);
+        matrix[4]-=.6f;
+        matrix[12]-=.6f*matrix[15];
+        auto draw=[&](bool with_actor) {
+            auto scene=*model;
+            RoomLighting light;
+            RoomDrawQueue layers;
+            std::vector<std::uint8_t> v(2*1024*1024);
+            Check(scene.PrepareFrame(1,11*216000,light),"Missing frame lighting");
+            light.queue=&layers;
+            Check(scene.Draw(matrix,v,0,light),"Missing frame scene");
+            if(with_actor) Check(actor.Draw(matrix,v,0,&light),"Missing frame actor");
+            Check(layers.Draw(v,0,nullptr),"Unfinished layers");
+            return v;
+        };
+        const auto scene=draw(false);
+        const auto pixels=draw(true);
+        unsigned count=0,left=624,right=0,top=272,bottom=0;
+        for(unsigned v=0;v<272;++v)for(unsigned u=0;u<480;++u) {
+            const unsigned p=4*(u+512*v);
+            if(std::equal(scene.data()+p,scene.data()+p+3,pixels.data()+p)) continue;
+            ++count;
+            left=std::min(left,u+144);
+            right=std::max(right,u+144);
+            top=std::min(top,v);
+            bottom=std::max(bottom,v);
+        }
+        Check(count>1000 && left>144 && right<479 && top>0 && bottom<271,
+              "Actor reached the edge of the destination view");
+        std::cout<<"Walk extent "<<endpoint<<' '<<command<<' '<<name<<' '<<count<<' '
+                 <<left<<' '<<right<<' '<<top<<' '<<bottom<<'\n';
+    }
+
     void Begin(bool outside) {
         ++plays;
         away=outside;
@@ -255,6 +295,13 @@ struct ActivityCameras {
               "Activity framing lost its margin");
         Check(std::abs(std::abs(follow.ViewX()-zoom)-std::max(0.f,distance+480.f-span))<.002f,
               "Activity framing changed more than needed");
+        if(!inspected && model &&
+           ((endpoint==13 && command==839 && x==4450.f && y==500.f) ||
+            (endpoint==17 && command==956 && x==4100.f && y==-200.f))) {
+            CheckEndpoint(actor,wide,"wide");
+            CheckEndpoint(actor,follow,"follow");
+            inspected=true;
+        }
         ++updates;
         west+=x < -limit;
         east+=x > limit;
@@ -414,6 +461,7 @@ struct Approaches {
             }
             Check(bool(command),"No matching mood draw");
             unsigned ready=0;
+            cameras.command=*command;
             cameras.Begin(row[0]!=0);
             auto ending=Play(std::move(trial),separate?row[1]:*command,30,&ready,&cameras);
             std::string approach;
@@ -600,9 +648,14 @@ void Verify(const std::filesystem::path& game,unsigned species) {
         Check(v.actor.AdoptScene(scene,OutingScene::Supports(scene)?&model.Placement():nullptr),"Missing scene placement");
         Check(v.actor.source_field50()==1 && v.actor.source_field58()==0,"Unexpected initial activity state");
         Approaches routes;
+        if(scene==13||scene==17) {
+            routes.cameras.endpoint=scene;
+            routes.cameras.model=&model;
+        }
         routes.Load(directory,scene);
         Walk(rows,selector,rng,species,scene,v,totals,routes);
         routes.Report(scene);
+        if(scene==13||scene==17) Check(routes.cameras.inspected,"No actor at the end of the walk");
         Check(routes.rows*(scene?3u:1u)==routes.inside+routes.direct+routes.blocked,"Incomplete approach checks");
         std::cout<<"Approach actor "<<species<<" scene "<<scene<<" rows "<<routes.rows
                  <<" inside "<<routes.inside<<" direct "<<routes.direct<<" detour "<<routes.blocked
