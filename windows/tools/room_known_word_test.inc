@@ -801,6 +801,77 @@ void ExhaustTrait(const gameplay::RoomTalkState& original,const gameplay::ColdRo
              <<" answers "<<accepted<<" draws "<<intervals<<" contacts "<<gaps<<" retry 1\n";
 }
 
+// The evening question needs a learned joke. After either menu answer
+// the script can repeat it or choose one of three other lines.
+void KaeruJoke(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+               const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+               ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& words=talk.vocabulary();
+    Check(!words.CountMatches(0x8e00),"Unexpected starting joke");
+    const Answers lesson{15,1};
+    capacity_test::Lesson(talk,state->body,font,0,163,false,16,&lesson);
+    words.BeginConversation();
+    Check(words.FieldInt(163,7)==32768 && words.FieldInt(163,8)==2 &&
+          words.CountMatches(0x8e00)==1 && words.MatchesPredicate(163,0x8e00),
+          "Kaeru did not learn an eligible joke");
+
+    constexpr unsigned topic=0x5f049, hour=19;
+    talk.SetRoomDay(2);
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+        {2026,11,20,hour,0})));
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::kaeru)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,5,"Kaeru evening joke");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<128 && choice.topic_pc!=topic;++n) {
+        auto available=events;
+        choice=available.SelectCatalogTopic(100+hour/3,false,draws);
+    }
+    Check(choice.topic_pc==topic && choice.selected_row==82,"Wrong Kaeru joke row");
+
+    constexpr unsigned lines[]{0x5f127,0x5f140,0x5f15b,0x5f187};
+    for(unsigned answer:{0u,1u}) for(unsigned variant=0;variant<4;++variant) for(unsigned ending:{0u,1u}) {
+        auto replay=std::make_unique<gameplay::RoomTalkState>(talk);
+        const auto trace=talk_sweep::Track(*replay,true);
+        Counts result;
+        TopicProbe visit;
+        visit.draws[0x92a4]={1,0,0,talk_sweep::Kind::lookup};
+        visit.draws[0x5f122]={2,unsigned(!variant)};
+        if(variant) visit.draws[0x5f137]={3,variant-1};
+        visit.draws[0x5f1cb]={2,ending};
+        Paths path{Draws::zero,false,true};
+        RunPath(std::move(*replay),state->body,font,4,0,0,topic,path,{answer},result,&choice,nullptr,&visit);
+        Check(result.direct==1 && result.accepted==1 && result.alternate==answer &&
+              visit.options.size()==1 && visit.options.front().size()==2 &&
+              PromptReturns(*trace,4,1,false)==Answers{0x5f094} &&
+              std::all_of(visit.draws.begin(),visit.draws.end(),[](const auto& pair) {
+                  return pair.second.used==1;
+              }),"Kaeru skipped the joke lookup, answer or draw");
+        for(unsigned pc:lines)
+            Check(visit.messages.count(pc)==unsigned(pc==lines[variant]),"Wrong Kaeru joke line");
+        if(!variant) {
+            const auto& uses=visit.operands.at(0x5f127);
+            Check(uses.size()==1 && uses[0].row==163 && uses[0].local==1 && uses[0].field==1 &&
+                  uses[0].control_pc==0x5f12a &&
+                  visit.messages.at(0x5f127).substr(uses[0].offset,uses[0].length)==words.FieldText(163,1),
+                  "Kaeru repeated a different joke");
+        }
+        unsigned arm=0;
+        for(const auto& step:trace->program)
+            if(step.site==0x5f138 && step.opcode==0x13) arm=step.arm;
+        Check(arm==variant && visit.messages.count(0x5f236)==ending &&
+              visit.messages.count(0x5f2e4)==1-ending &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x5f306 && step.opcode==0x31;
+              }),"Wrong Kaeru joke switch, ending or return");
+        RecordProgram(seen,*trace);
+    }
+}
+
 // Kaeru 1D703 looks for a card received from a peer. A name from a
 // local introduction can occupy the same row without meeting CT49E3.
 void KaeruStory(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,

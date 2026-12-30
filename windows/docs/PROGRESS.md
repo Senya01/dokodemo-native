@@ -4995,3 +4995,7 @@ After a food lesson, the test enters the noon selector and chooses the second op
 ## Inu’s question about blood type
 
 Sixteen controlled conversations cover the four choices in the profile editor and both answers at each prompt. The test checks both words on the longer path and follows the return. The combined traces reach 196 of 201 commands in procedure 1182. The switch default is outside the profile editor’s four choices.
+
+## A joke for Kaeru in the evening
+
+Sixteen controlled visits combine two menu answers, four responses and two endings. The test checks the spelling chosen by the game and the return to the caller. These visits cover 134 commands in procedure 1324. Together with the early return in the existing runs they cover all 137.
