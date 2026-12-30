@@ -4875,3 +4875,7 @@ The wall clock now decides when to pick a song. Once picked, the prepared bank a
 ## Manual trips and invitation prompts
 
 The recorder once assigned rows 19 and 50 to the preceding places. These two manual entries lead to scenes 4 and 9 and have no invitation. The return and location checks now accept a valid manual choice for the right companion and reject two visits to one scene reported as different scenes. Invitations use their own pool. Rechecking 40 earlier travel results kept their measurements unchanged.
+
+## Dawn through the home window
+
+The lamp now adds indoor lights while the seasonal track still controls the window. In matched June room frames with Toro walking past the television, 03:20 and 04:50 used to be identical. The change between those times now covers 2,091 pixels in the window. The separate 05:20 control was byte-identical across builds. These Windows frames use an in-memory calendar and the ordinary actor and camera.

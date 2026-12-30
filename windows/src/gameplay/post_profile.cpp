@@ -2274,10 +2274,7 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         view=RoomCamera(eye[0],eye[2],fov,-eye[1]);
         actor.SetPresentationPose(roulette_gui->speaker_pose());
     }
-    const unsigned seasonal_clip = actor.light_on() ? 11 : 4 + season;
-    const auto time = actor.light_on() ? lamp_time : light_time;
-    std::vector<std::pair<unsigned, std::uint32_t>> clips{{seasonal_clip, time}};
-    room_objects.Append(clips);
+    const auto clips = room_objects.HomeClips(season,light_time,actor.light_on(),lamp_time);
     if (!scene && scene_models.bound()) scene_models.UpdateClocks(clock);
     RoomLighting lighting;
     RoomDrawQueue layers;

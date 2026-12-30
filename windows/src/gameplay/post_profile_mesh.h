@@ -127,6 +127,15 @@ public:
     RoomObjectMotions();
     void Select(unsigned value);
     void Append(std::vector<std::pair<unsigned,std::uint32_t>>& clips) const;
+    std::vector<std::pair<unsigned,std::uint32_t>> HomeClips(
+            unsigned season,std::uint32_t light_time,bool lamp_on,std::uint32_t lamp_time) const {
+        // The seasonal track also animates the window. LIGHT_ON only
+        // overrides the ambient and indoor lights. Object controls follow both.
+        std::vector<std::pair<unsigned,std::uint32_t>> clips{{4+season,light_time}};
+        if (lamp_on) clips.emplace_back(11,lamp_time);
+        Append(clips);
+        return clips;
+    }
     void Advance(const RoomMesh& background);
 private:
     struct Motion { unsigned clip=0; std::uint32_t time=0; bool selected=false; };

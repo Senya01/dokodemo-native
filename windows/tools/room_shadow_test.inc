@@ -254,6 +254,42 @@ void CheckHomeBackground(RoomMesh& room, const std::vector<std::pair<unsigned,ui
     std::cout<<"Queued home comparisons=20 states=5 pages=2\n";
     std::cout<<"Background frames="<<frames<<" pages=2 bytes="<<input.size()<<"\n";
 }
+void CheckLampWindow(const RoomMesh& room) {
+    constexpr unsigned season=RoomSolarSeason(6,19);
+    Require(season==6 && RoomPeriod(season,3,20)==0 && RoomPeriod(season,4,50)==0,
+            "Expected both samples in the lamp-on period");
+    RoomObjectMotions objects;
+    objects.Select(0); // Keep the TV and its own light at a fixed sample.
+    for (unsigned i=0;i<18;++i) objects.Advance(room);
+    const auto lamp_time=room.Duration(11);
+    std::vector<std::pair<unsigned,uint32_t>> lamp{{11,lamp_time}};
+    objects.Append(lamp);
+    const auto indoor=room.Lighting(lamp);
+    const auto view=RoomCamera(-950.f,980.f,30.f);
+    std::shared_ptr<RoomMesh::BackgroundCache> cache;
+    const auto sample=[&](unsigned minute,size_t page) {
+        const auto ticks=minute*3600u;
+        const auto active=objects.HomeClips(season,ticks,true,lamp_time);
+        auto rig=room.Lighting(active);
+        solar_checks::CheckLights(rig,indoor);
+        RoomDrawQueue layers;
+        rig.queue=&layers;
+        std::vector<uint8_t> vram(2*1024*1024);
+        Require(room.DrawBackground(active,view,vram,page,rig,cache),"Lamp backdrop draw failed");
+        const auto count=layers.batches.size();
+        Require(layers.Draw(vram,page,nullptr,4) && layers.batches.empty(),"Lamp layers not drawn");
+        return std::make_pair(count,Visible(vram,page).hash);
+    };
+    const auto night=sample(200,0),dawn=sample(290,surface);
+    // Seasonal track 10 fades node 159 and its star child 167 out by 04:40.
+    Require(night.first==dawn.first+2 && night.second!=dawn.second,
+            "Indoor lamp left the outside view stuck at night");
+    std::vector<std::pair<unsigned,uint32_t>> unlit{{4+season,290*3600u}};
+    objects.Append(unlit);
+    Require(objects.HomeClips(season,290*3600u,false,lamp_time)==unlit,
+            "Turning the lamp off changed the seasonal or TV controls");
+}
+
 int RoomShadowTests(const std::filesystem::path& game) {
     CheckShadowPlane();
     RoomMesh room;
@@ -264,6 +300,7 @@ int RoomShadowTests(const std::filesystem::path& game) {
     const unsigned tick = 11 * 216000 + 32 * 3600;
     const std::vector<std::pair<unsigned,uint32_t>> clips{{4+season,tick},{1,0},{0,0}};
     CheckHomeBackground(room,clips);
+    CheckLampWindow(room);
     RoomShadows shadows;
     for (unsigned id = 0; id < 5; ++id) {
         ColdRoomActor actor;
