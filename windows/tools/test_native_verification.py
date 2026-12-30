@@ -2472,7 +2472,10 @@ class JournalTests(unittest.TestCase):
         name = "game-shiritori-cues"
         paired = ("Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=4+4, "
                   "5 actor banks, 5 SE levels, null queues\n")
-        output = (f"DOKODEMO_NULL_PCM_V1\n{paired}Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
+        from native_verification import check_shiritori_audio
+        pcm = "".join(f"Shiritori audio {side} actor 0 words 5 seats 10 word_frames 76249 seat_frames 22372\n"
+                      for side in ("room", "left", "right"))
+        output = (f"DOKODEMO_NULL_PCM_V1\n{pcm}{paired}Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
                   "paired 31/62 words scores 33+31/62+64, two late replays rejected, "
                   "five invalid replies, pass retries, disconnect, null SE")
         self.assertEqual(measurements(name, output)["cancel_counts"], 1)
@@ -2481,6 +2484,22 @@ class JournalTests(unittest.TestCase):
         counts = measurements(name, output)
         self.assertEqual((counts["first_home"], counts["first_guest"]), (33, 31))
         self.assertEqual((counts["second_home"], counts["second_guest"]), (62, 64))
+        self.assertEqual((counts["loss_room_words"], counts["loss_left_words"],
+                          counts["loss_right_words"], counts["loss_seat_ends"]), (5, 5, 5, 30))
+        for old, new in ((pcm, ""), (pcm, pcm + pcm), ("audio right", "audio left"),
+                         ("actor 0", "actor 1"), ("words 5", "words 4"), ("seats 10", "seats 9"),
+                         ("76249", "73162"), ("22372", "22371")):
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                measurements(name, output.replace(old, new, 1))
+        record = dict(state="passed", programs=["post-profile-tests.exe"], scripts=[], observations=counts)
+        check_shiritori_audio({name: record})
+        legacy = {k: v for k, v in counts.items() if not k.startswith("loss_")}
+        check_shiritori_audio({name: dict(record, observations=legacy)}, current=False)
+        for changes in (dict(observations=legacy), dict(programs=["different.exe"]),
+                        dict(observations=dict(counts, loss_left_words=0)),
+                        dict(observations=dict(counts, loss_word_frames=73162))):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check_shiritori_audio({name: dict(record, **changes)})
         with self.assertRaises(ValueError):
             measurements(name, output.replace(paired, ""))
         for part in ("DOKODEMO_NULL_PCM_V1", "3/2", "2/1", "wait 30", "31/62", "33+31", "62+64", "two",

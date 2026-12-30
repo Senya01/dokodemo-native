@@ -5143,7 +5143,9 @@ def measurements(name, output):
                 "accepted_words": moves, "winning_points": moves + 2, "other_points": moves,
                 "scored_slots": 2, "cold_awards": 2 if paired else 0, "no_award_cases": 4 if paired else 0}
     if name == "game-shiritori-cues":
-        require(output.strip() == "DOKODEMO_NULL_PCM_V1\n"
+        pcm = "".join(f"Shiritori audio {route} actor 0 words 5 seats 10 word_frames 76249 seat_frames 22372\n"
+                      for route in ("room", "left", "right"))
+        require(output.strip() == "DOKODEMO_NULL_PCM_V1\n" + pcm +
                 "Shiritori paired rooms GAME76 actor 4/10=2+2, GAME77 SYS 0/6=2+2, packets=4+4, "
                 "5 actor banks, 5 SE levels, null queues\n"
                 "Shiritori GAME49 loss slot/count 3/2, cancel 2/1, reply wait 30, "
@@ -5154,7 +5156,9 @@ def measurements(name, output):
                 "first_length": 31, "second_length": 62, "late_replays": 2, "invalid_replies": 5,
                 "first_home": 33, "first_guest": 31, "second_home": 62, "second_guest": 64,
                 "paired_rooms": 2, "elimination_requests_per_room": 2, "seat_changes_per_room": 2,
-                "packets_per_room": 4, "actor_banks": 5, "se_levels": 5}
+                "packets_per_room": 4, "actor_banks": 5, "se_levels": 5,
+                "loss_room_words": 5, "loss_left_words": 5, "loss_right_words": 5,
+                "loss_seat_ends": 30, "loss_word_frames": 76249, "loss_seat_frames": 22372}
     if name == "game-peer-mail":
         # A receipt is only useful together with both independently
         # reopened notebooks after every step. Never publish card data.

@@ -2,7 +2,8 @@
 // setting. A room loss includes the preceding GAME70 word sound. The isolated
 // two-request component check has no word. The null clock keeps the calls
 // simultaneous and does not advance between queue inspections.
-static void Shiritori(const std::filesystem::path& directory,const std::vector<RoomSound>& batch,unsigned actor) {
+static void Shiritori(const std::filesystem::path& directory,const std::vector<RoomSound>& batch,unsigned actor,
+                      const char* route=nullptr) {
     const auto check=[](bool ok,const char* message) {
         if (!ok) throw std::runtime_error(message);
     };
@@ -23,6 +24,18 @@ static void Shiritori(const std::filesystem::path& directory,const std::vector<R
         check(batch[i].bank==bank && batch[i].group==group && batch[i].sequence==sequence &&
               batch[i].volume==128 && !batch[i].scaled,"Unexpected CComCap seat request");
 
+    // The GAME70 word and both GAME76 elimination voices share a start.
+    // The word continues after both seats stop and ends in a silent wait.
+    constexpr auto& word=port_pcm_references[0];
+    static_assert(word.seq==1);
+    std::vector<std::uint64_t> boundaries{end};
+    if (first) {
+        check(route && batch[0].volume==128 && !batch[0].scaled,"Wrong word request");
+        for (auto frame:{word.second_start,word.first_end,word.second_end,word.frames})
+            boundaries.push_back((1000000ull*frame+44099)/44100);
+        std::sort(boundaries.begin(),boundaries.end());
+    }
+    unsigned words=0,seats=0;
     constexpr unsigned gains[]{0,15,45,70,105};
     audio::ScopedNullClock clock;
     TitleEffects effects(directory);
@@ -35,12 +48,24 @@ static void Shiritori(const std::filesystem::path& directory,const std::vector<R
             check(effects.Play(sound) && effects.Error().empty(),"CComCap batch rejected by the native player");
         check(effects.menu_.size()==batch.size() && !effects.CharacterVoicePlaying(),
               "A simultaneous CComCap request was lost or stole the character voice");
+        std::vector<audio::NullQueueSnapshot> submitted;
+        for (const auto& voice:effects.menu_) submitted.push_back(voice->InspectNullQueue().value());
+        if (first) {
+            const auto& voice=submitted.front();
+            check(voice.playing && !voice.cursor_frame && !voice.elapsed_frames &&
+                  voice.generation==setting+1,"Concurrent Shiritori word did not start");
+            const auto& clip=voice.clip;
+            check(clip && clip->channels==2 && clip->sample_rate==44100 && clip->FrameCount()==word.frames &&
+                  core::sha256_hex(reinterpret_cast<const std::uint8_t*>(clip->samples.data()),
+                                   clip->samples.size()*2)==word.stereo[setting],
+                  "Concurrent Shiritori word differs from the original two ports");
+        }
         const auto& dry=effects.room_notes_.at({bank,group,sequence}).value();
         check(dry.rate==rate && dry.level==level && dry.samples.size()==frames,
               "CComCap key differs from the original dry note");
         const int volume=int((level*gains[setting]/128)*2896/4096);
         for (auto i=first;i<batch.size();++i) {
-            const auto state=effects.menu_[i]->InspectNullQueue().value();
+            const auto& state=submitted[i];
             check(state.playing && !state.paused && !state.loop && !state.cursor_frame &&
                   state.generation==setting+1 && state.clip && state.clip->channels==2 &&
                   state.clip->sample_rate==rate && state.clip->FrameCount()==frames,
@@ -54,15 +79,27 @@ static void Shiritori(const std::filesystem::path& directory,const std::vector<R
             }
             check(nonzero==(setting!=0),"Wrong CComCap zero-gain behavior");
         }
-        for (auto us:{end-1,end}) {
+        for (auto boundary:boundaries) for (auto us:{boundary-1,boundary}) {
             check(clock.SetMicroseconds(start+us),"CComCap clock reversed");
-            for (auto i=first;i<batch.size();++i) {
+            for (unsigned i=0;i<batch.size();++i) {
                 const auto state=effects.menu_[i]->InspectNullQueue().value();
-                check(state.playing==(us<end) && state.cursor_frame==(us<end ? frames-1 : frames),
-                      "CComCap one-shot stopped on the wrong sample");
+                const auto length=i<first ? word.frames : frames;
+                const auto hz=i<first ? 44100u : rate;
+                const auto cursor=std::min<std::uint64_t>(length,us*hz/1000000);
+                check(state.clip==submitted[i].clip && state.generation==setting+1 && !state.loop &&
+                      !state.paused && !state.device_unavailable && state.volume==1.f &&
+                      state.playing==(cursor<length) && state.cursor_frame==cursor &&
+                      state.elapsed_frames==cursor,"CComCap voice replaced or ended on the wrong sample");
             }
+        }
+        if (first) {
+            ++words;
+            seats+=unsigned(batch.size())-first;
         }
         // Both GAME70 port timelines are bounded at two seconds.
         check(clock.SetMicroseconds(start+2000001),"CComCap could not retire the previous batch");
     }
+    if (first)
+        std::cout<<"Shiritori audio "<<route<<" actor "<<actor<<" words "<<words<<" seats "<<seats
+                 <<" word_frames "<<word.frames<<" seat_frames "<<frames<<'\n';
 }

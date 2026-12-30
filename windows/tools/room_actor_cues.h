@@ -8,6 +8,27 @@
 
 namespace dokodemo::gameplay {
 
+// Independent room_cap_audio_reference.py PCM for both the standalone
+// port sweep and the three simultaneous requests from a Shiritori loss.
+struct PortPcmReference {
+    unsigned seq, second_start, first_end, second_end, frames;
+    const char* stereo[5];
+};
+inline constexpr PortPcmReference port_pcm_references[] = {
+    {1,3925,70075,73162,76249,{
+        "78da1e5582f2533831a0de56b1b85928c471260ea0d93eb9b7f9658e5e32e2f8",
+        "f329208ca3be20acf6457c51af1a9c1c1014527c2bc8016a2fac04e5f27c619f",
+        "94a298eb0cef5c90d03f78ed9a53967b242384978094a9339b273e8b9198c5c0",
+        "f0c351c8c08ef2ac294691aa0f5d174845a58acba82f39a782eb24da1d8fed18",
+        "3fd871cdcb6a2b660f2840376fab2a5248c96d1d3e306d3c1af2dd6051d675b5"}},
+    {3,0,16660,33320,33320,{
+        "f3818df9fee756f412035f6667f55b2089f20853a1922e0a0d756b5dd71aec45",
+        "46ed20f16fccfbe70704151c4d5e3fc80cc9ca637eebd299715ae1ad1861978a",
+        "ca26154fda5c7650d28fa10db5eefde73e7eaff404cc13d3fdeaa07bea686e6f",
+        "63852fccdf505d47382d5aff13dcc8ed634ea74cca33a0576c94cb1e2eda927d",
+        "100ae0b8104991d543251f42df4f8f05745a4faaa959501ed9e7c24409e7dd40"}}
+};
+
 // The same traversal runs in the actor test and in the null player test.
 // The digest includes the request boundaries and actual event positions.
 // A repeated cue in another update must not disappear into a set of IDs.

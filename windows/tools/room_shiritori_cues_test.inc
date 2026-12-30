@@ -298,7 +298,7 @@ void CheckRoom(const std::filesystem::path& install,const RetailUtilityContents&
         }
         const auto batch=CheckEffects(run.room.requested_effects(),expected,&player,0,opened!=0);
         if (tick==67 || tick==98 || tick==102)
-            RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0);
+            RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0,"room");
     }
     for (unsigned i=0;i<32;++i) {
         run.Step();
@@ -365,7 +365,7 @@ void CheckPair(const std::filesystem::path& install,const RetailUtilityContents&
         if (tick==137) expected={1,eliminate,eliminate};
         const auto batch=CheckEffects(run.room.requested_effects(),expected,players[side].get());
         if (tick==67 || tick==count+30 || tick==137) {
-            RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0);
+            RoomAudioFrameTests::Shiritori(install/"assets/audio",batch,0,side ? "right" : "left");
             for (const auto& cue:batch) {
                 if (cue.group==0 && cue.sequence==change_seat) ++changes[side];
                 if (cue.group==4 && cue.sequence==eliminate) ++losses[side];

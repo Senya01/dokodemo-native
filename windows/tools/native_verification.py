@@ -4128,6 +4128,21 @@ def rotation_routes():
                 index += 1
 
 
+def check_shiritori_audio(tests, *, current=True):
+    """Three captured Toro batches, each at five levels on the null output."""
+    test = tests.get("game-shiritori-cues")
+    if not test or test["state"] != "passed":
+        return
+    found = {k: v for k, v in test.get("observations", {}).items() if k.startswith("loss_")}
+    if not current and not found:
+        return
+    expected = dict(loss_room_words=5, loss_left_words=5, loss_right_words=5,
+                    loss_seat_ends=30, loss_word_frames=76249, loss_seat_frames=22372)
+    require(test["programs"] == ["post-profile-tests.exe"] and test["scripts"] == [] and
+            found == expected and all(type(v) is int for v in found.values()),
+            "Missing or misattributed Shiritori loss PCM")
+
+
 def rotation_summary(tests, *, current=True):
     """Include actual timer transitions and the separate simultaneous queue test."""
     test = tests.get("game-music-rotation")
@@ -4207,6 +4222,7 @@ def validate_record(run, *, archived=False):
     program_summary(run["tests"], run.get("script_coverage"), archived=archived)
     actor_command_summary(run["tests"])
     cue_summary(run["tests"])
+    check_shiritori_audio(run["tests"], current=not archived)
     rotation_summary(run["tests"], current=False)
     trait_expiry(run["tests"], current=False)
     kaeru_childhood(run["tests"], current=False)

@@ -5335,3 +5335,7 @@ Kaeru keeps a procedure in the queue. The test deletes the first restaurant, tea
 ## Four answer buttons for Usagi
 
 The four-answer menu at 0x27C7F inserts a place into the last two choices. The regression obtains choices through the conversation and checks rendered glyphs for the first and last selections with one and eight kana. Its reference uses a fixed panel location.
+
+## The spoken word on a lost turn
+
+The word continues after each of the two shorter effects ends. At each of five volume levels, compare the spoken word and both effects with the source references on independent null queues. The recorder requires all three origins and the expected 76,249 and 22,372 frame lengths.

@@ -64,6 +64,8 @@
 #include <string>
 #include <vector>
 
+#include "room_actor_cues.h"
+
 using dokodemo::gameplay::PostProfile;
 
 namespace dokodemo::gameplay {
