@@ -5055,3 +5055,7 @@ Going back to a check hidden by Find or Open checks only now reveals the check a
 ## Condition totals for the visible topics
 
 The heading for With gaps used to count every condition in the game’s ordinary conversations. It now sums the visible actors. The live summary shows the same fraction on narrow screens. Topics without a branch show No conditions. The all-topics summary still distinguishes fully paired topics from conversations with no decisions.
+
+## Toro’s alternate goodbye
+
+The alternate case chooses the second response to questions three, four, six and eight. It follows the player name, the gesture and the two labels repeated in the goodbye. Together with the original ending checks it executes all 356 commands of procedure 1845. The extra case stops at the last repeated answer, before any departure write.

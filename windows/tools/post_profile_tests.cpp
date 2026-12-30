@@ -145,7 +145,7 @@ Frame Visible(const std::vector<uint8_t> &vram, std::size_t offset) {
 
 #include "roof_scene_test.inc"
 #include "room_solar_test.inc"
-// Keep the six full ending scenes separate from Inu's alternate reply probe.
+// Keep the six full ending scenes separate from the alternate reply probes.
 namespace ending_program {
 namespace gameplay = dokodemo::gameplay;
 void Check(bool ok,const char* why) { Require(ok,why); }
@@ -155,6 +155,7 @@ struct Visits {
     enum Scene : unsigned { before, departure, extension, resume, eve, last, count };
     unsigned actor;
     std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,count> rooms{};
+    std::shared_ptr<const gameplay::RoomScriptVisits> toro_reply{};
     std::shared_ptr<const gameplay::RoomScriptVisits> inu_reply{};
     // The alternate reply contributes coverage outside the six complete scenes.
     std::shared_ptr<const gameplay::RoomScriptVisits> kaeru_reply{};
@@ -178,6 +179,12 @@ struct Visits {
             RecordProgram(seen,*kaeru_reply);
             Require(seen.switches.at(0x6387e)==3,"Expected both Kaeru eve reply arms");
             std::cout<<"Kaeru eve alternate dispatches "<<kaeru_reply->program.size()<<'\n';
+        }
+        if (actor==0) {
+            Require(toro_reply && !toro_reply->program.empty(),"Missing Toro farewell reply trace");
+            RecordProgram(seen,*toro_reply);
+            for (const auto pc:{0x7cd73u,0x7ce87u,0x7d1dfu})
+                Require((seen.sites.at(pc)>>9)==3,"Missing Toro farewell decision outcome");
         }
         if (actor==3) {
             Require(inu_reply && !inu_reply->program.empty(),"Missing Inu farewell reply trace");

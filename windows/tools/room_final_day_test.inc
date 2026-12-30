@@ -1127,6 +1127,68 @@ int CheckExtendedPenultimate(const std::filesystem::path& install, const std::fi
 
 // Re-enter event 5 with the same day-23 state. Stop at the next question,
 // before the farewell changes the stay or starts the credits.
+void CheckToroFarewellReplies(const std::filesystem::path& install,
+                              const dokodemo::gameplay::RetailUtilityContents& saved,
+                              const ResumeDayRoom::Calendar& now,ending_program::Visits& visits) {
+    ResumeDayRoom probe(install,saved,now);
+    visits.toro_reply=probe.room.TraceCurrentScript(0);
+    const auto resident=saved.profile.ReadProfile();
+    const auto player=resident.player.text();
+    // The first three pairs are alternate replies. The last three lines
+    // reuse the choices at 7D1D8 and 294D via local 2 in 7CBDF.
+    constexpr unsigned lines[]{0x7cdb9,0x7cdd7,0x7cf6f,0x7cff0,0x7d21e,0x7d234,
+                               0x7d267,0x7d295,0x7d3ca};
+    unsigned keys=0, question=0, line=0;
+    bool deadline=false, motion=false;
+    std::string sixth,eighth;
+    const auto alternate=[&] { return question==3 || question==4 || question==6 || question==8; };
+    for (unsigned tick=0;tick<7900 && line<std::size(lines);++tick) {
+        const auto held=std::exchange(keys,0u);
+        probe.Step(held);
+        const auto talk=probe.room.conversation_snapshot();
+        if (held==0x40) keys=0x2000;
+        if (held==0x2000)
+            Require(talk.chosen_option==(alternate()?2:1),"Wrong Toro farewell answer");
+        for (const auto& event:probe.room.departure_events()) {
+            const std::string_view name=event.name;
+            Require(name!="farewell-cover-closed" && name!="scheduled-stay-written" &&
+                    name!="scheduled-room-return","Toro left before repeating the last reply");
+            if (name=="scheduled-room-event")
+                Require(event.values.at(0).second==5 && event.values.at(1).second==24,
+                        "Wrong Toro farewell event");
+            if (name=="scheduled-actor-command") {
+                const auto command=event.values.at(0).second;
+                if (command==48 && !deadline) {
+                    probe.calendar[2]=59;
+                    deadline=true;
+                }
+                if (question==6 && command==90 && event.values.at(1).second==0) motion=true;
+            }
+            if (name=="scheduled-room-choice") {
+                Require(talk.displayed_options.size()==2,"Missing Toro farewell options");
+                ++question;
+                if (question==6) sixth=talk.displayed_options[1];
+                if (question==8) eighth=talk.displayed_options[1];
+                keys=alternate()?0x40:0x2000;
+            }
+        }
+        if (!talk.message_revealed || talk.message_pc!=lines[line]) continue;
+        const auto contains=[&](std::string_view s) {
+            return !s.empty() && talk.message.find(s)!=std::string::npos;
+        };
+        if (talk.message_pc==0x7cf6f || talk.message_pc==0x7d267)
+            Require(contains(player),"Toro lost the current player name");
+        if (talk.message_pc==0x7d267 || talk.message_pc==0x7d295)
+            Require(motion && contains(sixth),"Toro lost the gesture or sixth reply");
+        if (talk.message_pc==0x7d3ca)
+            Require(contains(eighth),"Toro did not repeat the last selected reply");
+        ++line;
+    }
+    Require(probe.previous==23 && probe.day==24 && probe.scheduled==1 && deadline &&
+            question==8 && line==std::size(lines) && !probe.saves && !probe.room.return_to_title_requested(),
+            "Incomplete alternate Toro goodbye");
+}
+
 void CheckInuFarewellReply(const std::filesystem::path& install,
                            const dokodemo::gameplay::RetailUtilityContents& saved,
                            const ResumeDayRoom::Calendar& now,ending_program::Visits& visits) {
@@ -1198,6 +1260,7 @@ int CheckExtendedLastDay(const std::filesystem::path& install, const std::filesy
     }
     now[3]=14;
     now[2]=53;
+    if (species==0 && visits) CheckToroFarewellReplies(install,saved,now,*visits);
     if (species==3 && visits) CheckInuFarewellReply(install,saved,now,*visits);
     ResumeDayRoom run(install,saved,now);
     if(visits) visits->Start(run.room,ending_program::Visits::last);
