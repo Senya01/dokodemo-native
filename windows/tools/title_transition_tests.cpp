@@ -119,6 +119,58 @@ void check_menu_input() {
     check(!conflicts,"Select Menu button priority");
 }
 
+void check_returning_players() {
+    // Exercise the real title owner independently of the completed Toro
+    // slot used in game-readoption. Dates straddle the BCD century carry.
+    struct Saved { unsigned date; int year, month, day, sign; };
+    constexpr Saved cases[] {
+        {0x00800229,1980,2,29,11}, {0x00991231,1999,12,31,9},
+        {0x01000229,2000,2,29,11}, {0x01010321,2001,3,21,0},
+        {0x01240922,2024,9,22,5}
+    };
+    constexpr unsigned down=0x40, right=0x20, circle=0x2000;
+    for (unsigned from=0;from<5;++from) {
+        const auto& d=cases[from];
+        AcceptedProfile player{};
+        player.actor=from;
+        player.packed_birthday=d.date;
+        player.gender=1+int(from%2);
+        player.blood=int(from%4);
+        check(player.nickname.Assign("RIN") && player.player.Assign("AKI") && player.phone.Assign("123"),
+              "Returning profile text");
+        auto menu=title_controls(true);
+        menu.RestoreSavedFields(player);
+        menu.Advance(down); menu.Advance(0); menu.Advance(circle);
+        check(menu.overwrite_requested(),"Returning player has no replacement choice");
+        menu.FinishOverwrite(true);
+        for (unsigned n=0;n<100;++n) menu.Advance(0);
+        check(menu.panel()==2 && menu.interactive() && menu.selected_actor()==from && menu.actor_x(from)==0.f,
+              "30DE4 did not center the saved companion");
+        unsigned targets=0;
+        for (unsigned step=0;step<5;++step) {
+            const unsigned to=(from+step)%5;
+            auto next=menu;
+            check(next.selected_actor()==to && next.actor_x(to)==0.f,"Replacement selection");
+            next.Advance(circle);
+            for (unsigned n=0;n<300 && !next.nickname_requested();++n) next.Advance(0);
+            check(next.panel()==3 && next.nickname_requested(),"Missing replacement keyboard");
+            next.FinishNickname(true);
+            for (unsigned n=0;n<180 && !next.confirmation_requested();++n) next.Advance(0);
+            check(next.panel()==4 && next.confirmation_requested() && next.profile_present_mask()==127 &&
+                  next.active_profile_row()==0 && next.gender_value()==player.gender &&
+                  next.blood_value()==player.blood && next.year()==d.year && next.month()==d.month &&
+                  next.day()==d.day && next.zodiac()==d.sign && next.selected_actor()==to,
+                  "Replacement did not carry all saved player fields to confirmation");
+            targets |= 1u<<next.selected_actor();
+            menu.Advance(right);
+            for (unsigned n=0;n<40;++n) menu.Advance(0);
+        }
+        check(targets==31,"Missing replacement character");
+        std::cout<<"Replacement choices from "<<from<<" targets "<<targets<<" year "<<d.year
+                 <<" month "<<d.month<<" day "<<d.day<<" sign "<<d.sign<<'\n';
+    }
+}
+
 void check_carousel_input() {
     constexpr unsigned right=0x20, left=0x80, circle=0x2000, cross=0x4000;
     auto ready=title_controls(false);
@@ -474,6 +526,7 @@ int wmain(int argc, wchar_t** argv) try {
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
     if (argc==2) check_menu_input();
     if (argc==2) check_carousel_input();
+    if (argc==2) check_returning_players();
     if (argc==2) check_empty_slot_space(root);
     if (argc==2) check_editor_input(root);
     if (voices) {

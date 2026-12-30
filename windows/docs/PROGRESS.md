@@ -4457,3 +4457,9 @@ On a private copy of a completed stay the Windows form used to display the new c
 The nickname belongs to the selected companion before the keyboard opens. 31B28 keeps a nonempty nickname on the same actor. 31B48 installs the other actor's default before 31CA0, even when the editor subsequently returns Cancel at 31CD0. Returning to Select Menu reloads the stored nickname through 30E98.
 
 A controlled four-character nickname on a completed Toro slot distinguishes the two returns. The test visits Toro, Robo and Toro again, cancelling the keyboard every time. The draft lengths are 4, 3 and 2. Leaving for Select Menu and reopening the carousel restores length 4. None of these edits writes the slot. Two matched Windows runs differed on the third visit in 461 pixels, all within the nickname. After reopening at Select Menu the entire 148 by 28 text strip matches the first visit.
+
+## Returning companion choices
+
+The title controls test starts each of the five saved companions at the center of the carousel. For each one it chooses all five companions through the ordinary directional controls, makes the nickname editor return an accepted value and waits for the full form to request confirmation. All 25 routes check character, row, field mask, gender, blood type and the date with its derived sign. Inputs include the date change from 1999 to 2000 and two leap days.
+
+The inputs here are controlled profiles and editor returns. The separate completed-stay test exercises the actual keyboard, menu, slot and reload for Toro to Robo.
