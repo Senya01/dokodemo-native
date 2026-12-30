@@ -2,6 +2,7 @@
 #include "room_delivery_checks.h"
 #include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
+#include "gameplay/roof_scene.h"
 #include "gameplay/room_answer_renderer.h"
 #include "gameplay/nickname_owner.h"
 #include "gameplay/room_conversation_flow.h"
@@ -143,7 +144,58 @@ struct RoomTalkOpcodeTests {
         }
     }
 
-    static void CheckLoadedCode(const std::filesystem::path& dir, unsigned actor, unsigned length) {
+    // Compare the original script inventory sent on stdin to both native
+    // consumers before any visit changes the order, vocabulary or unlocks.
+    static void CheckSceneIndex(const RoomTalkState& talk,unsigned actor) {
+        using Kind=RoomTalkState::Kind;
+        constexpr unsigned roster[]{0x59da,0x59e2,0x59e3,0x59f3,0x59de};
+        const auto& rows=talk.global_arrays_.at(roster[actor]);
+        const auto next=[]() {
+            const int v=std::cin.get();
+            if (v<0) throw std::runtime_error("Truncated scene inventory");
+            return unsigned(v);
+        };
+        const auto word=[&]() {
+            const auto low=next();
+            return low+(next()<<8);
+        };
+        const auto initial=next();
+        if (initial<1 || initial>19 || talk.outing_enabled_!=(1u<<initial) || rows.size()!=133 ||
+            (actor ? talk.named_outing_destinations_.size()!=133 : talk.global_arrays_.at(0x5f92).size()!=132))
+            throw std::runtime_error("Wrong initial destination or roster size");
+        for (auto mask:talk.outing_period_masks_)
+            if (next()!=mask) throw std::runtime_error("Wrong loaded destination hours");
+        for (unsigned i=0;i<rows.size();++i) {
+            const auto bad=[&]() {
+                throw std::runtime_error("Destination mismatch for actor "+std::to_string(actor)+
+                                         " at row "+std::to_string(i));
+            };
+            const auto scene=next(),flags=next(),primary=word(),secondary=word();
+            if (i) {
+                if (actor) {
+                    if (talk.named_outing_order_[i-1]!=i) bad();
+                } else {
+                    const auto& index=talk.global_arrays_.at(0x5f92)[i-1];
+                    if (index.kind!=Kind::integer || index.data!=int(i)) bad();
+                }
+            }
+            if (scene && scene!=12 && !OutingScene::Supports(scene)) bad(); // 12 uses RoofScene.
+            if (actor) {
+                const auto& manual=talk.named_outing_destinations_[i];
+                if (manual.kind!=scene || manual.primary!=primary || manual.secondary!=secondary) bad();
+            }
+            if (rows[i].kind!=Kind::array || !rows[i].cells || rows[i].cells->size()!=9) bad();
+            const auto& row=*rows[i].cells;
+            const bool prompt=row[8].kind==Kind::string && row[8].text!="DEFAULT";
+            if (row[0].kind!=(scene?Kind::integer:Kind::nil) || row[0].data!=int(scene) ||
+                row[1].kind!=(scene?Kind::constant_ref:Kind::nil) || row[1].data!=int(primary) ||
+                row[2].kind!=(secondary?Kind::constant_ref:Kind::nil) || row[2].data!=int(secondary) ||
+                row[6].kind!=(scene?Kind::truth:Kind::nil) || row[6].data!=int(flags&1) ||
+                prompt!=bool(flags&2)) bad();
+        }
+    }
+
+    static void CheckLoadedCode(const std::filesystem::path& dir, unsigned actor, unsigned length, bool scenes) {
         if (actor >= 5 || !length || length > (1u << 24))
             throw std::runtime_error("Invalid companion or script length");
         AcceptedProfile profile{};
@@ -158,8 +210,10 @@ struct RoomTalkOpcodeTests {
         if (_setmode(_fileno(stdin),_O_BINARY)==-1) throw std::runtime_error("Cannot read binary script data");
 #endif
         std::vector<unsigned char> code(length);
-        if (!std::cin.read(reinterpret_cast<char*>(code.data()),length) || std::cin.peek()!=std::char_traits<char>::eof())
+        if (!std::cin.read(reinterpret_cast<char*>(code.data()),length))
             throw std::runtime_error("Wrong script input size");
+        if (scenes) CheckSceneIndex(talk,actor);
+        if (std::cin.peek()!=std::char_traits<char>::eof()) throw std::runtime_error("Trailing script input");
         if (talk.code_.empty()) throw std::runtime_error("Empty program");
         unsigned previous=0;
         for (const auto& [pc,body] : talk.code_) {
@@ -5304,8 +5358,9 @@ void CheckFriendsExchange(const std::filesystem::path&, const recovered::Package
 
 int main(int argc,char** argv) {
     try {
-        if (argc==5 && std::string_view(argv[1])=="--loaded-code") {
-            gameplay::RoomTalkOpcodeTests::CheckLoadedCode(argv[2],std::stoul(argv[3]),std::stoul(argv[4]));
+        if ((argc==5 || (argc==6 && std::string_view(argv[5])=="--scene-index")) &&
+            std::string_view(argv[1])=="--loaded-code") {
+            gameplay::RoomTalkOpcodeTests::CheckLoadedCode(argv[2],std::stoul(argv[3]),std::stoul(argv[4]),argc==6);
             return 0;
         }
         gameplay::RoomTalkOpcodeTests::Run();

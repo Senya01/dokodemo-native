@@ -4839,3 +4839,7 @@ The room can stop waiting on a sleeping resident while the wake question stays o
 ## The return map after clearing search
 
 The returns panel uses its own grid. The search refresh used to treat it as an empty tile group and permanently hide it. Tile counts now affect only sections that contain tiles. Search, open requirements and the procedure links preserve the selected return when the filter clears.
+
+## Source checks for every outing position
+
+The script index now checks all 133 outing slots for each companion, including empty slots, against the native tables. The five lists contain 478 populated positions and 187 empty ones. Two promptless offers per list lead to destinations 4 and 9 at rows 19 and 50. Exchanging these rows in a private copy of the loaded Robo list failed at row 19. The test also checks the initial place, order before shuffling, time masks, invitation flags and references used for names. These are checks on loaded data. Visits and playable branches have their own results.

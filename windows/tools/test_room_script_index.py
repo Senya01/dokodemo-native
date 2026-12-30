@@ -721,7 +721,74 @@ def draw_defaults(data, rows):
     return "".join("1" if pos in excluded else "0" for pos in switches)
 
 
-def check_program(game, executable, key, number, data, header, rows):
+def scene_inventory(data, header, number):
+    """Private input to the loaded-code check. No script text or route claims."""
+    from room_outing_cases import SCENE_START, earned_places
+
+    # Read the original tables independently of the two outing pack formats.
+    roster, clock, order, initial = (
+        (0x59da, 0x28f6, 0x5f92, 12), (0x59e2, 0x29aa, 0x5f9a, 19),
+        (0x59e3, 0x260a, 0x5f9b, 3), (0x59f3, 0x24e7, 0x5fab, 16),
+        (0x59de, 0x2586, 0x5f96, 11),
+    )[number]
+
+    def array(index, size, constant=False):
+        base, length = ((header.constant_start, header.constant_count) if constant else
+                        (header.global_start, header.global_count))
+        if index + size >= length:
+            raise ValueError(f"Outing table outside actor {number} at {index:x}")
+        tag, *items = struct.unpack_from(f"<{size+1}I", data, base + 4*index)
+        if tag >> 28 != 9 or tag & 0x3fff != size:
+            raise ValueError(f"Unexpected outing table at {index:x}")
+        return items
+
+    periods = [v - 0x20000000 for v in array(clock, 20, True)]
+    if not all(0 <= n < 64 for n in periods):
+        raise ValueError("Invalid six-period destination mask")
+    if array(order, 132) != list(range(0x20000001, 0x20000085)):
+        raise ValueError("Unexpected destination order before shuffle")
+    kinds = earned_places(number) | {initial}
+    expected = {i: k for k in kinds for i in range(SCENE_START[k], SCENE_START[k+1])}
+    # These two promptless rows precede the matching manual groups.
+    # Each maps to the next scene even when the previous one is absent.
+    for i, scene in ((19, 4), (50, 9)):
+        if scene not in kinds:
+            raise ValueError(f"Missing destination for descriptor {i}")
+        expected[i] = scene
+    # The last 15 slots include three extra descriptors for this actor's starting place.
+    expected.update({118 + 3*number + i: initial for i in range(3)})
+    result = bytearray([initial, *periods])
+    for i, ref in enumerate(array(roster, 133)):
+        if ref >> 16 != 0xb004:
+            raise ValueError(f"Bad outing reference for actor {number} row {i}")
+        row = array(ref & 0xffff, 9)
+        kind = expected.get(i, 0)
+        if not kind:
+            if any(row):
+                raise ValueError(f"Expected empty outing row for actor {number} at {i}")
+            result.extend(bytes(6))
+            continue
+        if row[0] != 0x20000000 + kind or not periods[kind]:
+            raise ValueError(f"Unmapped outing for actor {number} row {i}, expected scene {kind}")
+        if (row[1] >> 16 != 0xb003 or (row[2] and row[2] >> 16 != 0xb003) or
+                row[6] not in (0x10000000, 0x10000001)):
+            raise ValueError(f"Invalid outing operands for actor {number} row {i}")
+        # A flagged entry can still lack a usable invitation prompt.
+        flags = row[6] & 1
+        if i in (19, 50) and (not flags or row[8]):
+            raise ValueError(f"Expected a promptless offer at {i}")
+        if row[8]:
+            at = header.pool_start + (row[8] & 0x0fffffff)
+            if row[8] >> 28 != 5 or at >= header.pool_end:
+                raise ValueError("Bad outing prompt reference")
+            # Named actors store an empty prompt as NIL.
+            if (not number or data[at]) and not data.startswith(b"DEFAULT\0", at, header.pool_end):
+                flags |= 2
+        result.extend(struct.pack("<BBHH", kind, flags, row[1] & 0xffff, row[2] & 0xffff))
+    return result
+
+
+def check_program(game, executable, key, number, data, header, rows, *, scenes=True):
     # Feed this actor's code directly to the loaded native reader. It checks
     # every byte before returning its ranges. No game files go into the report.
     import struct
@@ -729,7 +796,11 @@ def check_program(game, executable, key, number, data, header, rows):
     from package_room_common_topic import project_list
 
     args = [executable, "--loaded-code", game / "assets/game/post-profile", str(number), str(header.code_size)]
-    result = subprocess.run(args, input=data[HEADER_SIZE:header.pool_start], stdout=subprocess.PIPE,
+    payload = data[HEADER_SIZE:header.pool_start]
+    if scenes:
+        args.append("--scene-index")
+        payload += scene_inventory(data, header, number)
+    result = subprocess.run(args, input=payload, stdout=subprocess.PIPE,
                             check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     spans = []
     for line in result.stdout.decode("ascii").splitlines():
@@ -782,9 +853,12 @@ def main():
             script = pack.payload(pack.by_name(f"{key}.KSC"))
             data = script.read(0, script.size)
             header, rows = verify_layout(data)
-            if args.loaded:
-                check_program(args.game, args.loaded, key, ACTORS.index(actor), data, header, rows)
             bindings = game_bindings(data)
+            if args.loaded:
+                if sum(code == 12 for code in bindings.values()) != 3:
+                    raise ValueError(f"{actor} changed its GAME12 call sites")
+                check_program(args.game, args.loaded, key, ACTORS.index(actor), data, header, rows)
+                print(f"{actor} scene inventory compared 133 positions. Player reachability is separate.")
             verify_menu_setup(data, bindings)
             verify_destination_lookup(data, header, rows, key)
             verify_profile_reads(data, bindings)
