@@ -5043,3 +5043,7 @@ The last character of a full phone number could sit outside the field on the fir
 ## An outing at midnight
 
 Close the travel menu on the last update of a day. Whether the player selects the trip or cancels it, the visit on day 13 takes priority. The input manager enters its action state in three updates. A single Circle on its first eligible poll must produce one confirmation on the next update. Four questions, the guest’s departure and the first Right in the room complete each check.
+
+## Keyboard shortcuts on the map
+
+Alt with an arrow key used to move the active square and cancel the shortcut. Detail controls now leave Alt and Meta combinations to the browser. The ordinary arrow keys still change the selection, and Shift with Left or Right still switches groups.

@@ -2325,7 +2325,9 @@ dialog #close {display:block}
       if(e.target.dataset.index!==undefined) choose(Number(e.target.dataset.index));
     };
     field.onkeydown=e=>{
-      if(grid && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey &&
+      // Leave browser history shortcuts alone, including Alt+Left on Windows.
+      if(e.altKey || e.metaKey) return;
+      if(grid && e.shiftKey && !e.ctrlKey &&
          (e.key==="ArrowLeft" || e.key==="ArrowRight")) {
         e.preventDefault();
         const fields=Array.from(grid.querySelectorAll("[role=slider]"));
@@ -2961,6 +2963,7 @@ dialog #close {display:block}
       };
       button.addEventListener("click",show);
       button.addEventListener("keydown",event=>{
+        if(event.altKey || event.metaKey) return;
         const i=cells.indexOf(button), last=cells.length-1;
         const to={ArrowLeft:i-1, ArrowUp:i-1, ArrowRight:i+1, ArrowDown:i+1, Home:0, End:last}[event.key];
         if(typeof to!=="number") return;
@@ -4038,6 +4041,7 @@ dialog #close {display:block}
             choose();
           });
           node.addEventListener("keydown",event=>{
+            if(event.altKey || event.metaKey) return;
             let r=i, c=d;
             switch(event.key) {
               case "ArrowUp": --r; break;
@@ -5050,6 +5054,7 @@ dialog #close {display:block}
   roomPostures();
 
   function visitCursor(event,buttons,id,width) {
+    if(event.altKey || event.metaKey) return;
     const j=id%width;
     const next={ArrowLeft:j?id-1:id,ArrowRight:j+1<width?id+1:id,
                 ArrowUp:id>=width?id-width:id,ArrowDown:id+width<buttons.length?id+width:id,
@@ -5614,6 +5619,7 @@ dialog #close {display:block}
         };
         button.onfocus=button.onclick=choose;
         button.onkeydown=event=>{
+          if(event.altKey || event.metaKey) return;
           const to={ArrowLeft:n-1,ArrowRight:n+1,ArrowUp:n-5,ArrowDown:n+5,Home:0,End:buttons.length-1};
           if(!Object.hasOwn(to,event.key)) return;
           event.preventDefault();
@@ -5665,6 +5671,7 @@ dialog #close {display:block}
           $("#trip-camera-test").href="#"+testId(test);
         };
         button.onkeydown=event=>{
+          if(event.altKey || event.metaKey) return;
           const width=keys.findIndex(k=>k.offsetTop!==keys[0].offsetTop);
           const stride=width>0?width:keys.length;
           const to={ArrowLeft:n-1,ArrowRight:n+1,ArrowUp:n-stride,ArrowDown:n+stride,Home:0,End:keys.length-1};
