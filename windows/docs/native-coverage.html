@@ -528,6 +528,12 @@ dialog #close {display:block}
 .pose-bars .crop {left:12px;background:#efbe60}
 .pose-bars .uncut {left:12px;background:#7b8998}
 .pose-bars .fitted {right:12px;background:#39b873}
+.pose-motion {grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px 24px;
+  padding-top:12px;border-top:1px solid var(--line);line-height:1.55}
+.pose-motion .pose-sample,.pose-motion>small {grid-column:1/-1}
+.pose-motion span,.pose-motion small {display:block}
+.pose-motion span {font:12px/1.7 var(--mono)}
+.pose-motion small {color:var(--muted)}
 #greeting-cells button:hover,#greeting-cells button:focus-visible {outline:2px solid white;outline-offset:1px;z-index:1}
 #track-inspector:has(#greeting-panel:not([hidden])) #track-details {grid-template-columns:minmax(0,1fr)}
 #track-inspector:has(#greeting-panel:not([hidden])) .question-actions {grid-row:1;justify-content:flex-start}
@@ -2632,6 +2638,23 @@ dialog #close {display:block}
           group.append(bars,details);
           poses.append(group);
         }
+        const run=row.sequence;
+        const motion=el("div",undefined,"pose-motion");
+        const sample=el("div",undefined,"pose-sample");
+        sample.append(el("strong","Continuous walks"),
+          el("span",fmt(run.walks)+" commands · "+fmt(run.steps)+" updates"),
+          el("small",fmt(run.frames/2)+" sampled poses in each view · No vertical cuts"));
+        motion.append(sample);
+        for(const [lens,label] of byView) {
+          const note=el("div");
+          note.append(el("strong",label+" adjustments"),
+            el("span",fmt(run[lens+"_pan"])+" height · "+fmt(run[lens+"_zoom"])+" lens"),
+            el("small",lens==="wide"?"An update can adjust both.":
+              fmt(run.rapid)+" shifts over 4 px · Peak ≤ "+(run.peak_tenths/10).toFixed(1)+" px"));
+          motion.append(note);
+        }
+        motion.append(el("small","First run of each command. Poses sampled at entry and every 47 updates. Follow shifts estimate camera motion between consecutive updates in the same run."));
+        poses.append(motion);
       }
       function showFrames(row,actor,scene) {
         frames.replaceChildren();

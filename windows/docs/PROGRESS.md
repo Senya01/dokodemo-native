@@ -4263,3 +4263,7 @@ Scene 4 uses background 43. The camera reports heights 535 and 858 on the way in
 ## The full pose view
 
 Under Camera limits by scene, choose Full pose. The grid compares two Windows projections of the same pose. Gold marks the views where the previous camera cut off visible pixels at the top or bottom. Pick a square to see both views of that actor, the activity number and the measured pixel rows. The sample is the closest measured pose for each pair. A green square applies to that sample only.
+
+## What the camera did between samples
+
+Each Full pose tile links to counts from the continuous walks in that scene. Height and lens counts show how many updates adjusted each quantity. They can overlap. The Follow estimate projects the change at the actor and counts shifts over four pixels, skipping boundaries between commands. The peak rounds up to tenths of a pixel. The sampled poses and all the update counts have separate totals.
