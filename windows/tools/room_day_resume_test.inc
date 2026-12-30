@@ -569,7 +569,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     };
     bool arrived=false,handed_off=false,returned=false,home_control=false;
     unsigned model=0,away=0,away_serial=0;
-    int arrival_minute=-1,deadline=-1;
+    int arrival_minute=-1,deadline=-1,late_overlays=-1;
     std::vector<int> motions,arrival_motions;
     unsigned near_command=0,near_serial=0,near_frame=0;
     std::vector<int> view_heights;
@@ -604,6 +604,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                 deadline=field(event,"deadline");
                 arrived=true;
             }
+            if (name=="view" && field(event,"scene")==int(scene)) late_overlays=field(event,"late_overlays");
             if (name=="control" && field(event,"scene")==int(scene)) handed_off=true;
             if (name=="consumed" && field(event,"scene")==0) returned=true;
             if (name=="return" && field(event,"scene")==0) home_control=true;
@@ -680,7 +681,7 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     for(unsigned trip=0;trip<(check_deadline?2u:1u);++trip) {
         arrived=handed_off=returned=home_control=false;
         model=away=away_serial=0;
-        arrival_minute=deadline=-1;
+        arrival_minute=deadline=late_overlays=-1;
         motions.clear();
         arrival_motions.clear();
         cover={};
@@ -690,6 +691,8 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         until([&]{return handed_off && away;},"No active destination handoff and ASC");
         const auto image=Visible(run.frame,((run.frames-1)%2)*surface);
         Require(arrived && image.visible>1000,"Destination was not drawn");
+        if (scene==11)
+            Require(late_overlays==4,"Destination 11 lost its four +12 overlays before the final pass");
         cover.Complete(actor);
         if(named) {
             auto expected=cover.preparation;

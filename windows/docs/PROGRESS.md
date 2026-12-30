@@ -4695,3 +4695,7 @@ The Windows notebook distinguishes a missing answer from a tagged numeric zero. 
 ## World direction on the title screen
 
 The title model now takes the viewing direction from the third row of the view matrix. The reflection check compares Suzuki against the corresponding world direction at fixed dance poses. The matte control keeps the existing colors.
+
+## Foreground foliage during travel
+
+The scene replaces the lighting rig before drawing. The room now binds its shared queue after that replacement, keeping the final foliage layer above character shadows. The outing checks the four late submissions in scene 11 after the earlier layer is drawn.

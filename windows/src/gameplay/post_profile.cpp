@@ -2259,7 +2259,6 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     if (!scene && scene_models.bound()) scene_models.UpdateClocks(clock);
     RoomLighting lighting;
     RoomDrawQueue layers;
-    lighting.queue=&layers;
     const bool measuring = report_view && travel_cover == TravelCover::inactive && !switching &&
                            radius == std::hypot(240.5f,136.5f);
     const auto draw_scene = [&](bool* changed = nullptr) {
@@ -2289,14 +2288,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     } else if (scene) {
         if (!destination.PrepareFrame(season,light_time,lighting)) return false;
     } else lighting = background.Lighting(clips);
+    // Each scene supplies a fresh rig. Share the queue only after that assignment.
+    lighting.queue=&layers;
     if (!draw_scene(measuring ? &drawn : nullptr)) return false;
     if (!scene && measuring) {
         for (std::size_t i=offset; i<offset+pixels*4 && !drawn; i+=4)
             drawn = vram[i] || vram[i+1] || vram[i+2];
-    }
-    if (measuring && drawn) {
-        DepartureEvent("view", {{"scene",int(scene)},{"drawn",1},{"wipe",0}});
-        report_view = false;
     }
     const bool solo_greeting=profile && talk.visible() && talk.room_attention() &&
                               !secondary_visible && !suspended_actor && talk.cols()==5 && talk.rows()==2;
@@ -2345,6 +2342,12 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         draw_actors();
         if (!receivers.Draw(vram,offset,nullptr,4,shadows.mask())) return false;
         lighting.queue=nullptr;
+    }
+    if (measuring && drawn) {
+        const auto overlays=std::count_if(layers.batches.begin(),layers.batches.end(),
+            [](const auto& batch) { return batch.layer==12 && batch.blend; });
+        DepartureEvent("view", {{"scene",int(scene)},{"drawn",1},{"wipe",0},{"late_overlays",int(overlays)}});
+        report_view = false;
     }
     if (!layers.Draw(vram,offset,nullptr)) return false;
     if (scene == 12) roof.Advance();
