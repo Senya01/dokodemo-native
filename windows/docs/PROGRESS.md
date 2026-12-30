@@ -5207,3 +5207,7 @@ A quick tap followed by holding its opposite produced both directions at once. T
 ## The first press after switching back
 
 After losing and regaining focus between two updates, Enter could look like a continuation of the previous gamepad confirmation. Windows now supplies the missing release and keeps the new press for the following update. Another focus loss clears it. The tests exercise the combined input and real menu handlers with controlled samples. A physical focus cycle remains separate.
+
+## Inu’s day 23 conversation
+
+Two additional lessons enable the longer path in procedure 1218. The comparison checks the three substitutions and all eleven messages. It covers 107 commands. Together with the no-match path, all 110 are reached. The regression supplies the completed visit at the selector.

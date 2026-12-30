@@ -742,6 +742,64 @@ void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkSta
     }
 }
 
+// A confirmed activity opens the day 23 story. Inu then needs a person
+// and another activity for the same line. Keep the day 2 lessons separate.
+void InuActivityStory(const std::filesystem::path& dir,const ReturnedVisit& before,
+                      const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(before);
+    auto& talk=state->talk;
+    auto& words=talk.vocabulary();
+    capacity_test::Lesson(talk,state->body,font,1,164,false,2);
+    capacity_test::Lesson(talk,state->body,font,2,165,false,6);
+    words.BeginConversation();
+    Check(words.CountMatches(0x82e4)==1 && words.MatchesPredicate(163,0x82e4) &&
+          words.CountMatches(0x82f6)==1 && words.MatchesPredicate(164,0x82f6) &&
+          words.MatchesPredicate(163,0x8305) && words.MatchesPredicate(165,0x8305) &&
+          words.FieldInt(165,4)<5,"Wrong activities or person for Inu on day 23");
+
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::inu)) throw std::runtime_error(error);
+    // Model the completed scheduled visit at the selector boundary.
+    calendar.SetStayDay(23,24,0x10);
+    talk.SetRoomDay(23);
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,12,11,12,0})));
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(4,1,"Inu day 23 after activity lessons");
+    const auto choice=calendar.SelectPenultimateTopic(draws);
+    Check(choice.topic_pc==0x5562d && choice.selected_row==92 && choice.progress_on_success==0x400 &&
+          !(talk.progress_flags()&0x400),"Missing Inu's day 23 activity story");
+
+    const auto trace=talk_sweep::Track(talk,true);
+    Counts totals;
+    Paths paths{Draws::zero,false,true};
+    TopicProbe probe;
+    probe.draws[0x931b]={1,0,0,talk_sweep::Kind::lookup};
+    probe.draws[0x124e]={1,0,0,talk_sweep::Kind::lookup,0u};
+    RunPath(talk,state->body,font,3,0,92,0x5562d,paths,{},totals,&choice,nullptr,&probe);
+    Check(totals.direct==1 && !totals.accepted && probe.options.empty() &&
+          probe.draws.at(0x931b).used==1 && probe.draws.at(0x124e).used==2 &&
+          PromptReturns(*trace,3,1,false)==Answers{0x55683} &&
+          std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+              return step.site==0x55840 && step.opcode==0x31;
+          }),"Inu stopped at the activity prompt or missed the final return");
+    for(unsigned site:{0x55694u,0x556b5u,0x556e1u,0x55705u,0x55754u,0x55792u,
+                       0x557a4u,0x557c2u,0x557f0u,0x55816u,0x5582au})
+        Check(probe.messages.count(site),"Missing line in Inu's activity story");
+    const auto& uses=probe.operands.at(0x55754);
+    Check(uses.size()==3,"Missing words in Inu's activity story");
+    constexpr unsigned locals[]{2,3,1};
+    for(unsigned i=0;i<3;++i) {
+        const auto row=162+locals[i];
+        const auto form=words.ResolveDisplayName(row);
+        const auto& use=uses[i];
+        Check(use.local==locals[i] && use.row==int(row) && use.field==form.field &&
+              probe.messages.at(0x55754).substr(use.offset,use.length)==form.text,
+              "Inu mixed up the person and the two activities");
+    }
+    RecordProgram(seen,*trace);
+}
+
 // The early returns in these day and hour topics accept a request for
 // a missing word. Teach the word first so the conversation continues.
 void InuCalendar(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
@@ -752,9 +810,11 @@ void InuCalendar(const std::filesystem::path& dir,const gameplay::RoomTalkState&
     auto& words=talk.vocabulary();
     capacity_test::Lesson(talk,state->body,font,0,163,false,6);
     words.BeginConversation();
-    Check(words.FieldInt(163,7)==32 && !words.CountMatches(0x8dc2) && !words.CountMatches(0x901c),
+    Check(words.FieldInt(163,7)==32 && !words.CountMatches(0x82e4) &&
+          !words.CountMatches(0x8dc2) && !words.CountMatches(0x901c),
           "An action qualified before Inu learned its trait");
     RepeatForTraits(talk,state->body,font,3,1,1,TraitPolicy::roles,"Inu calendar traits");
+    InuActivityStory(dir,*state,font,seen);
     capacity_test::Lesson(talk,state->body,font,1,164,false,8);
     capacity_test::Lesson(talk,state->body,font,2,165,false,15);
     words.BeginConversation();
