@@ -4959,3 +4959,7 @@ Selecting AB after six kana fills all eight cells. After seven kana the editor a
 ## Attributing late visits to the right companion
 
 The verification tool now checks the answer counts for each companion on days 13, 14, 23 and 24. It also checks the position of the final menu restriction relative to the reunion and save. Substituting another companion’s answers or moving the restriction can invalidate an otherwise complete report.
+
+## Following a visiting card in the map
+
+After choosing a story, Tab goes directly to its test and source. Shift with Left or Right switches groups. Returning to a section hidden by a search clears the search and restores focus there. The selected story remains marked.

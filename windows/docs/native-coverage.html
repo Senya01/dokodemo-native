@@ -5475,6 +5475,8 @@ dialog #close {display:block}
 
   function casePanel(id,groups,total,test,file) {
     const part=suffix=>$("#"+id+"-"+suffix);
+    const grid=part("rows");
+    if(groups.length>1) part("help").append(" Shift+Left and Shift+Right switch groups. Tab goes to Test details.");
     part("total").textContent=total;
     part("test").href="#"+testId(test);
     part("code").href=source+"tools/"+file;
@@ -5484,14 +5486,13 @@ dialog #close {display:block}
       const heading=el("h3",label);
       heading.append(el("span",paths.length+(paths.length===1?" path":" paths"),"count"));
       const field=el("div",undefined,"questions-field");
-      field.tabIndex=0;
       field.setAttribute("role","slider");
       field.setAttribute("aria-label",label+" · "+note);
       field.setAttribute("aria-valuemin","1");
       field.setAttribute("aria-valuemax",paths.length);
       field.setAttribute("aria-describedby",id+"-help");
       group.append(heading,el("p",note),field);
-      part("rows").append(group);
+      grid.append(group);
       paths.forEach((path,index)=>{
         const node=el("span",path.mark);
         node.dataset.case=path.kind;
@@ -5505,6 +5506,7 @@ dialog #close {display:block}
         field.setAttribute("aria-valuenow",index+1);
         field.setAttribute("aria-valuetext",node.title);
         if(!mark) return;
+        activateCompanion(grid,field);
         active?.classList.remove("chosen");
         active=node;
         active.classList.add("chosen");
@@ -5514,7 +5516,7 @@ dialog #close {display:block}
         part("detail").textContent=path.detail;
         part("note").textContent=path.note;
       };
-      linkGrid(field,paths,choose);
+      linkGrid(field,paths,choose,grid);
       choose(0,!active);
     }
     $("#"+id).hidden=false;
@@ -7414,7 +7416,17 @@ dialog #close {display:block}
     if (entries.has(tile)) {
       clearFilters();
       select(tile);
+      return;
     }
+    // Back can restore a section fragment without clicking its navigation link.
+    const section=document.getElementById(tile);
+    if (!section?.matches("main>section") || (!section.hidden && !sheet.open)) return;
+    if (sheet.open) sheet.close();
+    clearFilters();
+    if (section.hidden) return;
+    section.tabIndex=-1;
+    section.focus({preventScroll:true});
+    section.scrollIntoView({block:"start"});
   });
 })();
 </script>
