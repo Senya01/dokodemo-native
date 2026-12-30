@@ -2151,6 +2151,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             CheckRoboClasses(dir,profile,initialize,font,seen);
             CheckRoboMornings(dir,profile,initialize,font,seen);
             known_word::RoboContest(base,base_actor,font,seen);
+            known_word::RoboStoryTraits(dir,base,base_actor,font,seen);
         }
         player_forms::Verify(profile,initialize,font,species,seen);
         if(species==0 || species==4) timed_question::Snack(profile,initialize,font,species,seen);

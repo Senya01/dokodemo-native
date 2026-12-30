@@ -3,7 +3,8 @@
 enum class AnotherWord { agree,disagree,explain_yes,explain_no,homophone };
 unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                   const recovered::PackageView& font,unsigned actor,AnotherWord choice,
-                  std::optional<unsigned> redraw={},ObservedProgram* revisit=nullptr) {
+                  std::optional<unsigned> redraw={},ObservedProgram* revisit=nullptr,
+                  ReturnedVisit* next=nullptr) {
     constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
     constexpr unsigned registered[]{0x466d,0x468e,0x9695,0x4597,0x4568};
     constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
@@ -123,6 +124,10 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
         std::cout<<"Learned label actor "<<actor<<" class "<<kind<<" detail "<<detail<<" role "<<role
                  <<" flags "<<flags<<" positive "<<int(positive)<<" message "<<classification[actor]<<" bytes "<<raw<<'\n';
         RecordProgram(*revisit,*trace);
+    }
+    if(next) {
+        next->talk=std::move(talk);
+        next->body=std::move(body);
     }
     return questions;
 }

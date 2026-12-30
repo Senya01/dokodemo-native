@@ -485,6 +485,96 @@ void UsagiParty(const gameplay::RoomTalkState& original,const gameplay::ColdRoom
     std::cout<<"Usagi party named "<<named<<" fallback "<<plain<<'\n';
 }
 
+// Robo first needs a title, then a person with both traits 6 and 10.
+// Answer the same trait question negatively, then positively.
+void RoboStoryTraits(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                     const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                     ObservedProgram& seen) {
+    constexpr unsigned topic=0x65bad;
+    auto person=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    capacity_test::Lesson(person->talk,person->body,font,0,163,false,1,nullptr,"\x82\xc8");
+    RepeatForTraits(person->talk,person->body,font,1,1,1,TraitPolicy::roles,"Robo story traits");
+    auto negative=std::make_unique<ReturnedVisit>(),positive=std::make_unique<ReturnedVisit>();
+    RepeatLesson(person->talk,person->body,font,1,AnotherWord::explain_no,10u,nullptr,negative.get());
+    RepeatLesson(negative->talk,negative->body,font,1,AnotherWord::explain_yes,10u,nullptr,positive.get());
+    const Answers title{10,1,3,0,0}; // Same three title groups as ordinary rank 356.
+    for(auto* state:{negative.get(),positive.get()}) {
+        capacity_test::Lesson(state->talk,state->body,font,1,164,false,11,&title);
+        auto& words=state->talk.vocabulary();
+        words.BeginConversation();
+        const bool eligible=state==positive.get();
+        Check((words.MatchesPredicate(164,0xc848,0) || words.MatchesPredicate(164,0xc848,1) ||
+               words.MatchesPredicate(164,0xc848,2)) && words.MatchesPredicate(164,0xc850) &&
+              (words.FieldInt(163,15)&0x440)==0x440 &&
+              (words.FieldInt(163,14)&0x440)==(eligible?0x440:0x40) &&
+              words.MatchesPredicate(163,0xc86b)==eligible,"Robo lost the revised trait or title");
+    }
+
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::robo)) throw std::runtime_error(error);
+    events.SetStayDay(23,24,0x10);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,1,"Robo story after repeat lessons");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<10 && choice.topic_pc!=topic;++n)
+        choice=events.SelectPenultimateTopic(draws);
+    Check(choice.topic_pc==topic && choice.selected_row==63 && choice.progress_on_success==0x400,
+          "Missing Robo story on the extended stay");
+
+    std::set<unsigned> commands;
+    const auto play=[&](const ReturnedVisit& state,unsigned known,unsigned answer) {
+        auto run=std::make_unique<gameplay::RoomTalkState>(state.talk);
+        run->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,12,11,12,0})));
+        run->SetRoomDay(23);
+        auto flags=run->ProgressFlagWords();
+        flags[0].word|=0x10;
+        run->RestoreContactHistory(run->ContactHistoryTables(),flags);
+        run->vocabulary().BeginConversation();
+        const auto trace=talk_sweep::Track(*run,true);
+        Counts totals;
+        Paths paths{Draws::zero,false,true};
+        TopicProbe probe;
+        const bool complete=known==2;
+        const Answers path=complete?Answers{0,answer}:Answers{answer};
+        RunPath(std::move(*run),state.body,font,1,0,63,topic,paths,path,totals,&choice,nullptr,&probe);
+        const auto gates=PromptReturns(*trace,1,known,known<2);
+        const unsigned exit=known==0?0x65c0du:known==1?0x65c69u:0x65e26u;
+        Check(totals.direct==1 && totals.accepted==path.size() && totals.alternate==answer &&
+              gates==(known?Answers{0x65c07,0x65c63}:Answers{0x65c07}) &&
+              probe.messages.count(0x65e08)==unsigned(known==2) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==exit && step.opcode==0x31;
+              }),"Robo took the wrong word prompt or return");
+        if(complete) {
+            const auto& pool=talk_sweep::ReadSpeech(state.talk).pool;
+            Check(probe.options.size()==2 && probe.options.back().size()==2 &&
+                  probe.options.back()[0]==pool.at(0xe48f) && probe.options.back()[1]==pool.at(0xbd70),
+                  "Wrong choices in the final Robo story");
+            const auto expect=[&](unsigned line,unsigned local,unsigned row) {
+                const auto form=state.talk.vocabulary().ResolveDisplayName(row);
+                const auto& uses=probe.operands.at(line);
+                Check(std::any_of(uses.begin(),uses.end(),[&](const auto& word) {
+                    return word.local==local && word.row==int(row) && word.field==form.field &&
+                           probe.messages.at(line).substr(word.offset,word.length)==form.text;
+                }),"Robo did not use the learned title and name");
+            };
+            expect(0x65cb2,1,164);
+            expect(0x65cd7,3,163);
+            Check(probe.messages.count(0x65ddb)==1-answer && probe.messages.count(0x65dee)==answer,
+                  "Wrong Robo story reply");
+        }
+        for(const auto& step:trace->program)
+            if(step.site>=topic && step.site<=0x65e26) commands.insert(step.site);
+        RecordProgram(seen,*trace);
+    };
+    play(*person,0,1);
+    play(*negative,1,1);
+    for(unsigned answer:{0u,1u}) play(*positive,2,answer);
+    Check(commands.size()==145,"Incomplete Robo story after correcting a trait");
+}
+
 // The first robot is the small one. Two endings instead ask for a
 // large robot, so those lines cannot assume the same dictionary row.
 void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,

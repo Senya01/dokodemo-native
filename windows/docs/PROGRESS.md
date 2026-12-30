@@ -5075,3 +5075,7 @@ Selecting a spelling, registering the finished word and handing its reading to t
 ## How long ago a guest was mentioned
 
 A guest’s saved lookup time was read as an ordinary number. The report could only use the recent greeting. The five companion scripts now read that value with its stored type and compute elapsed minutes at their respective time subtraction sites. Usagi now names the same guest with the correct phrase at 119 and 120 minutes. Each case returns to the notebook conversation.
+
+## Robo’s story about a person and a title
+
+The test teaches the same title before and after changing a negative trait answer to a positive one. The earlier room lacks a matching person. The later room can use the learned name and title. The case starts with a prior visit recorded, checks both missing-word returns, and verifies both final replies. The cases together execute all 145 commands of procedure 1407.
