@@ -4831,3 +4831,7 @@ At rank 832 the second answer starts with an eight-character object and continue
 ## The notebook opening at dusk
 
 An actor can start while the notebook obscures the room. Its start signal lasts for one update. The controller now records starts and completions while the transition is playing, without running the room script early. The test keeps Word memo open as the calendar crosses dusk, then checks the lamp, recentering and next activity. A separate test covers 35 updates during the switch itself.
+
+## The wake question outlasting a dream
+
+The room can stop waiting on a sleeping resident while the wake question stays open. It now records the change to regular sleep when the running animation finishes. The test holds confirmation across the transition, declines the request and verifies that regular sleep resumes without a wake posture. Ten cases cover the five companions and both night and wake commands.

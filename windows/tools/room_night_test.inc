@@ -148,13 +148,15 @@ struct NightRoom : ContinuousRoom {
 
     // The two existing wake sessions start in separate processes from the
     // same donor. Advance the clock only between natural sleep selections.
-    void WakeFromDream(bool lesson,unsigned after_decline) {
+    enum class DreamAction { talk, lesson, decline };
+    void CheckDream(DreamAction action,unsigned since) {
         auto prior=room.activity_snapshot().serial;
-        unsigned minute=21*60+20, start=0, serial=0;
-        calendar[2]=20;
-        // Share the existing post-decline turn budget across all draws.
+        unsigned minute=calendar[3]*60+calendar[2]+10, start=0, serial=0;
+        calendar[3]=minute/60;
+        calendar[2]=minute%60;
+        // Share the existing turn budget across all draws.
         // Stop before midnight to retain the day-one save assertions.
-        while (frames-after_decline<turn_ticks) {
+        while (frames-since<turn_ticks) {
             Step();
             const auto a=room.activity_snapshot();
             Require(!a.boundary_pc && !room.conversation_snapshot().boundary_pc,"Night scheduler stopped");
@@ -182,9 +184,30 @@ struct NightRoom : ContinuousRoom {
             Require(a.serial==serial,"Another activity replaced the dream");
             // Menu opening consumes ticks. Use it during the live dream,
             // and press Circle directly in the pause after release.
-            if (lesson ? frames<start+20 : !a.actor_wait_released || a.remaining_ticks<=3) continue;
-            Require(a.actor_wait_released!=lesson,"Wrong dream input window");
-            sleep_events.clear(); // Discard the earlier declined wake-up.
+            const bool live=action!=DreamAction::talk;
+            if (live ? frames<start+20 : !a.actor_wait_released || a.remaining_ticks<=3) continue;
+            Require(a.actor_wait_released!=live,"Wrong dream input window");
+            sleep_events.clear();
+            if (action==DreamAction::decline) {
+                DeclineWake(true);
+                // Keep confirmation down as the controller returns to the room.
+                for (unsigned i=0;i<8;++i) Step(0x2000);
+                const auto next=room.activity_snapshot();
+                const auto& e=sleep_events;
+                Require(sleep_serial==serial && !sleep_released && e.size()==2 &&
+                        std::string_view(e[0].name)=="sleep-check" && e[0].values.at(1).second==5 &&
+                        std::string_view(e[1].name)=="sleep-check-return" && !e[1].values.at(0).second &&
+                        e[1].values.at(1).second==4,"Missed dream completion under the wake question");
+                Require(room.room_controller_free() && room.conversation_snapshot().wake_accepted==false &&
+                        !next.boundary_pc && next.serial==serial+1 && !next.inputs.scene &&
+                        next.inputs.mood==4 && next.inputs.actor_field50==7 && !next.inputs.game_flag28 &&
+                        next.selected_command==next.started_command &&
+                        (next.started_command==313u || next.started_command==314u),
+                        "Held decline did not resume ordinary sleep");
+                std::cout<<"Held dream decline resumed activity "<<*next.started_command<<std::endl;
+                return;
+            }
+            const bool lesson=action==DreamAction::lesson;
             Contact(lesson,true);
             const auto& e=sleep_events;
             Require(sleep_serial==serial && sleep_released==a.actor_wait_released && e.size()==3 &&
@@ -200,16 +223,24 @@ struct NightRoom : ContinuousRoom {
         throw std::runtime_error("No scheduled dream input window");
     }
 
-    void DeclineThenWake(bool lesson) {
+    void DeclineWake(bool held) {
         const auto expected=room.conversation_snapshot().serial+1;
         Step();
         Step(0x2000);
         bool answered=false;
         unsigned replies=0;
         for (unsigned tick=0;tick<6400;++tick) {
-            Step();
+            // Keep Circle down across all three 80-sample passes of
+            // ASC 315, well short of the question's 5400-update timeout.
+            const bool waiting=held && tick<320;
+            Step(waiting || (held && answered) ? 0x2000u : 0u);
             const auto state=room.conversation_snapshot();
             Require(!state.boundary_pc,"Sleep question stopped");
+            if (waiting) {
+                if (tick==319) Require(state.serial==expected && state.option_count==2 &&
+                                       !state.wake_accepted.has_value(),"Held Circle answered the wake question");
+                continue;
+            }
             if (state.serial<expected) continue;
             Require(state.serial==expected && !state.argument && !state.topic_pc && !state.word_entry_interactive,
                     "Declining a wake-up started a normal conversation");
@@ -221,14 +252,18 @@ struct NightRoom : ContinuousRoom {
             if (!state.completed) continue;
             Require(answered && replies && !state.running && state.wake_accepted==false,
                     "Missing sleep response to the second answer");
-            const auto after_decline=frames;
-            const auto asleep=Turn(21,10);
-            Require(asleep.inputs.mood==4 && asleep.inputs.actor_field50==7 && controls.empty(),
-                    "Declined wake-up changed the actor's rest");
-            WakeFromDream(lesson,after_decline);
             return;
         }
         throw std::runtime_error("No return to the room after declining a wake-up");
+    }
+
+    void DeclineThenWake(bool lesson) {
+        DeclineWake(false);
+        const auto after_decline=frames;
+        const auto asleep=Turn(21,10);
+        Require(asleep.inputs.mood==4 && asleep.inputs.actor_field50==7 && controls.empty(),
+                "Declined wake-up changed the actor's rest");
+        CheckDream(lesson ? DreamAction::lesson : DreamAction::talk,after_decline);
     }
 };
 
@@ -271,6 +306,7 @@ int CheckRoomNight(const std::filesystem::path& game,const std::filesystem::path
     const auto dream=run->Turn(21,20);
     Require((dream.inputs.mood==4 || dream.inputs.mood==5) && dream.inputs.actor_field50==7,
             "A dream update unexpectedly woke the actor");
+    run->CheckDream(NightRoom::DreamAction::decline,run->frames);
     run->NextDay();
     const auto last=run->Turn(7,0);
     Require((last.inputs.mood==4 || last.inputs.mood==5) && last.inputs.actor_field50==7 &&

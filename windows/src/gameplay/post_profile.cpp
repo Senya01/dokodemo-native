@@ -1868,9 +1868,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
     }
     if (const auto value = actor.game28_write())
         activity_flag = *value != 0;
-    // ASC 315 restores ordinary sleep before its wait releases. Apply the
-    // write before Step so a later GAME21 in this update still wins.
-    if (activity.state()==RoomActivityPhase::State::wait_actor) {
+    // The wake question unwinds the room wait but ASC 315 can finish
+    // while the player decides. Apply its mood before Step so GAME21 wins.
+    if (activity.state()==RoomActivityPhase::State::wait_actor || conversation.wants_sleep_check()) {
         if (const auto mood=actor.activity_mood_write()) talk.ApplyActivityMood(*mood);
     }
     if (!switching && radius == std::hypot(240.5f, 136.5f)) {
