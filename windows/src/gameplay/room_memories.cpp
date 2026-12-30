@@ -182,7 +182,10 @@ std::optional<unsigned> RoomMemories::Step(RetailSaveProfile& profile, std::uint
         if (archive_mode()) {
             effects_.push_back(4);
             if (!occupied) return CopyDiary(profile);
-            prompt_.Open(buttons); // 3CAD8, overwrite question at DBC30
+            // The archive list already sampled this frame. Keep the repeat
+            // ahead of a simultaneous Circle in the overwrite question.
+            const auto& held=directions_.samples();
+            prompt_.Open(buttons,true,{held[2],held[3]}); // 3CAD8, DBC30
             state_.confirming = true;
             state_.ready = false;
         } else if (occupied) {

@@ -4843,3 +4843,7 @@ The returns panel uses its own grid. The search refresh used to treat it as an e
 ## Source checks for every outing position
 
 The script index now checks all 133 outing slots for each companion, including empty slots, against the native tables. The five lists contain 478 populated positions and 187 empty ones. Two promptless offers per list lead to destinations 4 and 9 at rows 19 and 50. Exchanging these rows in a private copy of the loaded Robo list failed at row 19. The test also checks the initial place, order before shuffling, time masks, invitation flags and references used for names. These are checks on loaded data. Visits and playable branches have their own results.
+
+## A held arrow at the archive overwrite question
+
+Holding Right while opening an occupied slot used to reset the repeat counter. A fresh confirmation on the repeat could replace the archived diary. The prompt now receives the sampled direction counts from the list. At slot ten the repeat selects No before the simultaneous confirmation.

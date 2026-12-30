@@ -83,6 +83,43 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
             profile.StoreDiary(diary) && profile.bytes()==comparison->bytes(),
             "The evening and post-departure reveals differ");
     Close(diary);
+
+    // Occupy the last slot and reopen the same list with a clean change flag.
+    {
+        constexpr unsigned circle=0x2000;
+        RoomMemories book;
+        const auto step=[&](unsigned buttons) {
+            Require(!book.Step(*comparison,buttons),"Unexpected diary overwrite");
+        };
+        const auto last_slot=[&] {
+            book.Open(*comparison,true,0);
+            step(0); step(0x10); step(0);
+            Require(book.ready() && book.selection()==9,"Cannot reach the last archive slot");
+        };
+        last_slot();
+        Require(book.Step(*comparison,circle)==10u,"Cannot fill the last archive slot");
+        last_slot();
+        for(unsigned arrow:{right,left}) for(bool early:{false,true}) {
+            if(early) step(arrow);
+            step(arrow|circle);
+            for(unsigned n=0;n<11;++n) step(arrow); // Prepare and ten opening frames.
+            Require(book.prompt().active() && !book.prompt().cursor(),"Overwrite did not open on Yes");
+            if(early) {
+                step(arrow);
+                Require(!book.prompt().cursor() && !book.prompt().se_mask(),"Early archive repeat");
+            }
+            step(arrow|circle);
+            Require(book.prompt().active() && book.prompt().cursor()==unsigned(arrow==right) &&
+                    book.prompt().se_mask()==(1u<<6),"Overwrite lost the held arrow to Circle");
+            step(0);
+            if(arrow==left) { step(right); step(0); }
+            Require(book.prompt().cursor()==1,"Cannot decline the overwrite");
+            step(circle);
+            for(unsigned n=0;n<20 && !book.ready();++n) step(0);
+            Require(book.ready() && !book.changed() && book.selection()==9,
+                    "Declining an overwrite changed the last archive");
+        }
+    }
     diary.Restore(profile);
     diary.Open(0,2026,11,19,7);
     diary.Step(0);
