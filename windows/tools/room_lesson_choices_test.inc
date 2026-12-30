@@ -4,7 +4,7 @@ enum class AnotherWord { agree,disagree,explain_yes,explain_no,homophone };
 unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                   const recovered::PackageView& font,unsigned actor,AnotherWord choice,
                   std::optional<unsigned> redraw={},ObservedProgram* revisit=nullptr,
-                  ReturnedVisit* next=nullptr) {
+                  ReturnedVisit* next=nullptr,bool retry_after_timeout=false) {
     constexpr unsigned question[]{0xabe9,0xb6cb,0xab1c,0xb815,0xb4f1};
     constexpr unsigned registered[]{0x466d,0x468e,0x9695,0x4597,0x4568};
     constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
@@ -23,7 +23,9 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
     if(!redraw) Check(known==0 && properties==0 && !disliked,"First trait already answered");
     const auto trait=draw<6?redirect[disliked][draw]:draw;
     const bool reversed=disliked && trait>=6 && trait<=12;
-    bool redrawn=false;
+    bool redrawn=false,expired=false;
+    std::vector<std::string> first_options;
+    std::vector<unsigned> reactions;
     Check(talk.BeginTeaching() && !talk.BeginTeaching(),"Repeat lesson owner");
     unsigned editors=0,previous=0,questions=0,last=0;
     constexpr unsigned classification[]{0x3fee,0x3ff1,0x402d,0x4038,0x3f1c};
@@ -46,7 +48,14 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
         }
         if(!talk.answer_visible()) answered=false;
         unsigned buttons=0;
-        if(talk.answer_interactive() && !answered && !previous) {
+        const bool wait=retry_after_timeout && !expired && talk.answer_interactive();
+        if(wait) {
+            if(!talk.answer_ticks()) first_options=talk.answer_options();
+        } else if(talk.answer_interactive() && !answered && !previous) {
+            if(retry_after_timeout)
+                Check(expired && first_options.size()==3 && talk.answer_options()==first_options &&
+                      words.FieldInt(163,14)==properties && words.FieldInt(163,15)==known,
+                      "Timeout changed the repeated trait or committed an answer");
             unsigned option=1;
             if(distinct) {
                 if(!questions) {
@@ -70,7 +79,14 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
         if(!talk.error().empty()) throw std::runtime_error(talk.error());
         if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Existing word frontier "+std::to_string(*pc));
         if(buttons==0x2000) Check(talk.last_answer()>0,"Lost repeated word input");
-        if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported existing word motion");
+        if(wait && talk.answer_closing()) {
+            Check(talk.answer_ticks()==5400 && redrawn && !questions,"Wrong repeated trait deadline");
+            expired=true;
+        }
+        if(auto cmd=talk.actor_command()) {
+            if(retry_after_timeout && redrawn && reactions.size()<3) reactions.push_back(*cmd);
+            Check(body.Request(*cmd),"Unsupported existing word motion");
+        }
         body.SetMood(talk.mood());
         last=talk.message_pc();
         if(revisit && last==classification[actor] && label.empty())
@@ -125,6 +141,8 @@ unsigned RepeatLesson(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                  <<" flags "<<flags<<" positive "<<int(positive)<<" message "<<classification[actor]<<" bytes "<<raw<<'\n';
         RecordProgram(*revisit,*trace);
     }
+    if(retry_after_timeout)
+        Check(expired && reactions==std::vector<unsigned>{60,41,69},"Wrong Robo retry or answer motion");
     if(next) {
         next->talk=std::move(talk);
         next->body=std::move(body);

@@ -5147,3 +5147,7 @@ An occupation lesson supplies a liked word with a known positive trait. The norm
 ## Usagi’s two existing words
 
 Usagi’s lesson at rank 169 takes two different words from the starting dictionary, reuses the temporary slot and adds each new preference to the corresponding existing rating. The test follows arms 7 and 10 and checks both records on return.
+
+## Robo’s repeated trait question
+
+With nineteen prior answers on the word, the three-way prompt expires after 5,400 updates. The same choices return without consuming another draw or marking the unanswered trait. The test then answers the prompt and follows the three reactions. The two trait selectors use native handlers, so this check grants no script-frame coverage to procedures 391 and 392.
