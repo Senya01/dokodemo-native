@@ -145,6 +145,17 @@ void RoomActivityPhase::EnterUnscheduledLoop() {
     state_=State::return_wait;
 }
 
+bool RoomActivityPhase::BeginInvitation(std::uint32_t now) {
+    if (state_!=State::invitation) return false;
+    // The menu can defer 8D4CC(2,6) after the timer check. No action
+    // owns the old date yet. Restore 8DE7C priority before admission.
+    if (StartOfDay(now)!=registered_midnight_) {
+        state_=State::calendar;
+        return false;
+    }
+    return BeginOrdinary();
+}
+
 bool RoomActivityPhase::BeginOrdinary() {
     if (state_ == State::unloaded || state_ == State::introduction || state_ == State::calendar ||
         state_ == State::calendar_after_action || state_ == State::ordinary || state_ == State::other_source_path)

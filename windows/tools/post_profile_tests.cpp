@@ -281,7 +281,12 @@ void FirstActivityPhase() {
             phase.snapshot().selected_command == 371 && !phase.snapshot().started_command,
             "Unsupported ASC lost the actual request");
     phase = generate(start, start, start + 121);
-    Require(phase.state()==State::invitation && phase.BeginOrdinary(), "Due 2868 was ignored");
+    Require(phase.state()==State::invitation && phase.BeginInvitation(start+121), "Due 2868 was ignored");
+    phase = generate(start, start, start + 121);
+    const auto expired=start+121+14*1440;
+    Require(!phase.BeginInvitation(expired) && phase.state()==State::calendar &&
+            phase.RegisterDay(expired) && phase.day_number()<1,
+            "An invitation queued before the notebook bypassed the expired stay");
     phase = generate(start, start, start + 1440);
     Require(phase.state()==State::calendar && !phase.alternate_pc() && !phase.BeginOrdinary(),
             "Date change bypassed daily event processing");
@@ -599,13 +604,14 @@ void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit, bool cov
             "8D7DA did not return via the actual lamp and recenter motions");
 }
 
-void NotebookAtDusk(const std::filesystem::path& game) {
+void CheckNotebookReturn(const std::filesystem::path& game, bool next_day) {
     using namespace dokodemo::gameplay;
     constexpr unsigned circle=0x2000, back=0x4000, right=0x20, down=0x40;
     std::array<uint32_t,7> calendar{0,0,9,18,18,11,2026}; // row 1, one minute before dusk
     AcceptedProfile profile{};
-    Require(profile.nickname.Assign("TORO") && profile.player.Assign("AKI"),"Notebook profile");
-    profile.actor=0;
+    if (next_day) calendar[3]=12;
+    Require(profile.nickname.Assign(next_day ? "POKO" : "TORO") && profile.player.Assign("AKI"),"Notebook profile");
+    profile.actor=next_day ? 2 : 0;
     profile.gender=2;
     profile.adopted_at=calendar;
     PostProfile room;
@@ -614,12 +620,12 @@ void NotebookAtDusk(const std::filesystem::path& game) {
     const auto font=RoomFont(game);
     std::vector<uint8_t> vram(2*1024*1024);
     dokodemo::recovered::RngNativeOwner rng;
-    rng.ApplyInitializerTimeT32(168,1,"Notebook at dusk");
+    rng.ApplyInitializerTimeT32(next_day ? 3 : 168,1,"Room notebook return");
     unsigned frame=0, previous=0;
     std::vector<int> switches;
     const auto step=[&](unsigned held=0) {
         if (!room.Draw(vram,(frame++%2)*surface,held,&font,&rng,&calendar))
-            throw std::runtime_error("Notebook at dusk "+room.last_error());
+            throw std::runtime_error("Room notebook return "+room.last_error());
         previous=held;
         for (const auto& event:room.departure_events()) {
             if (std::string_view(event.name)!="room-control-request") continue;
@@ -636,20 +642,64 @@ void NotebookAtDusk(const std::filesystem::path& game) {
         else if (!previous && !closed && room.inventory_snapshot().list_ready) { held=back; closed=true; }
         step(held);
     }
-    Require(accepted && closed && room.introduction_finished(),"No room before the dusk notebook");
-    // Open Word Memo. The ten closing updates end on 8DE68's sixtieth
-    // update, immediately after the room posts its first neutral command.
+    Require(accepted && closed && room.introduction_finished(),"No room before Word Memo");
+    if (next_day) {
+        for (unsigned i=0;i<3500 && room.activity_snapshot().remaining_ticks<10;++i) step();
+        Require(room.activity_snapshot().remaining_ticks>=10 && room.room_controller_free(),
+                "No named room pause before Word Memo");
+    }
+    // Toro posts his first command on the final menu update. For actor 2,
+    // pass the 120-minute deadline during the menu's ownership of a pause.
     for (unsigned tick=1;tick<=60;++tick) {
+        if (next_day && tick==6) { calendar[3]=14; calendar[2]=10; }
         const unsigned held=tick==5 ? right : (tick==17 || tick==19 || tick==44) ? down :
                             (tick==21 || tick==50) ? circle : 0;
         step(held);
     }
     const auto first=room.activity_snapshot();
-    Require(first.serial==1 && first.inputs.period==3 && first.selected_command && !first.started_command,
-            "Notebook close missed the pending afternoon activity");
+    if (next_day)
+        Require(!first.remaining_ticks && !room.conversation_snapshot().running,
+                "The pending invitation took the notebook menu");
+    else
+        Require(first.serial==1 && first.inputs.period==3 && first.selected_command && !first.started_command,
+                "Notebook close missed the pending afternoon activity");
     for (unsigned i=0;i<200 && !room.notebook_snapshot().list_ready;++i) step();
     Require(room.notebook_snapshot().resource==8 && room.notebook_snapshot().list_ready,
             "Word Memo did not open over the activity");
+    if (next_day) {
+        const auto serial=room.conversation_snapshot().serial+1;
+        ++calendar[4];
+        step();
+        unsigned clears=0,events=0,offers=0,hides=0,returns=0;
+        const auto resume=[&](unsigned held=0) {
+            step(held);
+            for (const auto& event:room.departure_events()) {
+                const std::string_view name=event.name;
+                if (name=="diary-staging-clear") ++clears;
+                if (name=="scheduled-room-event" || name=="scheduled-room-return") {
+                    Require(clears==1 && event.values.at(0).second==0 && event.values.at(1).second==2,
+                            "Notebook invitation used the previous day or the wrong event");
+                    if (name=="scheduled-room-event") ++events;
+                    else ++returns;
+                }
+                if (name=="scheduled-navigation") ++(event.values.at(0).second ? offers : hides);
+            }
+            const auto view=room.conversation_snapshot();
+            if (view.running)
+                Require(clears==1 && view.argument==6 && view.serial==serial && !view.boundary_pc,
+                        "Invitation began before daily registration or changed action");
+        };
+        resume(back);
+        for (unsigned i=0;i<2000 && !offers;++i) resume();
+        Require(!room.notebook_snapshot().visible && events==1 && offers==1 && !returns,
+                "No invitation after a whole day in Word Memo");
+        calendar[2]+=2; // Let the actual invitation expire.
+        for (unsigned i=0;i<8500 && room.activity_snapshot().serial==first.serial;++i) resume();
+        Require(clears==1 && events==1 && offers==1 && hides==1 && returns==1 &&
+                room.room_controller_free() && room.activity_snapshot().serial==first.serial+1,
+                "Deferred invitation repeated or lost the named room after timeout");
+        return;
+    }
     calendar[2]=10;
     step();
     step(back);
@@ -3095,7 +3145,8 @@ int main(int argc, char **argv) try {
     NaturalRoomLamp(game, false);
     NaturalRoomLamp(game, true);
     NaturalRoomLamp(game, false, true);
-    NotebookAtDusk(game);
+    CheckNotebookReturn(game,false);
+    CheckNotebookReturn(game,true);
     FirstConversation(game, calendar, 168, false);  // F6 common-list selection
     FirstConversation(game, calendar, 1431, true);  // same-session teaching and the converter after the ordinary return
     Require(actor_frames.size() == 5, "Character selections produced indistinguishable room frames");

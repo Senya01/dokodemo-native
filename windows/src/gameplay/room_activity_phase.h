@@ -58,6 +58,7 @@ public:
     void SetAmbientDeadline(std::uint32_t minute) { next_event_=minute; }
     void QueueShiritoriPromotion() { promotion_pending_=true; } // 8BF19, session-local G5994
     bool BeginOrdinary();
+    bool BeginInvitation(std::uint32_t now);
     // An admitted action owns the registered date until its caller returns.
     std::optional<std::uint32_t> contact_midnight() const {
         return state_==State::ordinary ? registered_midnight_ : std::nullopt;

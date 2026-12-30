@@ -4859,3 +4859,7 @@ Usagi can leave between a menu request and its teaching callback. The empty room
 ## Declining the preview in Options
 
 Robo now cancels an actual speed change, reopens Options and declines the first Apply. The test checks the selected row and preview before applying the same settings, reentering Options and returning to the room.
+
+## A deferred invitation at midnight
+
+An invitation can become due while Word Memo owns the room. When the menu closes on another day, the game now runs calendar registration before admitting that pending action. The test keeps the same room across the boundary and checks the new date before the invitation starts.

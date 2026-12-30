@@ -1585,9 +1585,9 @@ void PostProfile::Data::AdvanceRoomActivity(uint32_t minute, unsigned period, re
     if (activity.state()==RoomActivityPhase::State::invitation) {
         // A running menu still owns the next input. Keep the due invitation
         // pending until control returns, or the selected action takes the turn.
-        if(!input_gate.room_controls_ready()) return;
+        if (!input_gate.room_controls_ready() || !activity.BeginInvitation(minute)) return;
         const auto who=profile->actor;
-        if (!(who ? conversation.BeginNamedContact(who,6) : conversation.Begin(6)) || !activity.BeginOrdinary())
+        if (!(who ? conversation.BeginNamedContact(who,6) : conversation.Begin(6)))
             throw std::logic_error("Cannot start the room invitation");
         input_gate.RequestScheduledAction();
         return;
