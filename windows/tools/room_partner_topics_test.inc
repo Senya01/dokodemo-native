@@ -495,7 +495,8 @@ void RobotReplies(const std::filesystem::path& media,const recovered::PackageVie
 // Branch from the real phone prompt before the separate refusal run.
 // The keypad owner returns an empty string on cancellation. No number
 // may be substituted from either profile.
-void EmptyPhone(Side& host,const KscSaveValue& peer,const std::string& question) {
+void EmptyPhone(Side& host,const KscSaveValue& peer,const std::string& question,
+                const RoomVocabulary& recipient) {
     for(unsigned i=0;i<8000 && !host.talk.answer_interactive() && !host.talk.finished();++i) host.Tick();
     Check(host.talk.answer_interactive() && host.talk.answer_options().size()==3,"Missing phone prompt");
     auto copy=std::make_unique<RoomTalkState>(host.talk);
@@ -526,6 +527,21 @@ void EmptyPhone(Side& host,const KscSaveValue& peer,const std::string& question)
     Check(sent.children.at(0).word==0x20200813u && sent.children.at(3).text==question &&
           sent.children.at(4).word==0x50000000u && sent.children.at(4).text.empty(),
           "Cancelled phone entry did not preserve the empty reply");
+
+    // Exercise the same packed note as the native exchange. An in-memory
+    // handoff alone leaves tag 5 intact and misses the receive conversion.
+    const auto packet=EncodeKscSaveGraph(VisitingCardNote{sent,{}}.Record());
+    std::size_t used=0;
+    const auto note=VisitingCardNote::Read(DecodeKscSaveGraph(packet.data(),packet.size(),used));
+    Check(used==packet.size() && note.question.children.at(4).word==0x60000000u &&
+          note.question.children.at(4).text.empty(),"Packed reply lost its empty string");
+    auto inbox=std::make_unique<RoomVocabulary>(recipient);
+    inbox->SetCalendarMinute(14140093);
+    const auto row=inbox->ReceiveFriendCard(copy->vocabulary().OfferFriendCard(false,host.id));
+    inbox->ReceiveCardQuestion(row,note.question);
+    Check(row==601 && !inbox->HasField(row,25) && inbox->QuestionField(0,0)==0x20200814u &&
+          inbox->QuestionText(0,3)==question && inbox->QuestionField(0,4)==0x50000000u &&
+          inbox->QuestionText(0,4).empty(),"Received phone refusal lost its live string type");
 }
 
 // The sender still knows us after we remove their card. Their next request
@@ -574,7 +590,7 @@ void Deferred(const std::filesystem::path& media,const recovered::PackageView& f
         // EFCD asks separately from phone disclosure on the card. Decline
         // without entering a number and check ECF8 returns a textual answer.
         host->Ask(2,1);
-        EmptyPhone(*host,their_card,question);
+        EmptyPhone(*host,their_card,question,peer->talk.vocabulary());
         answer.flags=0x20200812u;
         answer.subject=question;
         answer.reply=host->Ask(3,2);

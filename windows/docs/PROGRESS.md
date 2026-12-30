@@ -5131,3 +5131,7 @@ Kaeru’s July question initially reached 28 of 106 commands. The regression tea
 ## Sunlight after other full-screen panels
 
 Word Memo and the other full-screen lists pause the scene draw. The same clock update used for Options now keeps their solar track current at home and on outings. The main menu still draws the scene underneath. The test checks the change at dusk, an afternoon pause lasting three hours, and a one-second change on a trip without a new minute or deadline.
+
+## Declining to give a phone number
+
+A cancelled number still has a string type. A packed visiting card previously left the empty reply in its storage form. The receiver now reconstructs the same live value as a saved question. The test packs the real answer, decodes it and checks the receiving inbox without filling in a phone number.

@@ -510,7 +510,10 @@ void RoomVocabulary::ReceiveCardQuestion(unsigned owner,const KscSaveValue& note
     WriteQuestionField(slot,1,Integer(int(owner)));
     WriteQuestionField(slot,2,CurrentMinute());
     for (unsigned i=3;i<7;++i) {
-        if (!f[i].text.empty()) WriteQuestionText(slot,i,f[i].text);
+        // A cancelled phone reply is still a string. Normalize the packed
+        // text tag even when its payload is empty, as in WithSaveTables.
+        const auto tag=f[i].word>>28;
+        if (tag==5 || tag==6) WriteQuestionText(slot,i,f[i].text);
         else WriteQuestionField(slot,i,f[i].word);
     }
 }
