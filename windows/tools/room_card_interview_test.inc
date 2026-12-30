@@ -2,7 +2,7 @@
 // another initialized vocabulary. Both questionnaires and the nickname
 // keyboard use their normal input handlers.
 std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::PackageView& font,
-                           gameplay::RoomTalkState& talk,bool cancel) {
+                           gameplay::RoomTalkState& talk,bool cancel,bool with_draft) {
     using Editor=gameplay::RoomWordEntry;
     Check(talk.word_entry_requested() && !talk.keyboard_initial_reading() && !talk.visitor_phone_requested(),
           "Wrong card suffix keyboard mode");
@@ -16,9 +16,32 @@ std::string EditCardSuffix(const std::filesystem::path& dir,const recovered::Pac
     Check(editor.phase()==Editor::Phase::editing,"Card suffix editor did not open");
     std::string suffix;
     if(cancel) {
-        tap(0x8000); tap(0x80); tap(0x80); // DONE to CANCEL.
+        constexpr unsigned up=0x10,right=0x20,left=0x80,triangle=0x1000,circle=0x2000,cross=0x4000,square=0x8000;
+        if(with_draft) {
+            tap(circle); tap(circle); tap(right);
+            const auto kana=editor.composition();
+            editor.Step(right,&font); // Switch to the alphabet.
+            for(unsigned i=0;i<6;++i) editor.Step(square,&font);
+            Check(editor.page()==1 && editor.row()==1 && editor.column()==0 &&
+                  kana.size()==2 && editor.composition()==kana,"Held Square escaped the page turn");
+            advance(1);
+            for(unsigned key:{right,up,circle,circle}) tap(key);
+            Check(editor.composition()==kana+"A","Alphabet switch lost the pending suffix");
+        }
+        tap(square); tap(left); tap(left); // DONE to CANCEL.
         Check(editor.row()==4 && editor.column()==0,"Card suffix cancellation not selected");
-        tap(0x2000);
+        if(with_draft) {
+            const auto draft=editor.composition();
+            tap(triangle); tap(right);
+            Check(editor.choosing_candidate() && editor.candidate_count()==2 &&
+                  editor.candidate_index()==1 && editor.candidate_texts()[1]==draft,"Wrong suffix candidate");
+            editor.Step(cross|left,&font);
+            editor.Step(cross,&font);
+            Check(!editor.choosing_candidate() && editor.page()==1 && editor.column()==0 && editor.row()==4 &&
+                  editor.composition()==draft && editor.written().empty() && editor.SaveHistory().empty(),
+                  "Dismissing candidates also moved focus, erased or learned the suffix");
+            tap(cross|circle); // Only Circle is fresh on CANCEL.
+        } else tap(circle);
     } else {
         tap(0x2000);
         Check(editor.picking(),"Missing card suffix kana picker");
@@ -94,7 +117,7 @@ void CheckCardInterview(const std::filesystem::path& dir,const recovered::Packag
         }
         if(talk.word_entry_requested()) {
             Check(asks==4 && !edited && route.address==7,"Unexpected card suffix editor");
-            const auto suffix=EditCardSuffix(dir,font,talk,cancel);
+            const auto suffix=EditCardSuffix(dir,font,talk,cancel,cancel && !disclose);
             address=cancel?default_address:std::string(name.text())+suffix;
             edited=true;
         }

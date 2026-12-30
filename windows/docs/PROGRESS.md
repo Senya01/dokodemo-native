@@ -4887,3 +4887,7 @@ The reading editor now keeps the last cell in view while the field scrolls. A pr
 ## Changing the last rows of the gift list
 
 The inventory regression marks seven stored gifts, including tied dates. Clearing an entry in the exchange tab must reveal its immediate successor at the same row with the corresponding icon and date. The test removes the remaining marks at both ends and checks the empty tab and the original date view.
+
+## Cancel from the suffix keyboard
+
+The local Kaeru card interview now exercises a mixed kana and Latin draft, the conversion list and cancellation. Cross with Left dismisses the candidates. A fresh confirmation then cancels the draft without entering the suffix or advancing twice.
