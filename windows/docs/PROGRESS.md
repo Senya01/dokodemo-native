@@ -4899,3 +4899,7 @@ A newly taught reading ending in ん leaves this three-word group one short. Rem
 ## Usagi introduces a guest
 
 The local introduction sets the existing visitor flag that skips a later draw. The regression keeps that flag and covers both gender answers at rank 71 and both sides of the 24 to 25 decision at rank 99. These are local contacts using the loaded vocabulary.
+
+## A visitor repeats a short or long reply
+
+The visitor checks render a short reply and an eight-kana reply for Robo, Usagi, Inu and Kaeru. They compare the glyphs and line breaks in the resident's report and at the next visit.

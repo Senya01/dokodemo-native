@@ -193,6 +193,40 @@ struct GuestBloodQuestion {
     }
 };
 
+// The report puts a hard break after the quoted answer. On the next
+// visit the resident continues on the same logical line instead.
+void CheckGuestReplyBalloon(const gameplay::RoomTalkState& talk,const recovered::PackageView& font,
+                            const std::string& answer,bool report) {
+    const auto quote="\x81\x75"+answer+"\x81\x76";
+    std::string expected;
+    for(char c:talk.text()) if(c!=0x16 && c!='\n') expected+=c;
+    const auto& lines=talk.lines();
+    Check(talk.cols()==9 && talk.rows()==4 && talk.message_revealed() && lines.size()<=4 &&
+          expected.find(quote)==0,"Guest quotation or balloon size changed");
+    // Earlier sentences may still be visible above the current message.
+    std::string visible;
+    auto first=lines.size();
+    bool after_quote=false;
+    while(first && visible.size()<expected.size()) {
+        const auto& line=lines[--first];
+        Check(!line.empty() && line.find("\x81\x76")!=0 && gameplay::MeasureUiText(line,font)<=144.f,
+              "Guest reply overflowed or left a closing quote at the start of a row");
+        visible=line+visible;
+        if(visible.size()==expected.size()-quote.size()) after_quote=true;
+    }
+    Check(visible==expected && (!report || after_quote),"Guest reply lost text or its explicit newline");
+    if(gameplay::MeasureUiText(quote,font)<=144.f) {
+        Check(lines.at(first).find(quote)==0,"Short guest quotation split unnecessarily");
+    } else {
+        // The retry contains eight ordinary double-byte kana. The actor's
+        // break table keeps the final kana and closing quote together.
+        Check(answer.size()==16,"Unexpected long guest reply");
+        auto prefix=quote.substr(0,quote.size()-4);
+        while(prefix.size()>2 && gameplay::MeasureUiText(prefix,font)>144.f) prefix.resize(prefix.size()-2);
+        Check(lines.at(first)==prefix,"Wrong first line of the quoted guest reply");
+    }
+}
+
 // Ask the returning guest to let the companion choose a question.
 // Each visit starts with the card earned in the previous one, with no row edits.
 // A returning visitor hears the answer before the regular topic menu.
@@ -203,7 +237,8 @@ struct GuestDelivery {
     std::vector<unsigned> replies;
     bool cleared=false, started=false, canceled=false;
 
-    void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc,unsigned choices) {
+    void Observe(const gameplay::RoomTalkState& talk,unsigned actor,unsigned pc,unsigned choices,
+                 const recovered::PackageView& font) {
         constexpr unsigned forward[]{0xc776,0xd290,0xc662,0xd511,0xd0ff};
         const auto& words=talk.vocabulary();
         if(pc==forward[actor]) {
@@ -220,8 +255,10 @@ struct GuestDelivery {
                 const auto question=std::string(words.FieldText(163,1))+"\x82\xc1\x82\xc4\x81\x63\nB\x81\x48\n";
                 Check(talk.text()==question,"Returning guest heard the wrong question");
             }
-            if(replies.size()==5 && route>=2)
+            if(replies.size()==5 && route>=2) {
                 Check(talk.text().find("\x81\x75"+answer+"\x81\x76")==0,"Returning guest missed the typed reply");
+                if(actor) CheckGuestReplyBalloon(talk,font,answer,false);
+            }
         }
         if(choices==4 && !started) {
             Check(cleared && words.QuestionField(1,0)==0x20200105 && !words.QuestionField(1,6),
@@ -642,7 +679,7 @@ void CheckGuestRevisit(gameplay::RoomTalkState& talk,const recovered::PackageVie
         }
         if(talk.visible() && talk.message_revealed() && last!=talk.message_pc()) {
             last=talk.message_pc();
-            if(delivery) delivery->Observe(talk,actor,last,questions);
+            if(delivery) delivery->Observe(talk,actor,last,questions,font);
             if(quiz) quiz->Response(actor,last);
             if(blood) blood->Response(actor,last);
             if(birthday) birthday->Observe(talk,actor,last,questions);
@@ -1542,8 +1579,11 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                                   {0xb5d2,0xc0c5,0xb4fc,0xc23a,0xbef3}};
     constexpr unsigned closing[]{0x7d5fa,0x5beec,0x9695,0xa60c,0x95a4};
     constexpr unsigned choices[]{2,5,7,2,3};
-    constexpr const char* labels[]{"\x82\xc8\x82\xc5\x82\xc8\x82\xc5","\x82\xc5\x82\xb1\x83\x73\x83\x93","ABC"};
+    std::string labels[]{"\x82\xc8\x82\xc5\x82\xc8\x82\xc5","\x82\xc5\x82\xb1\x83\x73\x83\x93","ABC"};
     auto& words=talk.vocabulary();
+    // Keep the immediate ABC reply as a control. On retry use all eight
+    // kana slots, still distinct from either of the offered gestures.
+    if(actor && retry) labels[2]=labels[0]+labels[0];
     const auto incoming=words;
     const auto question=words.QuestionText(1,3)+"\x82\xc1\x82\xc4\x81\x63\nB"+
                         (actor==4?"\x83\x50\x83\x8d":"")+"\x81\x48";
@@ -1583,6 +1623,7 @@ void GuestResponse(gameplay::RoomTalkState talk,gameplay::ColdRoomActor body,
                     const auto quote="\x16\x81\x75"+std::string(labels[selected])+"\x81\x76\x16\n";
                     Check(talk.text().find(quote)==0,
                           "Guest report did not repeat the entered text");
+                    if(actor) CheckGuestReplyBalloon(talk,font,labels[selected],true);
                 }
             }
         }
