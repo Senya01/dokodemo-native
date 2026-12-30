@@ -4551,3 +4551,7 @@ Under Room menu commands, six controls and five character notebooks link to the 
 ## Input tiles on the README map
 
 The menu grid now has a row of six controls and five character notebooks. Green tiles describe the verified control, blue tiles show the number of focus checks. These are measurements from existing tests, so adding the row leaves the overall progress denominator unchanged.
+
+## Stand before a blocked approach
+
+The corner check used to request the walk directly. It now follows the contact controller from both a standing start and seated activity 539. In the seated case the actor must stand with command 151 before starting 186. The test checks the saved center through both commands and waits for arrival before allowing the next topic.

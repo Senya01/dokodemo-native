@@ -3,6 +3,7 @@
 #include "gameplay/room_motion_effects.h"
 #include "gameplay/room_activity_phase.h"
 #include "gameplay/room_camera.h"
+#include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_talk_renderer.h"
 #include "gameplay/pokepi_raster.h"
 #include "gameplay/room_activity_selector.h"
@@ -464,16 +465,52 @@ void VerifyBlockedApproach(const std::filesystem::path& dir, bool next_activity)
           path[0]==std::array<float,2>{1125,1384.375f} && path[1]==saved.target &&
           room.DirectActorRoute(origin,path.front()) && room.DirectActorRoute(path.front(),saved.target),
           "Unexpected selector-0 grid route in destination 3");
-    Check(actor.RequestConversationControl(186),"Corner approach did not start");
-    for(unsigned i=0;i<512 && !actor.command_ready();++i) Step(actor);
-    Check(actor.command_ready() && actor.position()==origin,"Corner approach prep moved Kaeru");
-    if(!actor.BeginConversationApproach(room,saved)) throw std::runtime_error(actor.error());
+    // A call after 539 must stand Kaeru up before 186. Keep the region
+    // selected by the real contact flow through both commands and both legs.
+    dokodemo::gameplay::RoomConversationFlow flow;
+    dokodemo::gameplay::RoomActorRegion selected{};
+    unsigned queries=0, polls=0;
+    const auto advance_contact=[&] {
+        flow.Advance({actor.light_on(),actor.source_flag25a(),actor.source_field50(),actor.source_field5c(),
+                      2,0,actor.started_activity(),actor.command_ready(),3},[&] {
+            ++queries;
+            selected=room.QueryActorRegion(actor.position());
+            return selected.inside;
+        },[&] { ++polls; return actor.ConversationApproachDone(); });
+    };
+    Check(actor.source_field50()==(next_activity?4u:1u) && flow.BeginNamedContact(4,0),
+          "Unexpected corner posture or unavailable Kaeru contact");
+    advance_contact();
+    Check(flow.wants_attention() && queries==1,"Outside contact skipped attention");
+    flow.FinishAttention(); // Isolate the message return, as in ConversationWithTelevision.
+    std::vector<unsigned> requested,started;
+    for(unsigned i=0;i<512 && !flow.start_approach();++i) {
+        Step(actor);
+        if(auto command=actor.started_activity()) started.push_back(*command);
+        advance_contact();
+        Check(!flow.interrupt_requested() && !flow.close_camera() && !polls && actor.position()==origin,
+              "Kaeru moved or polled the route before preparation returned");
+        if(auto command=flow.actor_request()) {
+            requested.push_back(*command);
+            Check(actor.RequestConversationControl(*command),"Corner preparation refused");
+        }
+    }
+    const auto expected=next_activity?std::vector<unsigned>{151,186}:std::vector<unsigned>{186};
+    Check(flow.start_approach() && requested==expected && started==expected && actor.command_ready() &&
+          actor.source_field50()==1 && actor.source_field58()==0 && queries==2 && !selected.inside &&
+          selected.target==saved.target,"Corner preparation lost the posture, receipt or saved center");
+    if(!actor.BeginConversationApproach(room,selected)) throw std::runtime_error(actor.error());
     Check(!actor.ConversationApproachDone() && actor.position()==origin,"Actor skipped approach");
     unsigned steps=0;
     bool passed_corner=false;
     for(unsigned i=0;i<2500 && !actor.ConversationApproachDone();++i) {
         const auto before=actor.position();
         Step(actor);
+        const auto previous_polls=polls;
+        advance_contact();
+        Check(polls==previous_polls+1 && queries==2 && !flow.actor_request() && !flow.start_approach() &&
+              flow.close_camera()==actor.ConversationApproachDone() && !flow.wants_topic(),
+              "Contact missed a GAME18 poll, changed the route or resumed early");
         if(actor.position()==path.front()) {
             Check(!actor.ConversationApproachDone(),"GAME18 released before the second leg");
             passed_corner=true;
@@ -483,6 +520,12 @@ void VerifyBlockedApproach(const std::filesystem::path& dir, bool next_activity)
     }
     Check(steps>1 && passed_corner && actor.ConversationApproachDone() && actor.position()==saved.target &&
           room.ContainsActor(actor.position()) && actor.source_field50()==1,"Kaeru never reached the saved center");
+    for(unsigned tick=1;tick<=15;++tick) {
+        Step(actor);
+        advance_contact();
+        Check(flow.wants_topic()==(tick==15) && actor.position()==saved.target && queries==2,
+              "Kaeru contact did not reach topic selection after the arrival delay");
+    }
     std::cout<<"Kaeru approach completed in "<<steps<<" moving updates\n";
 }
 
