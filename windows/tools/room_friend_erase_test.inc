@@ -202,24 +202,36 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
         }
         throw std::runtime_error("Selected visitor is off the paper or behind the footer");
     };
+    // Put the two surviving local visitors last in date order, in distinct slots.
+    mixed.WriteNumber(657,5,int(calendar_diary_checks::Minute(4,8)));
+    mixed.WriteNumber(602,5,int(calendar_diary_checks::Minute(4,7)));
+    mixed.SetVisitorPhone(657,"657");
+    mixed.SetVisitorPhone(602,"602");
     book.Open(0,&mixed);
     step(0);
     visible(602);
     step(0x10);
     Require(book.selection()==98 && book.count()==99,"Up did not reach the last name");
     visible(650);
-    step(0x2000);
-    for(unsigned n=0;n<10;++n) step(0);
-    Require(book.actions_ready() && book.action_count()==3,"Missing visitor actions");
-    step(0x40);
-    step(0x2000);
-    for(unsigned n=0;n<30 && book.active_delete_choice()<0;++n) step(0);
-    Require(book.active_delete_choice()==0,"No active visitor deletion prompt");
-    step(0x2000);
-    for(unsigned n=0;n<15 && !book.deletion_pending();++n) step(0);
-    Require(book.deletion_pending() && book.selected_row()==650 && mixed.EraseFriendCard(unsigned(book.selected_row()-600)),
-            "Delete lost the sorted visitor");
-    book.FinishDeletion();
+    const auto actions=[&] {
+        step(0x2000);
+        for(unsigned n=0;n<10;++n) step(0);
+        Require(book.actions_ready() && book.action_count()==3 && !book.action_cursor(),
+                "Missing visitor actions or wrong initial command");
+    };
+    const auto erase=[&](int row) {
+        actions();
+        step(0x40);
+        step(0x2000);
+        for(unsigned n=0;n<30 && book.active_delete_choice()<0;++n) step(0);
+        Require(book.active_delete_choice()==0,"No active visitor deletion prompt");
+        step(0x2000);
+        for(unsigned n=0;n<15 && !book.deletion_pending();++n) step(0);
+        Require(book.deletion_pending() && book.selected_row()==row &&
+                mixed.EraseFriendCard(unsigned(book.selected_row()-600)),"Delete lost the sorted visitor");
+        book.FinishDeletion();
+    };
+    erase(650);
     Require(book.count()==98 && book.selection()==97 && !mixed.HasField(650,0),"Wrong cursor after deletion");
     visible(657);
     step(0x40);
@@ -230,6 +242,66 @@ void CheckFriendArrows(const std::filesystem::path& game, const dokodemo::gamepl
     step(0x10);
     Require(!book.tab() && book.selection()==97,"Re-sorting restored a deleted name");
     visible(657);
+
+    ProfileText player,nickname,phone;
+    Require(player.Assign(words.FieldText(600,1)) && nickname.Assign(words.FieldText(600,21)) &&
+            phone.Assign(words.FieldText(600,25)),"Cannot prepare own card");
+    const auto profile=AdoptProfile(actor,nickname,player,2,1980,1,1,1,phone,{0,0,30,14,1,1,2026});
+    dokodemo::recovered::RngNativeOwner rng;
+    rng.ImportCurrentState64(1,actor+1,"own card seal");
+    const auto inspect=[&](unsigned row,bool own) {
+        const auto cursor=book.selection(),tab=book.tab(),count=book.count();
+        Require(book.selected_row()==int(row) && book.scroll()>0,"Lost scrolled contact");
+        if(own) book.Step(0x1000,true,&rng);
+        else {
+            actions();
+            step(0x2000);
+            for(unsigned n=0;n<10;++n) step(0);
+        }
+        std::fill(vram.begin(),vram.end(),0);
+        Require(book.detail() && book.Draw(profile,mixed.player_saying(),font,vram,0),
+                "Missing scrolled contact or player card");
+        const auto field=[&](std::string_view text,int x,int y) {
+            std::vector<std::uint8_t> mask(surface);
+            DrawUiText(text,x,y,font,mask,0,{255,255,255});
+            unsigned strokes=0;
+            for(int j=y;j<y+16;++j) for(int i=0;i<480;++i) {
+                const auto p=4*(512*j+i);
+                if(mask[p]!=255) continue;
+                Require(vram[p]==85 && vram[p+1]==47 && vram[p+2]==13,
+                        "Wrong name or phone on scrolled card");
+                ++strokes;
+            }
+            Require(strokes>0,"Expected visible card text");
+        };
+        // NOTE 211 centers the player name. NOTE 217 starts the phone field.
+        const auto name=own ? player.text() : mixed.FieldText(row,1);
+        field(name,int(186-MeasureUiText(name,font)*.5f),99);
+        field(own ? "123" : std::to_string(row),124,224);
+        step(0x4000);
+        Require(book.tab()==tab && book.selection()==cursor && book.count()==count && book.scroll()>0,
+                "Leaving card detail changed the sorted list");
+        visible(row);
+    };
+    inspect(657,false);
+    inspect(657,true);
+    step(0x80);
+    Require(book.tab()==3 && book.selected_row()==699,"Wrong newest contact after card return");
+    step(0x10);
+    visible(602);
+    step(0);
+    step(0x10);
+    visible(657);
+    Require(book.selection()==96,"Did not reach the penultimate date");
+    inspect(657,false);
+    inspect(657,true);
+    erase(657);
+    Require(book.tab()==3 && book.count()==97 && book.selection()==96 &&
+            !mixed.HasField(657,0) && mixed.HasField(602,0),"Wrong survivor after scrolled deletion");
+    visible(602);
+    inspect(602,false);
+    inspect(602,true);
+    inspect(602,false);
 
     book.Open(0);
     step(0);

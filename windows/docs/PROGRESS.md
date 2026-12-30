@@ -5099,3 +5099,7 @@ With a four-character name and a long custom suffix, the text engine grouped ele
 ## Which gift is highlighted
 
 The full bag case marks two of 170 slots, declines a discard on the date tab and checks the rendered list. A held arrow followed by a tab change selects slot 168. Unmarking it exposes slot 169. Discarding that item must leave the declined gift and a duplicate in slot zero alone.
+
+## A new name in the same row
+
+Deleting contact 657 at index 96 leaves the cursor on the same row. The name and phone number must now belong to contact 602. The five companion checks compare the visible strokes and open the player and contact cards again in both directions.
