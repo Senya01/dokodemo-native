@@ -149,6 +149,8 @@ def main():
             checks = {workers.submit(run, scene): scene for scene in scenes}
             edges = ("west", "east")
             edge_passes = 0
+            store_passed = False
+            checks[workers.submit(run, "store", "--store-camera-slot")] = "store"
             checks.update({workers.submit(run, edge, "--roof-contact-slot"): edge for edge in edges})
             for check in as_completed(checks):
                 result = check.result()
@@ -156,13 +158,15 @@ def main():
                 sys.stdout.buffer.flush()
                 if result.returncode:
                     print(f"Destination {checks[check]} exited with 0x{result.returncode:08X}", flush=True)
+                elif checks[check] == "store":
+                    store_passed = True
                 elif checks[check] in edges:
                     edge_passes += 1
                 else:
                     passed += 1
     print(f"{edge_passes}/{len(edges)} roof conversations returned home")
     print(f"{passed}/{len(scenes)} destinations returned home")
-    return int(passed != len(scenes) or edge_passes != len(edges))
+    return int(passed != len(scenes) or edge_passes != len(edges) or not store_passed)
 
 
 if __name__ == "__main__":

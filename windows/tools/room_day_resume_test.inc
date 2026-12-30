@@ -328,8 +328,17 @@ struct DepartureCover {
     }
 };
 
+struct StoreCameraTrial {
+    bool sender=false;
+    unsigned scene_model=0,serial=0,first_frame=0,home_command=0,home_frame=0;
+    std::vector<int> modes;
+    std::array<std::vector<std::uint8_t>,3> rgb;
+    std::array<float,3> camera{};
+};
+
 int CheckDestinationSlot(const std::filesystem::path& install,const std::filesystem::path& input,
-                         unsigned scene,DestinationFixture fixture=DestinationFixture::initial) {
+                         unsigned scene,DestinationFixture fixture=DestinationFixture::initial,
+                         StoreCameraTrial* shop=nullptr) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     auto saved=DecodeRetailUtilityRequest(original,RetailSaveProfile{});
@@ -397,6 +406,25 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
     auto clock=saved.profile.SavedAt();
     clock[1]=clock[2]=0;
     clock[3]=scene==7?23:12;
+    if(shop) Require(!named && scene==17 && !extra && !saved.profile.ReadLetterSender(),
+                     "Store comparison needs Toro with no previous companion");
+    // Make a second component input with the previous Robo recorded through
+    // the profile API. Both trials start from independent copies of the slot.
+    if(shop && shop->sender) {
+        const auto reader=saved.profile.ReadProfile();
+        auto sender=reader;
+        sender.actor=1;
+        Require(!saved.profile.ReadLetterSender() && reader.actor==0 &&
+                sender.nickname.Assign("PreviousActor") && sender.player.Assign("PreviousPlayer"),
+                "Unexpected state before previous companion fixture");
+        saved.profile.Adopt(sender);
+        saved.profile.RememberLetterSender();
+        saved.profile.Adopt(reader);
+        saved.profile.SetFullMenuMode();
+        const auto prior=saved.profile.ReadLetterSender();
+        Require(prior && prior->actor==1 && saved.profile.ReadProfile().actor==0,
+                "No sender in active profile");
+    }
     ResumeDayRoom run(install,saved,clock);
     run.Start(day,day);
     auto initial_serial=run.room.activity_snapshot().serial;
@@ -417,6 +445,13 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         cover.Observe(run);
         for (const auto& event:run.room.departure_events()) {
             const std::string_view name=event.name;
+            if(shop && name=="room-camera") {
+                const int follow=field(event,"follow");
+                Require(field(event,"scene")==17 && (follow==0 || follow==1) &&
+                        field(event,"fov")== (follow?18:30) && field(event,"z")== (follow?600:980),
+                        "Unexpected store camera transition");
+                shop->modes.push_back(follow);
+            }
             if (name=="consumed" && field(event,"scene")==int(scene)) {
                 model=unsigned(field(event,"resource",0));
                 Require(model>=30+3*scene && model<=32+3*scene,"Wrong adopted scene model");
@@ -528,6 +563,38 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         if(check_deadline)
             Require(arrival_minute>=0 && deadline-arrival_minute>=5 && deadline-arrival_minute<=10,
                     "Outing did not arm a return deadline 5 to 10 minutes after departure");
+        if(shop) {
+            for(unsigned tick=0;tick<2800;++tick) {
+                step();
+                const auto now=run.room.activity_snapshot();
+                if(now.wide_view && now.subject_x==4100.f) break;
+            }
+            shop->scene_model=model;
+            shop->serial=away_serial;
+            shop->first_frame=run.frames;
+            auto sample=[&](unsigned index) {
+                const auto now=run.room.activity_snapshot();
+                const bool close=shop->sender && index==1;
+                Require(!returned && now.inputs.scene==17 && away==956 && now.serial==shop->serial &&
+                        now.subject_x==4100.f && now.wide_view!=close,"Lost the walk during the R check");
+                Require(now.camera_x>(close?3300.f:2600.f) && now.camera_x<(close?3500.f:2700.f),
+                        "Camera stopped short of the store");
+                shop->camera[index]=now.camera_x;
+                auto& rgb=shop->rgb[index];
+                const auto offset=((run.frames-1)%2)*surface;
+                rgb.reserve(480*272*3);
+                for(unsigned y=0;y<272;++y)for(unsigned x=0;x<480;++x) {
+                    const auto* p=run.frame.data()+offset+4*(512*y+x);
+                    rgb.insert(rgb.end(),p,p+3);
+                }
+            };
+            sample(0);
+            step(0x0200); step();
+            sample(1);
+            for(unsigned i=0;i<8;++i) step();
+            step(0x0200); step();
+            sample(2);
+        }
         if (!named && scene==12 && trip==0) {
             // Let the real activities walk to both ends of the roof. A home
             // clamp after the first sample strands the camera at +/-940.
@@ -579,6 +646,11 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
         Require(returned && ReadRetailSlot(input)==original && !std::filesystem::exists(install/"savedata"),
                 "No home scene adoption or the outing modified save data");
         const auto active=run.room.activity_snapshot();
+        if(shop) {
+            shop->home_command=*active.started_command;
+            shop->home_frame=run.frames;
+            return 0;
+        }
         std::cout << "Actor " << actor << " trip " << trip+1 << " destination " << scene << " model " << model
                   << " RGB " << image.visible << " ASC " << away << " then home ASC " << *active.started_command
                   << ", activity serials " << initial_serial << " -> " << away_serial << " -> " << active.serial
@@ -615,6 +687,36 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                 "Donor or output slot changed during cold verification");
         std::cout<<"Actor "<<actor<<" destination "<<scene<<" survived System save and cold menu\n";
     }
+    return 0;
+}
+
+int CheckStoreCamera(const std::filesystem::path& install,const std::filesystem::path& input) {
+    StoreCameraTrial first,second;
+    second.sender=true;
+    for(auto* trial:{&first,&second}) {
+        CheckDestinationSlot(install,input,17,DestinationFixture::initial,trial);
+        Require(trial->home_command && trial->home_frame>trial->first_frame+12,
+                "Store walk did not resume at home");
+    }
+    Require(first.scene_model==second.scene_model && first.serial==second.serial &&
+            first.first_frame==second.first_frame && first.home_frame==second.home_frame &&
+            first.home_command==second.home_command,"Store trials took different paths");
+    Require(first.modes.empty() && second.modes==std::vector<int>({1,0}),
+            "R requires a previous companion and must toggle exactly twice");
+    Require(first.rgb[0]==second.rgb[0] && first.rgb[2]==second.rgb[2] &&
+            first.rgb[0].size()==480*272*3 && first.rgb[2].size()==480*272*3 &&
+            first.rgb[1].size()==480*272*3 && first.rgb[1].size()==second.rgb[1].size(),
+            "Store comparison lost a complete matching wide frame");
+    unsigned changed=0;
+    for(std::size_t p=0;p<first.rgb[1].size();p+=3) {
+        const auto* left=first.rgb[1].data()+p;
+        if(!std::equal(left,left+3,second.rgb[1].data()+p)) ++changed;
+    }
+    Require(changed>100000,"The follow camera did not reach the screen");
+    std::cout<<"Store camera model "<<first.scene_model<<" serial "<<first.serial
+             <<" frame "<<first.first_frame<<" wide "<<int(first.camera[0])<<" follow "<<int(second.camera[1])
+             <<" back "<<int(second.camera[2])<<" RGB "<<changed<<" home "<<first.home_command
+             <<" update "<<first.home_frame<<'\n';
     return 0;
 }
 
