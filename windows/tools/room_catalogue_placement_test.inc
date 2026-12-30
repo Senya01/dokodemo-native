@@ -371,6 +371,81 @@ int CheckGiftCatalogue(const std::filesystem::path& game) {
 
     CheckReflow(assets,media,*source,draw,empty);
 
+    // Exercise the same home model teardown and return as an outing. Keep
+    // both alternative placements visible while a gift replaces the wallpaper.
+    {
+        const auto room_rgb=[&](const Home& home) {
+            constexpr std::array<float,16> world{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+            Bytes rgb;
+            rgb.reserve(2*480*272*3);
+            for (const int pan:{-950,600}) {
+                auto view=camera;
+                view[12]=-float(pan)*x;
+                auto rig=lighting;
+                RoomDrawQueue layers;
+                rig.queue=&layers;
+                Bytes page=empty;
+                Require(home.models.Draw(room,clips,view,page,0,&rig) &&
+                        room.Draw(clips,world,view,page,0,&rig) &&
+                        home.models.DrawGifts(room,clips,view,page,0,&rig) &&
+                        layers.Draw(page,0,nullptr),"Could not composite the furnished room");
+                for(unsigned row=0;row<272;++row) for(unsigned col=0;col<480;++col) {
+                    const auto* p=page.data()+4*(row*512+col);
+                    rgb.insert(rgb.end(),p,p+3);
+                }
+            }
+            return rgb;
+        };
+        auto live=std::make_unique<Home>(*source);
+        live->Bind(media);
+        const auto slot=[](int id){return RoomInventory::slot_count-1-id;};
+        const auto place=[&](int id,unsigned spot,unsigned parent) {
+            RngNativeOwner rng;
+            rng.ApplyInitializerTimeT32(65536,1,"Occupied alternative gift placement");
+            if (!live->models.PlaceGift(media,live->calendar,live->inventory,slot(id),rng,error))
+                throw std::runtime_error(error);
+            const auto& row=live->inventory.slot_item(slot(id))->fields;
+            Require(row[6] && row[7]==(integer|spot) && row[8]==(parent?(integer|parent):0u),
+                    "Gift chose the wrong occupied spot or parent");
+        };
+        const auto store=[&](Home& home,int id) {
+            if (!home.models.StoreGift(home.calendar,home.inventory,slot(id),error))
+                throw std::runtime_error(error);
+        };
+        const auto stock=room_rgb(*live);
+        place(117,6,0);
+        const auto wallpaper=room_rgb(*live);
+        // Both layouts offer spots 9 and 11. The seed favours the first
+        // in a tie, so only the occupied width sends 47 to the other parent.
+        place(98,9,6);
+        const auto first=room_rgb(*live);
+        place(47,11,8);
+        const auto both=room_rgb(*live);
+        Require(stock!=wallpaper && wallpaper!=first && first!=both,
+                "A wall or shelf placement contributed no visible RGB");
+        auto cold=std::make_unique<Home>();
+        cold->Load(assets);
+        cold->Restore(live->Save());
+        cold->Bind(media);
+        live->models.Clear();
+        live->Bind(media);
+        Require(room_rgb(*live)==both && room_rgb(*cold)==both,
+                "Returning home or reloading changed an occupied placement");
+        // Remove opposite items. A renderer which dropped 98 while adding
+        // 47 would still pass a comparison with the first gift alone.
+        store(*cold,98);
+        const auto other=room_rgb(*cold);
+        Require(other!=both && other!=wallpaper && other!=first &&
+                cold->inventory.PlacementWord(slot(47),7)==(integer|11),
+                "A gift vanished or switched parents during rebind");
+        store(*live,47);
+        Require(room_rgb(*live)==first,"Storing the alternate gift disturbed the first");
+        store(*live,98);
+        Require(room_rgb(*live)==wallpaper,"Storing both gifts lost the replacement wallpaper");
+        store(*live,117);
+        Require(room_rgb(*live)==stock,"Default wallpaper did not return after the outing");
+    }
+
     // The mask table includes 38 non-inventory definitions. Pin both the
     // layout data and the RSM1 sequence in numeric ID order to catch swaps.
     const auto masks=ReadAsset(media/"gift-placement-masks.bin");

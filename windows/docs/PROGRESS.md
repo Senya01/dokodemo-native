@@ -5295,3 +5295,7 @@ Keyboard and controller directions share a repeat timer. The test follows a seco
 ## The last word and the Back button
 
 Back used to erase an outcome already received by the room. When the last pass or acknowledgement has been sent, one poll can now settle that update. If the result is still pending, Back closes the match. The local pair checks both scores, a single promotion, the 90-update board and return to normal activity. The test also covers cancellation during the final send and disconnects. It does not simulate two physical machines.
+
+## Two presents and a wallpaper
+
+The test places gifts 98 and 47 with wallpaper 117. It compares visible RGB after the scene is rebuilt and after an in-memory restore. Removing each gift leaves the other objects intact, including the replacement wallpaper. Storing the wallpaper restores the initial room.
