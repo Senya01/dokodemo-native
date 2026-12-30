@@ -581,6 +581,43 @@ void NaturalTimedControls(const std::filesystem::path& game) {
     }
 }
 
+// The same June period keeps the lamp on across the window's dawn fade.
+void CheckOpenRoomDawn(const std::filesystem::path& game) {
+    const auto sample=[&](unsigned start,unsigned finish) {
+        const auto clock=[](unsigned seconds) {
+            return std::array<std::uint32_t,7>{0,seconds%60,seconds/60%60,seconds/3600,19,6,2026};
+        };
+        PostProfile room;
+        std::string error;
+        if (!room.Load(game,0u,clock(start*60-2),error)) throw std::runtime_error(error);
+        std::vector<uint8_t> vram(2*1024*1024);
+        std::vector<std::uint64_t> images;
+        bool clock_ok=true;
+        for (unsigned frame=0;frame<=104;++frame) {
+            // WindowState supplies the current second and skips suspended frames.
+            const auto elapsed=frame*1001u/30000u;
+            const auto second=(frame<60 ? start : finish)*60-2+elapsed;
+            const auto calendar=clock(second);
+            const auto offset=(frame%2)*surface;
+            if (!room.Draw(vram,offset,0,nullptr,nullptr,&calendar))
+                throw std::runtime_error(room.last_error());
+            if (frame>=60) {
+                const auto shot=Visible(vram,offset);
+                Require(shot.visible>0,"Home was covered during the dawn comparison");
+                images.push_back(shot.hash);
+            }
+            if (frame==90 || frame==91)
+                clock_ok &= room.activity_snapshot().solar_tick==second*60+1+(frame-90);
+        }
+        return std::make_pair(std::move(images),clock_ok);
+    };
+    const auto night=sample(200,200),dawn=sample(290,290),resumed=sample(200,290);
+    Require(night.first!=dawn.first,"Dawn controls did not change the open home");
+    Require(resumed.first==dawn.first,"Same-day resume left the home window at night");
+    Require(night.second && dawn.second && resumed.second,
+            "Open home lost the calendar second or the following animation tick");
+}
+
 // Enter just before a room period boundary. The introductory history is
 // isolated here; both light requests and the walk back use the shipped ASCs.
 void NaturalRoomLamp(const std::filesystem::path& game, bool start_lit, bool cover_switch = false) {
@@ -3323,6 +3360,7 @@ int main(int argc, char **argv) try {
     ConversationInterrupt();
     ConversationWithTelevision(game);
     FirstActivityPhase();
+    CheckOpenRoomDawn(game);
     NaturalRoomLamp(game, false);
     NaturalRoomLamp(game, true);
     NaturalRoomLamp(game, false, true);

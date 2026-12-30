@@ -5151,3 +5151,7 @@ Usagi’s lesson at rank 169 takes two different words from the starting diction
 ## Robo’s repeated trait question
 
 With nineteen prior answers on the word, the three-way prompt expires after 5,400 updates. The same choices return without consuming another draw or marking the unanswered trait. The test then answers the prompt and follows the three reactions. The two trait selectors use native handlers, so this check grants no script-frame coverage to procedures 391 and 392.
+
+## Dawn after resuming the game
+
+The host normally draws around 30 times per second while scene lighting uses 60 ticks per second. New calendar seconds now position the light track even during play. Frames between samples keep advancing. In June, resuming from 03:20 at 04:50 matches the dawn control on both frame buffers. The comparison supplies calendar times to the renderer and does not change the system clock.

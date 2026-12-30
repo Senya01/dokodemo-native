@@ -1237,16 +1237,17 @@ bool PostProfile::Draw(std::vector<std::uint8_t> &vram, std::size_t offset, std:
         const bool changed_day = room.clock[4] != (*calendar)[4] ||
                                  room.clock[5] != (*calendar)[5] ||
                                  room.clock[6] != (*calendar)[6];
-        // Full-screen panels replace DrawScene at home and on outings.
-        // MMENU overlays DrawScene, which still advances its own track.
-        const bool panel_elapsed = room.current_view != Data::View::room &&
+        // Home and outdoor lighting use 60 ticks per second. The host can
+        // supply fewer draws or resume on the same day. Seek on each new
+        // second and let draws in between advance the animation as usual.
+        const bool changed_time =
             (room.clock[1] != (*calendar)[1] || room.clock[2] != (*calendar)[2] ||
              room.clock[3] != (*calendar)[3]);
         room.clock = *calendar;
         // A suspension can skip midnight even when both dates share
         // a solar row. Only the seasonal clock follows the date change.
         if (changed_day) room.season = RoomSolarSeason(room.clock[5], room.clock[4]);
-        if (changed_day || panel_elapsed) {
+        if (changed_day || changed_time) {
             room.light_time = room.clock[3]*216000 + room.clock[2]*3600 + room.clock[1]*60;
         }
     }
