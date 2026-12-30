@@ -691,6 +691,26 @@ dialog #close {display:block}
   #holds-grid .names {font-size:11px}
   #holds-grid .scale {font-size:10px}
 }
+#storage {container-type:inline-size}
+#storage [data-storage=next] {--shade:var(--green)}
+#storage [data-storage=warn] {--shade:#efbe60}
+#storage [data-storage=load] {--shade:#7abfff}
+#storage-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:8px;margin:12px 0}
+#storage-grid .board {display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,2fr);gap:6px;align-items:start}
+#storage-grid .stages {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 3px;text-align:center;font-size:12px;color:var(--muted)}
+#storage-grid .labels {display:grid;grid-auto-rows:26px;font-size:12px;color:var(--muted);align-items:center}
+#storage-grid .labels .active {color:white}
+#storage-grid .questions-field {grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:26px}
+#storage-grid .questions-field span {display:grid;place-items:center;cursor:pointer;color:#0b1c22;font:600 11px/1 var(--mono)}
+#storage-grid .questions-field span:hover {outline:1px solid white;z-index:2}
+#storage-info {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:6px 16px}
+#storage-info p {margin:3px 0}
+#storage-info .question-actions {margin-top:0}
+@container (max-width:380px) {
+  #storage-grid .board {grid-template-columns:85px minmax(0,1fr);gap:4px}
+  #storage-grid .labels,#storage-grid .stages {font-size:11px}
+  #storage-grid .questions-field span {font-size:10px}
+}
 #menus {container-type:inline-size}
 #menus .legend {margin-top:8px}
 #menus [data-delivery=now] {--shade:var(--green)}
@@ -982,6 +1002,7 @@ dialog #close {display:block}
     <a href="#features">Features</a><a href="#checks">Windows checks</a><a href="#cases">Tests</a>
     <a id="controller-link" href="#controller" hidden>Controller</a>
     <a id="holds-link" href="#holds" hidden>Arrow timing</a>
+    <a id="storage-link" href="#storage" hidden>Startup</a>
     <a id="menus-link" href="#menus" hidden>Room menus</a>
     <a id="motion-link" href="#motion" hidden>Actors</a>
     <a id="attention-link" href="#attention" hidden>Room calls</a>
@@ -1083,6 +1104,24 @@ dialog #close {display:block}
       <p id="holds-response"></p>
     </div>
     <div class="question-actions"><a id="holds-test">Test details</a><a id="holds-policy">Input checks</a><a id="holds-source" target="_blank" rel="noreferrer">Test source</a></div>
+  </div>
+</section>
+<section id="storage" aria-labelledby="storage-heading" hidden>
+  <div class="header-line"><h2 id="storage-heading">Starting a game</h2><span id="storage-total" class="muted"></span></div>
+  <p class="description" id="storage-help">The game checks for a save before the logos and again at Select Menu. With an empty slot, less than 800 KiB triggers a warning. Choose a tile to follow the input and see the exact reading.</p>
+  <div class="legend" aria-label="Title decisions">
+    <span><i class="swatch" data-storage="next"></i>Direct</span>
+    <span><i class="swatch" data-storage="warn"></i>Confirm notice</span>
+    <span><i class="swatch" data-storage="load"></i>Saved profile</span>
+  </div>
+  <div id="storage-grid"></div>
+  <div id="storage-info">
+    <div aria-live="polite" aria-atomic="true">
+      <h3 id="storage-title"></h3>
+      <p id="storage-detail"></p>
+      <p class="stamp" id="storage-stage"></p>
+    </div>
+    <div class="question-actions"><a id="storage-test">Test details</a><a id="storage-source" target="_blank" rel="noreferrer">Test source</a><a id="storage-code" target="_blank" rel="noreferrer">Game code</a></div>
   </div>
 </section>
 <section id="menus" aria-labelledby="menus-heading" hidden>
@@ -2293,6 +2332,118 @@ dialog #close {display:block}
     first(0);
   }
   holdMap();
+  function titleStorage() {
+    const capacity=v.title_storage, changes=v.title_changes;
+    if(!fresh || (!capacity?.length && !changes?.mount?.length)) return;
+    $("#storage").hidden=$("#storage-link").hidden=false;
+    const fieldHost=$("#storage-grid"), nodes=[], labels=[];
+    let first, total=0;
+    function group(name,columns,rows,test,path) {
+      const area=el("div",undefined,"questions-group");
+      const heading=el("h3",name);
+      heading.append(el("span",rows.length+" routes","count"));
+      const layout=el("div",undefined,"board");
+      const stages=el("div",undefined,"stages");
+      columns.forEach(s=>stages.append(el("span",s)));
+      const names=el("div",undefined,"labels"), field=el("div",undefined,"questions-field");
+      field.setAttribute("role","slider");
+      field.setAttribute("aria-label",name);
+      field.setAttribute("aria-describedby","storage-help");
+      field.tabIndex=0;
+      const cells=[];
+      for(const row of rows) {
+        const label=el("span",row.name);
+        names.append(label);
+        labels.push(label);
+        row.steps.forEach(([word,kind,detail],column)=>{
+          const node=el("span",word);
+          node.dataset.index=cells.length;
+          node.dataset.storage=kind;
+          node.setAttribute("aria-hidden","true");
+          node.title=row.name+" · "+columns[column]+" · "+detail;
+          field.append(node);
+          nodes.push(node);
+          cells.push({node,row,label,detail,column});
+        });
+      }
+      field.setAttribute("aria-valuemin",1);
+      field.setAttribute("aria-valuemax",cells.length);
+      layout.append(el("div"),stages,names,field);
+      area.append(heading,layout);
+      fieldHost.append(area);
+      function choose(i,mark=true) {
+        const {node,row,label,detail,column}=cells[i];
+        field.setAttribute("aria-valuenow",i+1);
+        field.setAttribute("aria-valuetext",node.title);
+        if(!mark) return;
+        nodes.forEach(n=>n.classList.toggle("chosen",n===node));
+        labels.forEach(n=>n.classList.toggle("active",n===label));
+        $("#storage-title").textContent=row.name+" · "+columns[column];
+        $("#storage-detail").textContent=detail;
+        $("#storage-stage").textContent=row.path;
+        $("#storage-test").href="#"+testId(test);
+        $("#storage-source").href=source+"tools/"+path;
+        $("#storage-code").href=source+"src/gameplay/"+(row.file||"boot_to_display.cpp");
+      }
+      linkGrid(field,cells,choose);
+      choose(0,false);
+      if(!first) first=choose;
+      total+=rows.length;
+    }
+    const size=n=>n.toLocaleString("en-US")+" bytes";
+    if(capacity?.length) {
+      const cases=["1 byte short","800 KiB","1 byte over","Full disk","4 GiB","Freed space","Still low"];
+      group("Empty slot",["Boot","Menu","Back"],capacity.map((x,i)=>{
+        const boot=x.boot_warning, low=x.menu_warning, again=x.repeat_warning;
+        const pass=warn=>warn?["Notice","warn"]:["Direct","next"];
+        return {
+          name:cases[i],
+          file:"gui_title_state.cpp",
+          path:"Available at boot and menu · "+size(x.boot_bytes)+" → "+size(x.menu_bytes)+" · "+x.queries+" reads · Nickname keyboard",
+          steps:[
+            [...pass(boot),boot?"Confirm the warning to start the opening. All 319 logo frames match.":"The opening starts without a warning."],
+            [...pass(low),low?"New Pokepi asks for confirmation before character selection.":"New Pokepi goes straight to character selection."],
+            [...pass(again),again?"Back keeps the low reading. Confirm again to enter a nickname.":"After Back, choose New Pokepi again and enter a nickname."]
+          ]
+        };
+      }),"game-title-transition","title_transition_tests.cpp");
+    }
+    if(changes?.mount?.length) {
+      const mounts=changes.mount.map((x,i)=>({
+        name:["Slot appears","Slot removed","Late removal"][i],
+        path:"Slot at boot · "+(x.initial?"present":"absent")+" · At selection · "+(x.present?"present":"absent")+" · One capacity query",
+        steps:[
+          x.initial?["Saved","load","The initial read found a completed stay."]:
+            x.boot_warning?["Notice","warn","The slot arrives during a low space warning. Confirm to proceed."]:
+                           ["Empty","next","There is no save at startup. The slot arrives during the opening."],
+          x.menu_warning?["Notice","warn","The slot disappeared. New Pokepi now opens a low space warning."]:
+                         ["Saved","load","The second slot read makes Continue available."],
+          x.room?["Room","load",x.present?"Continue opens the empty room after the stay.":"The files are now gone. Continue opens the room from the profile read at the menu."]:
+                 ["Select","next","Confirm the warning to choose a character without replacing the old slot."]
+        ]
+      }));
+      const stamps=["Earlier","Equal","Later"];
+      const outcomes=[
+        ["Menu","warn","Acknowledge the clock notice to return to Continue."],
+        ["Select","next","After two notices, decline replacement once and then choose a new character."],
+        ["Start","load","Continue starts the transition even after the clock changes again. This check stops at the transition."],
+        ["Room","load","Continue opens the empty room after a completed stay."]
+      ];
+      const dates=changes.clock.map((x,i)=>({
+        name:["Earlier date","Equal time","Clock back","Clock ahead","Later time"][i],
+        path:"Time relative to the save · "+stamps[x.start]+" → "+stamps[x.finish]+" · Clock notices "+x.notices,
+        steps:[
+          [stamps[x.start],"load","The slot contains a completed stay. The clock reads "+stamps[x.start].toLowerCase()+" at startup."],
+          [stamps[x.finish],x.notices?"warn":"load",x.notices?"The clock must be later than the save to continue.":"A later clock enables Continue at validation."],
+          outcomes[x.reached]
+        ]
+      }));
+      group("Saved slot and clock",["Boot","Menu","Result"],[...mounts,...dates],"game-title-clock","room_title_clock_test.inc");
+    }
+    $("#storage-total").textContent=total+" routes · "+nodes.length+" decisions";
+    first(0);
+  }
+  titleStorage();
   function roomMenus() {
     const slots=v.menu_dispatch;
     if(!fresh || !slots?.length) return;
@@ -6664,6 +6815,7 @@ dialog #close {display:block}
     $("#cases .description").hidden=noActors;
     $("#controller").hidden=$("#controller-link").hidden || only.checked || !!query;
     $("#holds").hidden=$("#holds-link").hidden || only.checked || !!query;
+    $("#storage").hidden=$("#storage-link").hidden || only.checked || !!query;
     $("#menus").hidden=$("#menus-link").hidden || only.checked || !!query;
     $("#motion").hidden=$("#motion-link").hidden || only.checked || !!query;
     $("#attention").hidden=$("#attention-link").hidden || only.checked || !!query;
@@ -6691,7 +6843,7 @@ dialog #close {display:block}
     $("#decisions").hidden=$("#decision-link").hidden || only.checked || !!query;
     $("#switches").hidden=$("#switch-link").hidden || only.checked || !!query;
     $("#calls").hidden=$("#call-link").hidden || only.checked || !!query;
-    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#menus):not(#motion):not(#attention):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#trips):not(#excursions):not(#souvenirs):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
+    for (const section of document.querySelectorAll("main>section:not(#run):not(#controller):not(#holds):not(#storage):not(#menus):not(#motion):not(#attention):not(#jobs):not(#cues):not(#rotation):not(#visits):not(#phrases):not(#names):not(#phones):not(#cards):not(#partners):not(#calendar):not(#trips):not(#excursions):not(#souvenirs):not(#wheels):not(#presents):not(#letters):not(#invites):not(#recall):not(#topics):not(#questions):not(#procedures):not(#decisions):not(#switches):not(#calls)"))
       section.hidden=!section.querySelector(".tile:not([hidden]):enabled");
     $("#reset").hidden=$("#matches").hidden=!(query || only.checked);
     $("#matches").textContent=(matches?matches+" matching "+(matches===1?"tile":"tiles"):"No matching tiles")

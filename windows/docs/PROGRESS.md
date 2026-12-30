@@ -4417,3 +4417,7 @@ The title test runs on a private copy of a completed stay. When the slot arrives
 ## Evidence for each title clock and slot decision
 
 The Windows record keeps three slot changes and five clock comparisons. Each comparison records both clock values relative to the save, notice count and the last observed screen. One route ends as the transition starts. A separate later-time route reaches the empty room. Current records require all 45 measurements from the pinned test and wrapper. Older records with no slot or clock rows leave the grid empty.
+
+## Inspect startup decisions on the interactive map
+
+Startup groups the seven empty-volume cases and eight cases involving a saved slot. Select any of the 45 stages to read the observed outcome and the corresponding test and source links. For an empty slot, Back uses the menu reading again. The saved routes separate clock notices, character selection, the start of a transition and arrival in the room. These tiles describe checks within the existing title requirements.
