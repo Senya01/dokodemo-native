@@ -2275,6 +2275,46 @@ def read_activity_framing(actor, found, samples, cameras):
     return fields
 
 
+GREETING_FIELDS = ("old_pixels", "old_cover", "pixels", "cover", "left", "right", "top", "bottom")
+GREETING_TRACES = {
+    "Toro": "92750e280598d333b0c29358f9712a96b38697ee70fa201d294054c0d3af52be",
+    "Robo": "0fe8346142d6303d5bfe54735e867283176d80acaa101bca7eb18f23da427ed0",
+    "Usagi": "bca77e35bc74aebf09fd5d730f73bb9796d439b67e68f823d9a43bb9ab223528",
+    "Inu": "72b681ea402195a4f4210a338b97d7f81051e0ed88e204cd3cd454b3e270d040",
+    "Kaeru": "472e6f9cfb8814736560e4c47c0b9a51d379f7f04e6697356e409244b3a0fec7",
+}
+
+
+def pack_greetings(frame, rows):
+    """Match the DIALOG panel and actor rendered at each walk endpoint."""
+    keys = [(s, mode) for s, _ in FRAME_WALKS for mode in ("wide", "follow")]
+    require(len(rows) == len(keys), "Incomplete greeting comparison")
+    fields = {}
+    for pair, row in zip(keys, rows, strict=True):
+        require(len(row) == 10 and tuple(row[:2]) == pair and type(row[0]) is int
+                and all(type(n) is int for n in row[2:]), "Unexpected greeting sample")
+        s, mode, old_pixels, old_cover, pixels, cover, left, right, top, bottom = row
+        prefix = f"{s}_{mode}_"
+        x = frame.get("frame_" + prefix + "left")
+        body = frame.get("frame_" + prefix + "pixels")
+        require(type(x) is int and type(body) is int and 0 < left <= right < x < 479
+                and 0 < top <= bottom < 271 and 5000 < pixels <= (right-left+1)*(bottom-top+1)
+                and cover == 0 and 0 <= old_cover <= min(old_pixels, body) and old_pixels <= 480*272,
+                "Invalid greeting or missing actor bounds")
+        fields.update(("greeting_" + prefix + key, n) for key, n in zip(GREETING_FIELDS, row[2:], strict=True))
+    return fields
+
+
+def read_greetings(actor, found, cameras):
+    rows = [(s, m, *(found.get(f"greeting_{s}_{m}_{key}") for key in GREETING_FIELDS))
+            for s, _ in FRAME_WALKS for m in ("wide", "follow")]
+    fields = pack_greetings(found, rows)
+    require(digest(rows) == GREETING_TRACES[actor], f"Changed {actor} greeting frames")
+    for s, m, *values in rows:
+        cameras[s]["framing"][m]["greeting"] = dict(zip(GREETING_FIELDS, values, strict=True))
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2331,6 +2371,9 @@ def activity_tables(tests, *, current=True):
         if current or any(k.startswith("frame_") for k in found):
             require(bool(cameras), "Framing counters require camera samples")
             fields.update(read_activity_framing(actor, found, samples, cameras))
+        if current or any(k.startswith("greeting_") for k in found):
+            require(bool(cameras) and "framing" in cameras[0], "Greeting needs a framing record")
+            fields.update(read_greetings(actor, found, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

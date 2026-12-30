@@ -4201,3 +4201,7 @@ Calling a companion at the right edge of an outing could cover their face or mov
 ## The greeting at the last stop
 
 Each companion now renders the attention panel in scenes 13 and 17 in both camera modes. With the earlier placement, two of the twenty panels disappeared. Sixteen more covered a total of 7,062 actor pixels. With the adjusted placement all twenty panels appear with the speaker fully visible. The nearest panel ends 13 pixels before the actor. These are endpoint tests of the panel and tail. The text and conversation have a separate check.
+
+## What the greeting tiles measure
+
+The scene report keeps the two panel draws next to the bound for the same actor. It records visible pixels for each placement, the original overlap and the rectangle of the adjusted panel. A missing, clipped or overlapping adjusted panel invalidates the run. The per-companion record also checks the camera order. Older runs can still show their available scene data without greeting counts.

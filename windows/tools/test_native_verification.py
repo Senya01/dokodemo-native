@@ -1265,6 +1265,34 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pack_activity_moods(activity_mood_lines(rows, trace, trial))
 
+    def test_greeting_frame_pairs(self):
+        from native_verification import pack_greetings
+        from record_native_run import greeting_lines
+
+        lines, frame = [], {}
+        for scene in (13, 17):
+            for mode in ("wide", "follow"):
+                lines.append(f"Walk greeting {scene} {mode} 6320 38 6358 0 170 275 40 113")
+                frame[f"frame_{scene}_{mode}_left"] = 310
+                frame[f"frame_{scene}_{mode}_pixels"] = 1900
+        packed = pack_greetings(frame, greeting_lines(["other entry", *lines]))
+        self.assertEqual(len(packed), 32)
+        self.assertEqual(packed["greeting_17_follow_right"], 275)
+        valid = lines[-1].replace("6320 38", "0 0")
+        self.assertEqual(pack_greetings(frame, greeting_lines([*lines[:-1], valid]))
+                         ["greeting_17_follow_old_pixels"], 0)
+        for bad in (lines[1:], lines + lines[:1], lines[::-1], lines[:2]*2):
+            with self.assertRaises(ValueError):
+                pack_greetings(frame, greeting_lines(bad))
+        for before, after in (("6358 0", "6358 1"), ("6358", "0"), ("6320", "8"),
+                              ("6320", "200000"), ("38", "1901"), ("275", "310"),
+                              ("170", "0"), ("113", "271"), ("40", "100"),
+                              ("17", "12"), ("follow", "missing"), ("38", "bad")):
+            with self.assertRaises(ValueError):
+                pack_greetings(frame, greeting_lines(lines[:-1] + [lines[-1].replace(before, after)]))
+        with self.assertRaises(ValueError):
+            pack_greetings({}, greeting_lines(lines))
+
     def test_activity_framing_bounds(self):
         from native_verification import pack_activity_framing
         from record_native_run import activity_framing_lines
