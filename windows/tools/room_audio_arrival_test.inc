@@ -29,12 +29,7 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
     }
     unsigned editor = 0, room_voices = 0, silent_keys = 0, invite = 0, confirms = 0, bag_cues = 0;
     unsigned contact_press = 0, contact_at = 0, contact_confirms = 0, contact_gain = 0;
-    const auto frame = [&](unsigned buttons = 0, std::initializer_list<unsigned> bag_input = {}) {
-        const bool entering = !title.title_complete();
-        const bool was_bag = boot.RoomBag().visible;
-        const U64 now = Time(++display);
-        check(clock.SetMicroseconds(now), "Arrival clock reversed");
-        Step(boot, music, effects, buttons);
+    const auto arrival_music = [&](bool entering, bool was_bag, U64 now) {
         const bool room = title.title_complete();
         const bool first = entering && room;
         const bool bag = boot.RoomBag().visible;
@@ -71,6 +66,19 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             ++starts;
         }
         Cursor(music.player_, generation, now - Time(music_since));
+    };
+    bool diary_trace = false;
+    const auto frame = [&](unsigned buttons = 0, std::initializer_list<unsigned> expected = {}) {
+        const bool entering = !title.title_complete();
+        const bool was_bag = boot.RoomBag().visible;
+        const U64 now = Time(++display);
+        check(clock.SetMicroseconds(now), "Arrival clock reversed");
+        Step(boot, music, effects, buttons);
+        const bool room = title.title_complete();
+        const bool bag = boot.RoomBag().visible;
+        if (!diary_trace) arrival_music(entering, was_bag, now);
+        else check(room && !bag && !boot.SceneMusicFade() && boot.Options().values[1] == 3,
+                   "Left the expired diary route or changed the SE setting");
         Cursor(effects.character_, 1, now - Time(621));
 
         const auto submitted = [&](const RoomSound& cue) {
@@ -93,6 +101,9 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
                   !queue.device_unavailable, "Wrong one-shot generation or route");
             const unsigned gain = cue.scaled ? std::min(128u, 3u * (cue.volume >> 2)) : 70u;
             TitleEffectTests::CheckPcm(*note, {queue.clip, false}, gain);
+            if (diary_trace)
+                check(std::any_of(queue.clip->samples.begin(), queue.clip->samples.end(),
+                                  [](auto sample) { return sample != 0; }), "Silent diary PCM");
             if (room) ++room_voices;
             else ++editor;
             return gain;
@@ -103,19 +114,19 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
             if (mask & (1u << seq)) submitted({5, 0, seq, 128, false});
         const auto& cues = boot.RoomEffects();
         check(room || cues.empty(), "Room effect leaked into the profile");
-        if (bag || was_bag) {
+        if (diary_trace || bag || was_bag) {
             const auto expect = [&](std::initializer_list<unsigned> sequences) {
-                check(cues.size() == sequences.size(), "Missing or extra inventory effect");
+                check(cues.size() == sequences.size(), "Missing or extra inventory or diary effect");
                 unsigned i = 0;
                 for (auto seq : sequences) {
                     const auto& cue = cues[i++];
                     check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled && cue.volume == 128,
-                          "Wrong inventory effect order or gain law");
-                    ++bag_cues;
+                          "Wrong inventory or diary effect order or gain law");
+                    if (!diary_trace) ++bag_cues;
                 }
             };
-            if (!was_bag) expect({12});
-            else expect(bag_input);
+            if (!diary_trace && !was_bag) expect({12});
+            else expect(expected);
         }
         for (const auto& cue : cues) {
             const auto gain = submitted(cue);
@@ -251,6 +262,65 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
                       menu[0].volume == 128 && room_voices == last + 1,
                       "Restricted menu lost its own opening cue");
                 std::cout << "Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music " << day << '\n';
+
+                // Stay on the live clock. The restricted notebook has both
+                // Toro's day-one page and the entry just staged on expiry.
+                diary_trace = true;
+                rest(12);
+                tap(0x40, {6});
+                tap(circle, {4});
+                rest(24);
+                tap(0x40, {6});
+                tap(0x40, {6});
+                check(boot.Notebook().menu_column == 2, "Missing restricted diary choice");
+                frame(circle, {4,14});
+                const auto before_diary = room_voices;
+                // Ten menu updates, then a 36-update cover whose first
+                // decrement shares the dispatch frame with the menu result.
+                rest(44);
+                frame(0, {12});
+                check(boot.Notebook().visible && boot.Notebook().resource == 12 &&
+                      !boot.Notebook().list_ready, "Diary opening sound missed the view change");
+                rest(37);
+                const auto page = [&](int row, int photo) {
+                    const auto state = boot.Notebook();
+                    check(state.visible && state.list_ready && state.detail && state.count == 2 &&
+                          state.selection == row && state.row == row && state.archive_photo == photo,
+                          "Wrong dated diary page for the expected sound");
+                };
+                page(1, 9);
+                check(music.playing_bank_ == 2 && music.Playing(), "Missing diary music");
+                const auto song = Inspect(music.player_);
+                unsigned silent_edges = 0;
+                const auto reject = [&](unsigned key, int row, int photo) {
+                    const auto voices = room_voices;
+                    tap(key);
+                    page(row, photo);
+                    check(room_voices == voices, "Rejected page turn started a voice");
+                    ++silent_edges;
+                };
+                reject(0x20, 1, 9); // Right past the final page.
+                const auto turned = display + 1;
+                frame(0x80, {6,12});
+                check(!boot.Notebook().list_ready && !boot.Notebook().selection,
+                      "Left did not start a diary turn");
+                rest(34);
+                frame(0, {12});
+                const auto delay = display - turned;
+                rest(37);
+                page(0, 12);
+                reject(0x80, 0, 12); // Left past the first page.
+                const auto continued = Inspect(music.player_);
+                check(continued.generation == song.generation && continued.playing &&
+                      continued.elapsed_frames > song.elapsed_frames, "Page turn restarted or stopped the music");
+                frame(0x4000, {5,12});
+                rest(35);
+                check(!boot.Notebook().visible, "Diary did not return to the empty room");
+                rest(36);
+                check(room_voices == before_diary + 6 && music.Playing() && music.playing_bank_ == day,
+                      "Wrong diary voice count or missing room music");
+                std::cout << "Diary audio photos 9 12 open 12 turn 6 12 cover 12 delay " << delay
+                          << " close 5 12 silent_edges " << silent_edges << " voices " << room_voices - before_diary << '\n';
                 return;
             }
             const auto prefix=rotation==RotationCase::invitation?"Invitation ":"";

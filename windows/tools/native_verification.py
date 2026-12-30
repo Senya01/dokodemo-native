@@ -4132,6 +4132,8 @@ def rotation_summary(tests, *, current=True):
     if current or any(k.startswith(("timed_option_", "timed_expiry_")) for k in obs):
         expected.update(timed_option_se=4, timed_option_bgm=4, timed_expiry_music=10,
                         timed_expiry_repeats=0, timed_expiry_menu=13)
+    if current or any(k.startswith("timed_diary_") for k in obs):
+        expected.update(timed_diary_voices=6, timed_diary_silent_edges=2, timed_diary_delay=35)
     require(obs.keys() == expected.keys() | set(names) and
             all(type(value) is int for value in obs.values()) and
             all(obs[k] == value for k, value in expected.items()), "Incomplete timed music queues")

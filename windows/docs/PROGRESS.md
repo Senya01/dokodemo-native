@@ -5279,3 +5279,7 @@ The regression follows the selector, actor commands and queued voices for twenty
 ## The outing music fade
 
 Two menu submissions overlap the outgoing music. The silent player checks their independent dry notes at gain 70 while the music fades from 105. The test samples each voice just before its expected end and again on that boundary, before the next request can use the slot.
+
+## Page turns at the end of a stay
+
+The room opens the final entry and turns back to the first day. The test compares six requests to reference samples while the song continues. The page sound follows the arrow by 35 updates. Two presses at a limit produce no voice. The run recorder now checks these observations.

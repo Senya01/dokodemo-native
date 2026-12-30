@@ -5486,6 +5486,10 @@ def measurements(name, output):
                 "Missing option gains, return track or final room cue")
         obs.update(timed_option_se=4, timed_option_bgm=4, timed_expiry_music=10,
                    timed_expiry_repeats=0, timed_expiry_menu=13)
+        diary = [line for line in output.splitlines() if line.startswith("Diary audio ")]
+        require(diary == ["Diary audio photos 9 12 open 12 turn 6 12 cover 12 delay 35 close 5 12 silent_edges 2 voices 6"],
+                "Missing or incorrect dated diary PCM sequence")
+        obs.update(timed_diary_voices=6, timed_diary_silent_edges=2, timed_diary_delay=35)
         require(re.fullmatch(r"Rearm state invitation 0 ticks \d+ running 0 argument \d+ current "
                              + banks[2] + r" activity \d+", controls[0]),
                 "Missing free menu at the music deadline")

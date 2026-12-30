@@ -5115,7 +5115,8 @@ Invitation Audio arrival banks 10 2 10 starts 3 music_queues 9 editor_voices 35 
 Invitation Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1
 Rearm state invitation 1 ticks 1 running 1 argument 6 current 9 activity 344
 Invitation held controls 6 music 9 menu 0 preload 0
-Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music 10"""
+Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music 10
+Diary audio photos 9 12 open 12 turn 6 12 cover 12 delay 35 close 5 12 silent_edges 2 voices 6"""
         routes = [f"Room rotation from {a} draw {b} to {c} offset {d} fade {e} restart {f} simultaneous {g}"
                   for a, b, c, d, e, f, g in rotation_routes()]
         self.assertEqual(len(routes), 84)
@@ -5131,13 +5132,17 @@ Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music 10"""
         self.assertEqual((result["music_choices"], result["next_bank"], result["tail_frames"]), (84, 14, 77988))
         self.assertEqual((result["timed_pairs"], result["timed_completed"]), (73, 367))
         self.assertEqual(result["timed_expiry_repeats"], 0)
+        self.assertEqual((result["timed_diary_voices"], result["timed_diary_silent_edges"],
+                          result["timed_diary_delay"]), (6, 2, 35))
         self.assertEqual((result["timed_option_se"], result["timed_option_bgm"]), (4, 4))
         for line in log.splitlines():
-            if line.startswith(("Options audio ", "Expiry audio ")):
+            if line.startswith(("Options audio ", "Expiry audio ", "Diary audio ")):
                 for value in ("", line + "\n" + line, line[:-1]+"2"):
                     with self.subTest(control=line, replacement=value), self.assertRaises(ValueError):
                         measurements(name, log.replace(line, value))
         for before, after in (("SE 70 45", "SE 70 44"), ("BGM 105", "BGM 104"),
+                              ("turn 6 12", "turn 12 6"), ("cover 12", "cover 6"),
+                              ("delay 35", "delay 34"), ("silent_edges 2", "silent_edges 1"),
                               ("repeats 0", "repeats 1"), ("menu 5/0/13", "menu 0/4/4")):
             with self.subTest(control=after), self.assertRaises(ValueError):
                 measurements(name, log.replace(before, after))
@@ -5160,6 +5165,11 @@ Expiry audio actor 0/4/4 repeats 0 menu 5/0/13 music 10"""
         self.assertEqual(rotation_summary({name: entry}), result)
         self.assertEqual((result["timed_trip_scene"], result["timed_trip_rotation"],
                           result["timed_trip_away"], result["timed_trip_home"]), (12, 13, 9, 13))
+        without_diary = dict(entry, observations={k: v for k, v in result.items()
+                                                   if not k.startswith("timed_diary_")})
+        self.assertEqual(rotation_summary({name: without_diary}, current=False), without_diary["observations"])
+        with self.assertRaises(ValueError):
+            rotation_summary({name: without_diary})
         without_trip = dict(entry, observations={k: v for k, v in result.items() if not k.startswith("timed_trip_")})
         self.assertEqual(rotation_summary({name: without_trip}, current=False), without_trip["observations"])
         with self.assertRaises(ValueError):
