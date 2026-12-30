@@ -235,6 +235,15 @@
                 if (starts == expected && next.serial > serial && next.started_command &&
                     next.inputs.scene == scene && next.remaining_ticks > 8) return *next.started_command;
             }
+            const auto& state=boot.RoomActivity();
+            std::cerr << "Trip music starts " << starts << "/" << expected
+                      << " scene " << scene << " activity scene " << state.inputs.scene
+                      << " activity " << serial << " -> " << state.serial
+                      << " selected " << state.selected_command.value_or(0)
+                      << " started " << state.started_command.value_or(0)
+                      << " delay " << state.remaining_ticks
+                      << " menu " << boot.RoomTeaching().menu_open
+                      << " questions " << boot.RoomConversation().option_count << '\n';
             throw std::runtime_error("No activity after the music resumed");
         };
         const auto before = boot.RoomActivity().serial;
@@ -254,13 +263,21 @@
                   << " away " << banks[1] << " home " << banks[2] << " activities " << away << ' ' << home
                   << " fades " << fades << " loads " << loads << " starts " << starts
                   << " quiet " << silent_ticks[0] << ' ' << silent_ticks[1] << " devices 0\n";
-        PreviewOptions(boot, music, effects, clock, current, bounds[current - 9]);
+        // Cancel and then apply each change on the same live room session.
+        // The second pair reopens Options after committing the mute.
+        for (const int entry : {3, 0})
+            for (const bool apply : {false, true})
+                PreviewOptions(boot, music, effects, clock, current, bounds[current - 9], entry, apply);
+        std::cout << "Options audio SE 70 45 15 0 BGM 105 70 35 0 cancel 5 12 home " << current << '\n';
     }
 
     // Open System after returning home. The setting changed by this pad
     // edge must reach the queues before that edge's own cues are submitted.
     static void PreviewOptions(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
-                               audio::ScopedNullClock& clock, int home, audio::SampleLoop home_loop) {
+                               audio::ScopedNullClock& clock, int home, audio::SampleLoop home_loop,
+                               int entry, bool apply) {
+        auto generation = Inspect(music.player_).generation;
+        check(boot.Options().values == std::array<int,3>{2,3,entry}, "Lost home settings before Options");
         const auto step = [&](unsigned buttons = 0) {
             check(clock.SetMicroseconds(clock.Microseconds() + 33367), "Options clock reversed");
             Step(boot, music, effects, buttons);
@@ -278,19 +295,18 @@
         step(circle);
 
         constexpr audio::SampleLoop dayori{19733, 1713431};
-        auto generation = Inspect(music.player_).generation;
         U64 since = 0, first = 0;
         for (unsigned i = 0; i < 120 && !boot.Options().active; ++i) {
             step();
             if (boot.RequestedMusic() == 2) {
                 check(!since, "Options restarted the music");
                 since = clock.Microseconds();
-                Music(music, 2, 0, 105, 105, dayori);
-                ++generation;
+                Cursor(music.player_, ++generation, 0);
+                Music(music, 2, 0, entry * 35, entry * 35, dayori);
             }
         }
         check(since && boot.Options().active && !boot.Options().row, "Options music or input missing");
-        int prior = 3;
+        int prior = entry;
         const auto edit = [&](unsigned key, int se, int bgm) {
             step();
             std::vector<U64> before;
@@ -319,28 +335,33 @@
                 first += Frames(clock.Microseconds() - since, 44100);
                 since = clock.Microseconds();
                 ++generation;
-                if (bgm) Music(music, 2, first, bgm * 35, bgm * 35, dayori);
-                else {
-                    const auto muted = Inspect(music.player_);
-                    check(muted.loop && muted.clip && music.start_frame_ == first &&
-                          std::all_of(muted.clip->samples.begin(), muted.clip->samples.end(),
-                                      [](std::int16_t sample) { return !sample; }), "BGM mute lost position or leaked PCM");
-                }
+                Music(music, 2, first, bgm * 35, bgm * 35, dayori);
                 prior = bgm;
             }
             Cursor(music.player_, generation, clock.Microseconds() - since);
         };
-        edit(0x40, 3, 3);
-        for (int level = 2; level >= 0; --level) edit(0x80, level, 3);
-        edit(0x40, 0, 3);
-        for (int level = 2; level >= 0; --level) edit(0x80, 0, level);
-        edit(0x4000, 3, 3);
+        // Only the original cancel pass edits both sliders.
+        const int se = entry == 3 && !apply ? 0 : 3;
+        edit(0x40, 3, entry);
+        if (se == 0)
+            for (int level = 2; level >= 0; --level) edit(0x80, level, entry);
+        edit(0x40, se, entry);
+        if (entry == 3)
+            for (int level = 2; level >= 0; --level) edit(0x80, se, level);
+        else edit(0x20, se, 1);
+        if (apply) {
+            step();
+            step(circle);
+            for (unsigned i = 0; i < 24; ++i) step();
+            check(boot.Options().prompt_choice == 0, "Missing Options Yes prompt");
+            step(circle);
+        } else edit(0x4000, 3, entry);
+        const int kept = apply ? prior : entry;
         for (unsigned i = 0; i < 90 && boot.RequestedMusic() != home; ++i) step();
-        check(!boot.Options().visible && boot.RequestedMusic() == home && music.playing_bank_ == home,
-              "Options did not restore the home bank");
+        check(!boot.Options().visible && boot.RequestedMusic() == home && music.playing_bank_ == home &&
+              boot.Options().values == std::array<int,3>{2,3,kept}, "Wrong home bank or settings");
         Cursor(music.player_, generation + 1, 0);
-        Music(music, home, 0, 105, 105, home_loop);
-        std::cout << "Options audio SE 70 45 15 0 BGM 105 70 35 0 cancel 5 12 home " << home << '\n';
+        Music(music, home, 0, kept * 35, kept * 35, home_loop);
     }
 
     // Stress the queues at the handoff. These requests cover the catalogue

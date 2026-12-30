@@ -81,7 +81,8 @@ struct RoomAudioFrameTests {
               music.start_frame_ == first && first < end, "Wrong music bank, format or source cursor");
         const auto boundary = [](unsigned ticks) { return (44100ULL * 1001 * ticks + 29999) / 30000; };
         const U64 ramp = boundary((std::abs(target - gain) + step - 1) / step);
-        if (target == 0) {
+        // A steady muted song still advances its full loop.
+        if (target == 0 && gain != 0) {
             check(!state.loop && state.clip->FrameCount() == ramp, "Wrong fade extent");
         } else {
             const auto intro = std::max(ramp, begin > first ? begin - first : U64{0});

@@ -4811,3 +4811,7 @@ The input test carries opposing directions and both confirmation buttons through
 ## Title clock confirmation
 
 The host answers its clock request synchronously. A separate state test also delays a reply and checks duplicate callbacks, refusal and cues. A held key must not confirm a new choice when the notice closes.
+
+## Options with silent music
+
+The test cancels and then confirms mute. It reopens Options and repeats the pair when restoring playback. Music with a zero gain continues advancing. The checks read the next queued samples, player generation and loop position with a silent clock. No output device is opened.
