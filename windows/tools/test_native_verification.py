@@ -2633,6 +2633,20 @@ class JournalTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_exit_counts("Test", packed, 9, found, {**data, field: data[field]+1})
 
+    def test_reviewed_condition_requires_the_original_sources(self):
+        from ksc_format import HEADER_SIZE
+        from test_room_script_index import condition_entries
+
+        edges = [(1, 9), (3, 9), (9, 15)]
+        refs = [dict(kind="code", command_offset=HEADER_SIZE+a, target=b) for a, b in edges]
+        # An entry into the preceding instruction is harmless.
+        condition_entries(7, refs)(8, 15, edges)
+        for start, changed in ((8, refs), (15, refs), (7, refs[1:]), (7, refs+refs[:1]),
+                               (7, [dict(refs[0], command_offset=HEADER_SIZE+2), *refs[1:]]),
+                               (7, refs+[dict(kind="code_tagged28", target=14)])):
+            with self.subTest(entry=start, refs=changed), self.assertRaises(ValueError):
+                condition_entries(start, changed)(8, 15, edges)
+
     def test_topic_exit_order_literals_and_single_entry(self):
         from test_room_script_index import topic_exit_layout
         ops = (0x30, 0x31, 0x30, 0x13, -1, 0x86, 0x70, 0x31, 0x87, 0x70, 0x31,

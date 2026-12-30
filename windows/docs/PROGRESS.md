@@ -4571,3 +4571,7 @@ The normal and extended endings keep the completed slot until a new System save.
 ## Particles after a learned spelling
 
 A two-kana query can now reuse a spelling learned from one kana even outside the groups with precomputed links. The start of a phrase, the join and the terminal all have to agree with the grammar table. A prediction that cannot open the phrase leaves the whole-word order unchanged. Registration can change its grammatical class. The tests cover learned and registered choices, two graded endings, a blocked join and a reload. Longer expressions and full candidate ranking remain separate.
+
+## Conditional paths through the loaded scripts
+
+The script index now verifies guard inputs, alternate incoming links and the read-only history helper in the mounted Inu procedures. Eight marks can reject topics when carried in a saved table. The restored tests check all six words and both helper returns in 24 contacts. The table check covers the mounted Windows scripts. It does not award either direction just because a branch exists.

@@ -188,7 +188,23 @@ void Inu(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& acto
         const auto count=talk.fallback_list().CandidateCount();
         Paths paths{Draws::zero,false,false};
         Counts totals;
-        RunPath(std::move(talk),actor,font,3,count,rank,entry,paths,{},totals);
+        // Follow the actual helper frame through its bounds check and
+        // scalar return. Compare all six flag words after the full contact,
+        // including the replacement when the first subject declined.
+        const auto bank=[](const gameplay::RoomTalkState& state) {
+            return gameplay::EncodeKscSaveGraph(state.ContactHistoryTables().at(1).children.at(0));
+        };
+        const auto before=bank(talk);
+        auto after=std::make_unique<ReturnedVisit>();
+        RunPath(std::move(talk),actor,font,3,count,rank,entry,paths,{},totals,nullptr,after.get());
+        Check(bank(after->talk)==before,"Inu wrote the history bank during a guarded contact");
+        Check(std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                  return step.site==site-6 && step.opcode==0x20 && step.outcome==Outcome::target_frame;
+              })==1 && Hits(*trace,0x187f)==1 && !Hits(*trace,0x189d) &&
+              Hits(*trace,0x18b6)==unsigned(blocked) && Hits(*trace,0x18b9)==unsigned(!blocked),
+              "Inu did not return through the expected history reader");
+        Edge(*trace,0x1897,Outcome::jump);
+        Edge(*trace,0x18b0,blocked?Outcome::fallthrough:Outcome::jump);
         Edge(*trace,site,blocked?Outcome::fallthrough:Outcome::jump);
         Check(Hits(*trace,entry)==1 && Hits(*trace,site+6)==unsigned(blocked) &&
               Hits(*trace,site+7)==unsigned(!blocked) && totals.retried==unsigned(blocked) &&
