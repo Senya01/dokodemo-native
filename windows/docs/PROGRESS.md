@@ -5063,3 +5063,7 @@ The alternate case chooses the second response to questions three, four, six and
 ## Toro’s seasonal questions
 
 Twelve controlled months exercise the morning and evening questions with both answers. June has a special morning line and uses the ordinary summer label at night. The two procedures now cover 111 and 86 commands respectively, with both outcomes at every local condition. These scenarios select the questions directly.
+
+## A repeated word at school
+
+A previous link decision changes how many words Inu can name. The school can come up after the first spoken word. For one choice there is then nothing left. The other choice must draw and speak a second word. The home offer checks reach nine additional commands in procedure 641, bringing its combined count to 104.

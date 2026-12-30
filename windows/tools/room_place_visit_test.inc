@@ -50,12 +50,29 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
             Check(talk.BeginOutingGift(*bag),"Cannot start the school visit");
             unsigned last=0,editors=0,offers=0;
             bool drawn=false,refused=false,answered=false;
+            // In these two Inu replays, choose the last linked word first.
+            // Drawing school next must end the list after 165 or, if 166
+            // was linked in the editor, retry and announce 165 after 166.
+            const bool school_second=actor==3 && !input && (entry==163 || entry==166);
+            unsigned lookups=0;
             std::vector<unsigned> spoken;
             for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
                 if(auto bound=talk.random_requested()) {
                     const bool select=!drawn && *bound==100;
                     drawn|=select;
-                    talk.SupplyRandom(select?draw:0);
+                    unsigned pick=select?draw:0;
+                    if(school_second) {
+                        const auto pause=talk_sweep::Observe(talk);
+                        if(pause.resume==0x12e4) {
+                            constexpr unsigned callers[]{0x13dd8,0x13e72,0x13e91};
+                            Check(pause.kind==talk_sweep::Kind::lookup && lookups<3 &&
+                                  pause.caller==callers[lookups] && *bound+lookups==answers.size()+1,
+                                  "Wrong Inu school lookup or candidate count");
+                            if(!lookups) pick=*bound-1;
+                            ++lookups;
+                        }
+                    }
+                    talk.SupplyRandom(pick);
                 }
                 if(talk.word_entry_requested()) {
                     Check(input && offers==1 && editors==0,"Unexpected school word editor");
@@ -122,6 +139,7 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
                   "Incomplete school word game");
             talk.BindOutingGiftReturn({});
             Check(editors==unsigned(input!=0),"Incorrect number of school word entries");
+            if(school_second) Check(lookups==answers.size()+1,"Missing Inu school lookup");
             return spoken;
         };
         auto spoken=play(path,entry,candidates);
@@ -141,8 +159,8 @@ static void WordGameAtSchool(const gameplay::RoomTalkState& source,const gamepla
             }
             std::cout<<"School answer actor "<<actor<<" draw "<<path<<" place 163 word "<<entry
                      <<" paired "<<!self<<" messages "<<spoken.size()<<" restores 1 scene 9 returns 1"<<std::endl;
-            if(entry==164) candidates.insert(candidates.begin(),entry);
-            if(entry==166) candidates.push_back(entry);
+            if(entry==164 || (actor==3 && entry==166)) candidates.insert(candidates.begin(),entry);
+            else if(entry==166) candidates.push_back(entry);
             // Load the exported tables and use the new links in the next round.
             talk.vocabulary()=saved;
             spoken=play(35,0,candidates);
