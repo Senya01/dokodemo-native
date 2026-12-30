@@ -328,7 +328,96 @@ struct DepartureCover {
     }
 };
 
+struct StoreGreeting {
+    unsigned called=0,greeted=0,ink=0,right=0,answers=0,editors=0,finished=0;
+    unsigned reset=0,activity=0,command=0;
+    std::vector<unsigned> messages;
+
+    void CheckPanel(const ResumeDayRoom& run) {
+        const auto offset=((run.frames-1)%2)*surface;
+        unsigned fill=0,edge=0;
+        for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+            const auto* p=run.frame.data()+offset+4*(512*y+x);
+            const unsigned rgb=(unsigned(p[0])<<16)|(unsigned(p[1])<<8)|p[2];
+            if(rgb==0xfbf3bb) ++fill;
+            if(rgb==0x552f0d) ++ink;
+            if(rgb==0xc79f2f) {
+                ++edge;
+                right=std::max(right,x);
+            }
+        }
+        Require(fill>3000 && edge>1500 && ink>100 && right<360,"Greeting not visible beside the store walk");
+    }
+
+    void Talk(ResumeDayRoom& run,bool follow) {
+        const auto before=run.room.activity_snapshot().serial;
+        const auto serial=run.room.conversation_snapshot().serial+1;
+        auto move=[&](unsigned button=0) {
+            run.Step(button);
+            Require(run.room.activity_snapshot().inputs.scene==17,"Store contact moved to a different destination");
+            for(const auto& event:run.room.departure_events()) if(std::string_view(event.name)=="room-camera") {
+                // GAME44 clears the follow toggle at the beginning of
+                // the animated return. The wide view comes later.
+                bool off=false;
+                for(const auto& [key,value]:event.values) if(key=="follow") off=value==0;
+                Require(follow && !reset && off && !run.room.activity_snapshot().wide_view,
+                        "Unexpected camera change during the store conversation");
+                reset=run.frames;
+            }
+        };
+        move(); move(0x2000);
+        called=run.frames;
+        bool answered=false;
+        for(unsigned i=0;i<2800;++i) {
+            move();
+            const auto state=run.room.conversation_snapshot();
+            Require(!state.boundary_pc,"Store conversation reached an unsupported operation");
+            if(state.serial<serial) continue;
+            Require(state.serial==serial && !state.argument,"Unexpected store contact owner");
+            if(state.message_revealed && !state.message.empty() &&
+               (messages.empty() || state.message_pc!=messages.back())) {
+                if(messages.empty()) {
+                    greeted=run.frames;
+                    const auto now=run.room.activity_snapshot();
+                    Require(now.subject_x==4100.f && now.wide_view!=follow && !state.displayed_lines.empty(),
+                            "Greeting did not use the store endpoint");
+                    CheckPanel(run);
+                }
+                messages.push_back(state.message_pc);
+            }
+            if(state.completed) {
+                finished=run.frames;
+                break;
+            }
+            if(state.word_entry_interactive) {
+                ++editors;
+                move(0x8000); move(); move(0x8000);
+            } else if(state.option_count && !answered) {
+                Require(state.option_count==3,"Unexpected store question");
+                ++answers;
+                answered=true;
+                move(0x2000);
+            } else if(!state.option_count) answered=false;
+        }
+        Require(messages==std::vector<unsigned>({0x8d3e4,0x3ee8,0x9389,0x3f76,0x7d617}) &&
+                called<greeted && greeted<finished && answers==1 && editors==1 &&
+                reset==(follow?finished:0),"Incomplete store conversation");
+        for(unsigned i=0;i<500;++i) {
+            move();
+            const auto now=run.room.activity_snapshot();
+            if(now.serial>before && now.started_command) {
+                Require(now.wide_view,"Store activity did not return to wide");
+                activity=run.frames;
+                command=*now.started_command;
+                return;
+            }
+        }
+        throw std::runtime_error("No activity after the store conversation");
+    }
+};
+
 struct StoreCameraTrial {
+    StoreGreeting* contact=nullptr;
     bool sender=false;
     unsigned scene_model=0,serial=0,first_frame=0,home_command=0,home_frame=0;
     std::vector<int> modes;
@@ -426,6 +515,11 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
                 "No sender in active profile");
     }
     ResumeDayRoom run(install,saved,clock);
+    if(shop && shop->contact) {
+        run.keyboard=std::make_unique<TitleRenderer>();
+        std::string err;
+        Require(run.keyboard->LoadSoftkey(install/"assets/game/title",err),"Store keyboard load");
+    }
     run.Start(day,day);
     auto initial_serial=run.room.activity_snapshot().serial;
     auto field=[](const RoomDepartureEvent& event,std::string_view name,int fallback=-1) {
@@ -591,9 +685,12 @@ int CheckDestinationSlot(const std::filesystem::path& install,const std::filesys
             sample(0);
             step(0x0200); step();
             sample(1);
-            for(unsigned i=0;i<8;++i) step();
-            step(0x0200); step();
-            sample(2);
+            if(shop->contact) shop->contact->Talk(run,shop->sender);
+            else {
+                for(unsigned i=0;i<8;++i) step();
+                step(0x0200); step();
+                sample(2);
+            }
         }
         if (!named && scene==12 && trip==0) {
             // Let the real activities walk to both ends of the roof. A home
@@ -717,6 +814,29 @@ int CheckStoreCamera(const std::filesystem::path& install,const std::filesystem:
              <<" frame "<<first.first_frame<<" wide "<<int(first.camera[0])<<" follow "<<int(second.camera[1])
              <<" back "<<int(second.camera[2])<<" RGB "<<changed<<" home "<<first.home_command
              <<" update "<<first.home_frame<<'\n';
+    return 0;
+}
+
+int CheckStoreGreeting(const std::filesystem::path& install,const std::filesystem::path& input) {
+    StoreGreeting wide,follow;
+    StoreCameraTrial a,b;
+    a.contact=&wide;
+    b.contact=&follow;
+    b.sender=true;
+    for(auto* trial:{&a,&b}) CheckDestinationSlot(install,input,17,DestinationFixture::initial,trial);
+    Require(a.scene_model==b.scene_model && a.serial==b.serial && a.first_frame==b.first_frame &&
+            a.modes.empty() && b.modes==std::vector<int>({1}) &&
+            a.rgb[0]==b.rgb[0] && a.rgb[1]!=b.rgb[1] && a.first_frame+4==wide.called &&
+            wide.called==follow.called && wide.greeted==follow.greeted && wide.ink==follow.ink &&
+            wide.right>follow.right && wide.finished==follow.finished &&
+            wide.activity==follow.activity && wide.command==follow.command &&
+            a.home_frame==b.home_frame && a.home_command==b.home_command,
+            "The two views did not complete the same store visit");
+    std::cout<<"Store greeting call "<<wide.called<<" shown "<<wide.greeted<<" ink "<<wide.ink
+             <<" wide "<<wide.right<<" follow "<<follow.right<<" messages "<<wide.messages.size()
+             <<" answers "<<wide.answers<<" editors "<<wide.editors<<" reset "<<follow.reset
+             <<" finish "<<wide.finished<<" activity "<<wide.command<<" at "<<wide.activity
+             <<" home "<<a.home_command<<" at "<<a.home_frame<<'\n';
     return 0;
 }
 

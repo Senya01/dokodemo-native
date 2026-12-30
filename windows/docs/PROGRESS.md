@@ -4205,3 +4205,7 @@ Each companion now renders the attention panel in scenes 13 and 17 in both camer
 ## What the greeting tiles measure
 
 The scene report keeps the two panel draws next to the bound for the same actor. It records visible pixels for each placement, the original overlap and the rectangle of the adjusted panel. A missing, clipped or overlapping adjusted panel invalidates the run. The per-companion record also checks the camera order. Older runs can still show their available scene data without greeting counts.
+
+## Calling a companion outside the store
+
+Two more visits call Toro at the end of activity 956. Both render the same 156 text pixels, accept the first answer, close the word editor and finish all five messages. After the last message the follow toggle clears before the camera has returned to wide. Both visits resume activity 953 on the same update and return home to activity 444. The earlier two camera visits still press the button twice and reach activity 408.
