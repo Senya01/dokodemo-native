@@ -23,19 +23,14 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         {"cancel","","",0x3f59,false},
         {"used","","\x82\xc8\x82\xc8",0x891a4,false},
     };
-    for(const auto& round:rounds) {
-        auto talk=base;
-        auto body=actor;
-        // The spelling and reading differ. The opening comes from this row
-        // and the required initial kana is the last one in its reading.
-        capacity_test::Lesson(talk,body,font,20,163,false,17);
-        if(*round.more) capacity_test::Lesson(talk,body,font,0,164,false,17,nullptr,round.more);
+    const auto play=[&](gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
+                        const Round& round,int reply_initial=0xa982) {
         const auto& words=talk.vocabulary();
         const auto initial=words.PredicateGroup(0x2813,0);
         const unsigned row=*round.more?165:164;
         Check(initial.size()==12 && initial.back()==0 && words.FieldInt(163,18)==0xc882 &&
               words.FieldText(163,1)!=words.FieldText(163,2) &&
-              (!*round.more || words.FieldInt(164,18)==0xa982),"Unexpected word chain setup");
+              (!*round.more || words.FieldInt(164,18)==reply_initial),"Unexpected word chain setup");
         const auto trace=talk_sweep::Track(talk,true);
         unsigned previous=0,editors=0,answers=0,last=0;
         bool answered=false,timer=false,offered=false,hidden=false,confirmed=false;
@@ -124,7 +119,12 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
                               talk.text().find(round.conversion)!=std::string_view::npos,
                               "Word chain did not repeat the selected spelling");
                 }
-                if(last==0x88c2a) replied=submitted && field(164,1) && words.FieldText(164,1)==round.more;
+                if(last==0x88c2a) {
+                    replied=submitted && field(164,1) && words.FieldText(164,1)==round.more;
+                    if(!round.name)
+                        Check(round.reply && replied && talk.text().find(round.more)!=std::string_view::npos,
+                              "Follow-up reply lost the spelling of the edited word");
+                }
                 if(last==round.outcome) outcome=true;
             }
             if(auto result=talk.TakeScheduledReturn()) {
@@ -140,8 +140,54 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         Check(words.PredicateGroup(0x2813,0)==initial,"Stale initial in word chain filter");
         for(unsigned id=163;id<=row;++id) Check(!(words.FieldInt(id,11)&2),"Word still marked after the invitation");
         RecordProgram(seen,*trace);
+        if(!round.name) return; // Follow-up assertions belong to the existing empty-pool case.
         std::cout<<"Local chain "<<round.name<<" answers "<<answers<<" editor "<<editors
                  <<" opening "<<reading<<" reply "<<(replied?164:0)<<" outcome "<<std::hex<<round.outcome
                  <<std::dec<<" restored 1 returned 1"<<std::endl;
+    };
+    for(const auto& round:rounds) {
+        auto talk=base;
+        auto body=actor;
+        // The spelling and reading differ. The opening comes from this row
+        // and the required initial kana is the last one in its reading.
+        capacity_test::Lesson(talk,body,font,20,163,false,17);
+        if(*round.more) capacity_test::Lesson(talk,body,font,0,164,false,17,nullptr,round.more);
+        play(talk,body,round);
+        if(std::string_view(round.name)!="empty-pool") continue;
+
+        // The player's first answer is now a learned word. Follow the
+        // same ending twice, changing only that word's reading.
+        auto& words=talk.vocabulary();
+        const int uses=words.FieldInt(164,4);
+        const auto serial=talk.learned_word_serial();
+        constexpr char naa[]="\x82\xc8\x82\x9f\x81\x5b"; // na, small a, long mark
+        constexpr char aka[]="\x82\xa0\x82\xa9";
+        Check(words.FieldText(164,1)==naka && words.FieldText(164,2)==naka,
+              "Missing word from the completed invitation");
+        {
+            auto control=std::make_unique<gameplay::RoomTalkState>(talk);
+            auto copy=std::make_unique<gameplay::ColdRoomActor>(body);
+            play(*control,*copy,{nullptr,naka,naa,0x891a4,false},0xc882);
+            Check(control->vocabulary().FieldInt(164,4)==uses &&
+                  control->learned_word_serial()==serial+1,"Unedited reading matched the wrong initial");
+        }
+        gameplay::RoomWordEntry editor;
+        std::string error;
+        if(!editor.Load(dir.parent_path()/"title",error)) throw std::runtime_error(error);
+        editor.OpenReading(words.FieldText(164,2),0,false);
+        // Erase both kana. Select a and ka from the first two groups.
+        for(unsigned key:{0u,0x4000u,0x4000u,0x10u,0x80u,0x2000u,0x2000u,
+                          0x20u,0x2000u,0x2000u,0x8000u,0x8000u}) {
+            editor.Step(key,&font);
+            for(unsigned tick=0;tick<10;++tick) editor.Step(0,&font);
+            Check(!editor.boundary_pc(),"Reading correction reached a conversion boundary");
+        }
+        Check(editor.phase()==gameplay::RoomWordEntry::Phase::closed_word &&
+              editor.written()==aka,"Wrong follow-up reading from the keyboard");
+        words.ChangeMemoReading(164,editor.written());
+        play(talk,body,{nullptr,naka,naa,0x88cee,true},0xa082);
+        Check(words.FieldText(164,1)==naka && words.FieldText(164,2)==aka &&
+              words.FieldInt(164,4)==uses+1 && talk.learned_word_serial()==serial+1,
+              "Toro did not reuse the edited word exactly once");
     }
 }

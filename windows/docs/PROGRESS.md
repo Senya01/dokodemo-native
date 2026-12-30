@@ -5003,3 +5003,7 @@ Sixteen controlled visits combine two menu answers, four responses and two endin
 ## Robo’s reply about a letter
 
 The opening question now has a check for each reply. In the alternate case the greeting shows the live names and the single response for that answer. Both keeping and declining the gift lead to the end of the sequence. Four additional commands bring the combined count for procedure 1258 to 222.
+
+## A word chain after editing a reading
+
+Two copies of the same lesson state follow an invitation. The first runs out of replies again. In the second, changing the reading of なか to あか makes it a match for the next turn. Toro uses the original spelling, and both conversations release their temporary state.
