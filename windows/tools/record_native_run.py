@@ -24,7 +24,7 @@ from native_verification import (
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     pack_activity_moods, activity_mood_summary,
-    pack_activity_cameras, activity_camera_summary,
+    pack_activity_cameras, activity_camera_summary, pack_activity_framing,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1707,6 +1707,17 @@ def activity_routes(entries, lines, actor):
     return routes
 
 
+def activity_framing_lines(lines):
+    moves, extents = [], []
+    for line in lines:
+        if line.startswith("Activity framing "):
+            moves.append(tuple(map(int, line.split()[2:])))
+        elif line.startswith("Walk extent "):
+            scene, command, mode, *bounds = line.split()[2:]
+            extents.append((int(scene), int(command), mode, *map(int, bounds)))
+    return moves, extents
+
+
 def activity_camera_lines(lines):
     return [tuple(map(int, line.split()[2:])) for line in lines if line.startswith("Activity camera ")]
 
@@ -1818,6 +1829,7 @@ def activity_details(name, output, summary):
     samples = activity_camera_lines(lines)
     record.update(pack_activity_cameras(samples))
     record.update(activity_camera_summary(entries, trials, samples))
+    record.update(pack_activity_framing(samples, *activity_framing_lines(lines)))
     activity_tables({name: {"state": "passed", "observations": record}})
     return record
 

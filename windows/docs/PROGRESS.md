@@ -4169,3 +4169,7 @@ Each companion walks to the stalls in scene 13 and the shops in scene 17. At the
 ## Where the Windows camera moves
 
 Of 4,693,436 movement samples the Windows camera adjusted 18,558 wide views and 32,415 follow views. In 13,984 of the follow samples the actor origin alone would have fallen beyond the viewport. The adjustment keeps space for the pose, so it can also act before the origin reaches an edge. Counts refer to actor updates, not unique player sessions. The 100 original travel summaries are unchanged.
+
+## Matching camera summaries to rendered poses
+
+The journal binds each set of 20 movement summaries to the two endpoints in both views. The counters and pixel bounds survive independent checks for trial order, movement count, command, lens and rectangle size. A changed or incomplete set cannot populate a current map. Older records can still be read without those measurements. The first unit expectation counted 100 fields. The corrected test uses 20 triples and four sets of five bounds, or 80 fields per companion. A separate set rejected 1,215 incomplete, changed or outdated reports.

@@ -2200,6 +2200,56 @@ def unpack_activity_cameras(found):
     return rows
 
 
+# The final code uses one world-space margin per angle. The origin may
+# stay visible long after the foot nearest the camera crosses the edge.
+FRAME_WALKS = ((13, 839), (17, 956))
+FRAME_LIMITS = ("wide_moves", "follow_moves", "past_edge")
+FRAME_BOUNDS = ("pixels", "left", "right", "top", "bottom")
+FRAME_TRACES = {
+    "Toro": "b01254b1e1390a6df686168e90f07760bdbd53b0b9d18da4f03e281b0d4346c0",
+    "Robo": "bf96b012ff720f4f2d116759c4bf77e30f572fe4a837135581ec32e0a0696d4d",
+    "Usagi": "752609bd63208c3cc4dc0e0aea8cb83e3c5794260c7a3c4d613a0231dfbd0e9a",
+    "Inu": "e00884d6bc7ce0619baa06737cda1ab4b4e62184f031ae3821a20dd48c256dd4",
+    "Kaeru": "1e536f4f1d8f79fe8948746146a99b8a53aa678ca89de8f2b0e568a3a123ce53",
+}
+
+
+def pack_activity_framing(samples, moves, extents):
+    require(len(samples) == len(moves) == 20 and len(extents) == 4, "Missing framing samples")
+    fields = {}
+    for scene, row in enumerate(moves):
+        require(len(row) == 4 and all(type(n) is int for n in row) and row[0] == scene,
+                "Invalid framing scene")
+        _, wide, follow, past = row
+        require(0 <= wide <= samples[scene][2] and 0 <= past <= follow <= samples[scene][2],
+                "Framing counts exceed camera updates")
+        for key, n in zip(FRAME_LIMITS, row[1:], strict=True):
+            fields[f"frame_{scene}_{key}"] = n
+    keys = [(s, asc, mode) for s, asc in FRAME_WALKS for mode in ("wide", "follow")]
+    for expected, row in zip(keys, extents, strict=True):
+        require(len(row) == 8 and tuple(row[:3]) == expected
+                and all(type(n) is int for n in (*row[:2], *row[3:])), "Invalid framing endpoint")
+        scene, _, mode, pixels, left, right, top, bottom = row
+        require(144 < left <= right < 479 and 0 < top <= bottom < 271
+                and 1000 < pixels <= (right-left+1)*(bottom-top+1), "Actor clipped at endpoint")
+        for key, n in zip(FRAME_BOUNDS, row[3:], strict=True):
+            fields[f"frame_{scene}_{mode}_{key}"] = n
+    return fields
+
+
+def read_activity_framing(actor, found, samples, cameras):
+    moves = [(s, *(found.get(f"frame_{s}_{key}") for key in FRAME_LIMITS)) for s in range(20)]
+    extents = [(s, asc, mode, *(found.get(f"frame_{s}_{mode}_{key}") for key in FRAME_BOUNDS))
+               for s, asc in FRAME_WALKS for mode in ("wide", "follow")]
+    fields = pack_activity_framing(samples, moves, extents)
+    require(digest([moves, extents]) == FRAME_TRACES[actor], f"Changed {actor} framing trace")
+    for s, *values in moves:
+        cameras[s]["framing"] = dict(zip(FRAME_LIMITS, values, strict=True))
+    for s, asc, mode, *values in extents:
+        cameras[s]["framing"][mode] = dict(zip(FRAME_BOUNDS, values, strict=True), command=asc)
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2253,6 +2303,9 @@ def activity_tables(tests, *, current=True):
             require(digest(samples) == ACTIVITY_CAMERA_TRACES[actor], f"Changed {actor} activity camera samples")
             totals.update(activity_camera_summary(entries, timings, samples))
             cameras = [dict(zip(ACTIVITY_CAMERA_FIELDS, row[1:], strict=True)) for row in samples]
+        if current or any(k.startswith("frame_") for k in found):
+            require(bool(cameras), "Framing counters require camera samples")
+            fields.update(read_activity_framing(actor, found, samples, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

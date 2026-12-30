@@ -1265,6 +1265,37 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pack_activity_moods(activity_mood_lines(rows, trace, trial))
 
+    def test_activity_framing_bounds(self):
+        from native_verification import pack_activity_framing
+        from record_native_run import activity_framing_lines
+
+        samples = [(i, 1, 200, -1800, 4200, 0, 20, 0, 12) for i in range(20)]
+        moves = [f"Activity framing {i} 3 12 1" for i in range(20)]
+        frames = [f"Walk extent {s} {cmd} {mode} 1900 296 470 20 240"
+                  for s, cmd in ((13, 839), (17, 956)) for mode in ("wide", "follow")]
+        lines = moves + frames
+        parsed = activity_framing_lines(["other entry", *lines])
+        fields = pack_activity_framing(samples, *parsed)
+        self.assertEqual(len(fields), 20 * 3 + 4 * 5)
+        self.assertEqual(fields["frame_19_past_edge"], 1)
+        self.assertEqual(fields["frame_13_follow_right"], 470)
+        for change in ("0 201 12 1", "0 1 11 12", "0 0 -1 0", "0 1 12 -1", "0 1 201 0", "1 3 12 1"):
+            with self.assertRaises(ValueError):
+                pack_activity_framing(samples, *activity_framing_lines(["Activity framing " + change, *lines[1:]]))
+        for bad in (lines[1:], lines[:-1], lines + [lines[-1]], moves + frames[::-1], moves * 2 + frames,
+                    [*moves, frames[0].replace("839", "956"), *frames[1:]]):
+            with self.assertRaises(ValueError):
+                pack_activity_framing(samples, *activity_framing_lines(bad))
+        for change in ("follow 1900 296 479 20 240", "follow 1900 144 470 20 240",
+                       "follow 1900 296 470 0 240", "follow 1900 296 470 20 271",
+                       "follow 1000 296 470 20 240", "follow 1900 300 301 20 240",
+                       "wide 1900 296 470 20 240", "follow 1900 296 470 20 240 0"):
+            with self.assertRaises(ValueError):
+                pack_activity_framing(samples, *activity_framing_lines([*lines[:-1], "Walk extent 17 956 " + change]))
+        parsed[0][1] = (1, 3, 12, True)
+        with self.assertRaises(ValueError):
+            pack_activity_framing(samples, *parsed)
+
     def test_activity_camera_sizes_and_edges(self):
         from native_verification import activity_camera_summary, pack_activity_cameras, unpack_activity_cameras
         from record_native_run import activity_camera_lines
