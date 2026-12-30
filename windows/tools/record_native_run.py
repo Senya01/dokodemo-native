@@ -24,6 +24,7 @@ from native_verification import (
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     pack_activity_moods, activity_mood_summary,
+    pack_activity_cameras, activity_camera_summary,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1706,6 +1707,10 @@ def activity_routes(entries, lines, actor):
     return routes
 
 
+def activity_camera_lines(lines):
+    return [tuple(map(int, line.split()[2:])) for line in lines if line.startswith("Activity camera ")]
+
+
 def activity_mood_lines(entries, routes, lines):
     """Match the approach after the actual preparation for this row."""
     groups = [[] for _ in entries]
@@ -1810,6 +1815,9 @@ def activity_details(name, output, summary):
     trials = activity_mood_lines(entries, routes, lines)
     record.update(pack_activity_moods(trials))
     record.update(activity_mood_summary(entries, trials))
+    samples = activity_camera_lines(lines)
+    record.update(pack_activity_cameras(samples))
+    record.update(activity_camera_summary(entries, trials, samples))
     activity_tables({name: {"state": "passed", "observations": record}})
     return record
 

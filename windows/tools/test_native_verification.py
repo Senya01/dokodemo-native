@@ -1265,6 +1265,38 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pack_activity_moods(activity_mood_lines(rows, trace, trial))
 
+    def test_activity_camera_sizes_and_edges(self):
+        from native_verification import activity_camera_summary, pack_activity_cameras, unpack_activity_cameras
+        from record_native_run import activity_camera_lines
+
+        samples = [(0, 1, 200, -1700, 800, 41, 0, 26, 0)] + [
+            (i, 1, 100, -2000, 3008, 0, 43, 0, 32) for i in range(1, 20)]
+        lines = ["Activity camera " + " ".join(map(str, row)) for row in samples]
+        self.assertEqual(activity_camera_lines(lines), samples)
+        fields = pack_activity_cameras(samples)
+        self.assertEqual(unpack_activity_cameras(fields), samples)
+        self.assertEqual(fields["camera_scene_0_left"], 1700)
+        entries = [(i, 343, 0) for i in range(20)]
+        trials = [[(0, 170, 6)]] + [[(1, 70, 18)] for _ in range(19)]
+        self.assertEqual(activity_camera_summary(entries, trials, samples),
+                         dict(camera_updates=2100, wide_limit_updates=858, follow_limit_updates=634))
+        with self.assertRaises(ValueError):
+            activity_camera_summary(entries, trials[::-1], samples)
+        for key in fields:
+            bad = fields.copy()
+            del bad[key]
+            with self.assertRaises(ValueError):
+                unpack_activity_cameras(bad)
+        for k, n in [(0, 1), (1, 0), (2, 30), (3, -1200), (4, 951), (5, 25), (6, 201), (7, -1), (8, 1)]:
+            row = list(samples[0])
+            row[k] = n
+            with self.assertRaises(ValueError):
+                pack_activity_cameras([row, *samples[1:]])
+        for bad in (lines[:-1], lines * 2, lines[::-1], [lines[0] + " 0", *lines[1:]],
+                    [lines[0].replace("-1700", "1700"), *lines[1:]]):
+            with self.assertRaises(ValueError):
+                pack_activity_cameras(activity_camera_lines(bad))
+
     def test_activity_camera_counts_include_pause_and_all_moods(self):
         from test_room_activity_paths import check_camera_totals, check_mood_paths
 

@@ -2144,6 +2144,62 @@ def activity_mood_summary(entries, rows):
                 mood_approach_changed=sum(len({a for _, _, a in group}) > 1 for group in rows))
 
 
+# Ordered scene summaries for the five activity walks. The horizontal
+# extents use whole units rounded outwards, not swatches from a screenshot.
+ACTIVITY_CAMERA_FIELDS = ("plays", "updates", "left", "right", "west", "east", "follow_west", "follow_east")
+ACTIVITY_CAMERA_TRACES = {
+    "Toro": "4568b31fa2c40b3a30836354891ca1ccca7100a0e3fa14e7f5c740f460318bcf",
+    "Robo": "b29f3a09fb36f70298dd93a839ab8b7049faafe85e7da42164fadc2158bb42db",
+    "Usagi": "e6638d193a5750d9b27758981d34540b6b1e4aac3bc3f3dc5ef3457bfbdcf5ee",
+    "Inu": "f455aecc392202fdcea65b465267c2a87c958321e85a50da533c4805755f9b30",
+    "Kaeru": "6f38b37ba5df32876b699cf909384a6bf0396f777c35da6ce94f5a7cf0470a77",
+}
+
+
+def pack_activity_cameras(samples):
+    require(len(samples) == 20, "Missing camera scenes")
+    fields = {}
+    for scene, sample in enumerate(samples):
+        require(len(sample) == 9 and all(type(n) is int for n in sample) and sample[0] == scene,
+                "Invalid activity camera scene")
+        _, plays, updates, low, high, west, east, fw, fe = sample
+        require(0 < plays <= 10000 and 31*plays <= updates <= 8000*plays
+                and -10000 <= low <= 0 <= high <= 10000
+                and 0 <= fw <= west and 0 <= fe <= east and west + east <= updates,
+                "Invalid activity camera range")
+        edge = 2500 if scene else 950
+        for distance, broad, close in ((-low, west, fw), (high, east, fe)):
+            require((distance > edge) == bool(broad) and
+                    (distance > edge+507 if close else distance <= edge+508),
+                    "Camera limit disagrees with actor positions")
+        values = (plays, updates, -low, high, west, east, fw, fe)
+        for key, n in zip(ACTIVITY_CAMERA_FIELDS, values, strict=True):
+            fields[f"camera_scene_{scene}_{key}"] = n
+    return fields
+
+
+def activity_camera_summary(entries, moods, samples):
+    """Match the positions to admission and timing checks without counting approaches."""
+    totals = [[0, 0] for _ in range(20)]
+    for (scene, _, _), trials in zip(entries, moods, strict=True):
+        totals[scene][0] += len(trials)
+        totals[scene][1] += sum(ticks+30 for _, ticks, _ in trials)
+    require(totals == [list(row[1:3]) for row in samples], "Activity camera trials changed")
+    return dict(camera_updates=sum(row[2] for row in samples),
+                wide_limit_updates=sum(row[5]+row[6] for row in samples),
+                follow_limit_updates=sum(row[7]+row[8] for row in samples))
+
+
+def unpack_activity_cameras(found):
+    rows = []
+    for scene in range(20):
+        values = [found.get(f"camera_scene_{scene}_{key}") for key in ACTIVITY_CAMERA_FIELDS]
+        require(all(type(n) is int and n >= 0 for n in values), "Incomplete activity camera counters")
+        values[2] = -values[2]
+        rows.append((scene, *values))
+    return rows
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2190,10 +2246,17 @@ def activity_tables(tests, *, current=True):
             require(digest(timings) == MOOD_TRACES[actor], f"Changed {actor} activity timings")
             fields.update(packed)
             totals.update(activity_mood_summary(entries, timings))
+        cameras = []
+        if current or any(k.startswith("camera_scene_") for k in found):
+            samples = unpack_activity_cameras(found)
+            fields.update(pack_activity_cameras(samples))
+            require(digest(samples) == ACTIVITY_CAMERA_TRACES[actor], f"Changed {actor} activity camera samples")
+            totals.update(activity_camera_summary(entries, timings, samples))
+            cameras = [dict(zip(ACTIVITY_CAMERA_FIELDS, row[1:], strict=True)) for row in samples]
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")
-        result[actor] = dict(rows=entries, paths=paths, moods=timings,
+        result[actor] = dict(rows=entries, paths=paths, moods=timings, cameras=cameras,
                              filters=[dict(zip(ACTIVITY_FILTERS, x)) for x in filters])
     return result
 

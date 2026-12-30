@@ -4141,3 +4141,7 @@ The test feeds each real movement sample into separate copies of the gameplay ca
 ## Sample counts from the motion records
 
 The source row and mood log supplies an independent count of camera samples. Each trial contributes its own ready time plus the fixed 30-update pause. The comparison rejects missing, repeated and out-of-order scenes as well as a lost mood or pause.
+
+## Camera limits by scene
+
+Each of the 100 scene summaries records the number of trials, movement updates, outer actor coordinates and updates past each camera limit. The wide view reached a horizontal limit on 484,371 updates and the closer follow view on 198,382. These counts describe the target before camera easing. They do not measure visibility or clipping. The verifier checks the per-scene play and update counts against the independent timing record and rejects changed bounds. Older records stay readable without these measurements.
