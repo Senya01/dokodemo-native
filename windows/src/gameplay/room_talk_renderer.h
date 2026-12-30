@@ -22,7 +22,7 @@ public:
     // current room camera. Coordinates passed to DrawMessage are screen space.
     static bool Project(const std::array<float,16>& camera,float fov,
                         const std::array<float,3>& body,const std::array<float,3>& speaker,
-                        RoomSpeechPlacement& placement,unsigned rows=4);
+                        RoomSpeechPlacement& placement,unsigned rows=4,bool edge_greeting=false);
     bool DrawMessage(const RoomSpeechPlacement&,float appearance,const std::vector<RoomTextLine>&,
                      std::vector<std::uint8_t>& vram,std::size_t offset,const DrawRoomLine& draw,unsigned columns=9,unsigned rows=4) const;
 private:

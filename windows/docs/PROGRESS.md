@@ -4193,3 +4193,7 @@ The new store record must match the model loaded for Toro in scene 17. It record
 ## The store visit on the scene grid
 
 Under Windows framing, select Toro at the store to inspect scene 17. The actor bounds come from the controlled endpoint render. The separate store visit shows camera X before and after each press of R, the difference between the two matching frames and the next activity at home. Its link opens the out-and-back test. Reports without that check omit the shortcut and the card. The Windows guide now covers follow mode on outings.
+
+## Greetings beside the speaker
+
+Calling a companion at the right edge of an outing could cover their face or move the greeting off screen. Windows now projects a point to the left of the speaker at ground depth and uses the existing yellow panel with a right-facing tail. This only changes placement for the five-column attention message while the camera is framing a lone walker on the right. It leaves the script, palette, timing and other speakers alone. The extra clearance is a Windows adaptation. It carries no claim of matching the handheld layout.

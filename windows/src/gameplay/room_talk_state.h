@@ -218,6 +218,7 @@ public:
     const std::string& learned_word() const { return learned_written_; }
     const std::string& learned_reading() const { return learned_reading_; }
     bool BeginRoomAttentionMessage();
+    bool room_attention() const { return attention_; }
     bool room_attention_return() const { return attention_return_; }
     unsigned cols() const { return columns_; }
     unsigned rows() const { return rows_; }

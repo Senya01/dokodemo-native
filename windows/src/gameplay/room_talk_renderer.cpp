@@ -4,6 +4,7 @@
 
 namespace dokodemo::gameplay {
 namespace {
+constexpr float left_panel_offset=280.f;
 constexpr Cb2aMedia prompt{"SYOUKAI.CB2A",1516,
     "c3c396f03d500d3628f1e7265d8a9b4878ad3344fb32bea45d85ebf1867eb240",
     "syoukai-textures.bin",95004,"1ac2027a4583ffbb4f4905e315529a6389d7600cb8095cb40613cdc95a9f3d16"};
@@ -19,7 +20,7 @@ bool RoomTalkRenderer::DrawPrompt(std::vector<std::uint8_t>& vram,size_t offset,
     return prompt_.Draw(1,{{1,int(std::clamp(frame,1u,8u))}},vram,offset);
 }
 bool RoomTalkRenderer::Project(const std::array<float,16>& m,float fov,const std::array<float,3>& body,
-                               const std::array<float,3>& speaker,RoomSpeechPlacement& placement,unsigned rows) {
+                               const std::array<float,3>& speaker,RoomSpeechPlacement& placement,unsigned rows,bool edge_greeting) {
     auto project=[&](const std::array<float,3>& point,float& x,float& y) {
         auto component=[&](unsigned row) {
             return m[row]*point[0]+m[row+4]*point[1]+m[row+8]*point[2]+m[row+12];
@@ -40,6 +41,23 @@ bool RoomTalkRenderer::Project(const std::array<float,16>& m,float fov,const std
     if (!project(p,placement.center_x,placement.center_y) ||
         !project(speaker,placement.tail_x,tail_y)) return false;
     placement.center_y-=9.f*rows+16.f+15.f;
+    if(edge_greeting && placement.style==0 && placement.center_x>448.f-40.f) {
+        // Windows only. At the right stop the original five-column panel
+        // can cover the speaker or disappear. Project a point to the left
+        // of the walk pose using its real ground depth. The 448 world units
+        // clear the ears in both views. Keep 12 screen pixels for the gap.
+        const float w=m[3]*speaker[0]+m[7]*speaker[1]+m[15];
+        const float clip=m[0]*(speaker[0]-448.f)+m[4]*speaker[1]+m[12];
+        if(w>0.f) {
+            const float right=240.f*(1.f+clip/w)-12.f;
+            constexpr float half_width=5.f*8.f, frame_width=28.f;
+            if(right>=2.f*half_width+frame_width && right<=448.f) {
+                // Pick the existing yellow material with a right-facing tail.
+                placement.style=3;
+                placement.center_x=left_panel_offset+right-frame_width-half_width;
+            }
+        }
+    }
     return true;
 }
 bool RoomTalkRenderer::DrawMessage(const RoomSpeechPlacement& p,float appearance,
@@ -56,7 +74,7 @@ bool RoomTalkRenderer::DrawMessage(const RoomSpeechPlacement& p,float appearance
     // Seat zero of the card handoff uses style 3 (167C0 and
     // 16B10). It offsets the bubble further and keeps material 1.
     if(p.style!=0 && p.style!=1 && p.style!=3) return false;
-    const float cx=p.center_x-(p.style==3 ? 280.f : p.style==1 ? 248.f : 0.f);
+    const float cx=p.center_x-(p.style==3 ? left_panel_offset : p.style==1 ? 248.f : 0.f);
     if (cx< -half_w || cx>480.f+half_w ||
         p.center_y< -half_h || p.center_y>272.f+half_h) return true;
     const float left=std::clamp(cx,half_w,448.f-half_w)-half_w;

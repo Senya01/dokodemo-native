@@ -2342,7 +2342,9 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
         std::array<float, 3> body;
         if (!speaker.SpeechAnchor(body))
             throw std::runtime_error("Missing room conversation actor anchor");
-        if (!RoomTalkRenderer::Project(view, fov, body, {xy[0], xy[1], 0}, placement, talk.rows()))
+        const bool edge_greeting=scene && camera.framing>0.f && talk.room_attention() &&
+                                  !secondary_visible && !suspended_actor && talk.cols()==5 && talk.rows()==2;
+        if (!RoomTalkRenderer::Project(view, fov, body, {xy[0], xy[1], 0}, placement, talk.rows(), edge_greeting))
             throw std::runtime_error("Room conversation anchor projection failed");
         std::vector<RoomTextLine> text;
         for (const auto &line : talk.lines())
