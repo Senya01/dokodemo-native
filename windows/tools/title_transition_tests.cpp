@@ -10,6 +10,7 @@
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 namespace {
@@ -40,6 +41,82 @@ void check_space_text(const BootToDisplay& boot) {
           core::hex_digest(core::sha256(ink.data(),ink.size()))==
           "abdfdc1eaec13cf7c16018906ed91e6a4f875d0682d2f813c63be2ffb94e5321",
           "Title space notice text, placement or button hint changed");
+}
+
+// Enter the real menu by answering its own slot and clock requests. A
+// released key contributes no event, a new press wraps, a repeat does not.
+GuiTitleState title_controls(bool saved) {
+    GuiTitleState title;
+    title.ReturnToSelectMenu();
+    unsigned probes=0, checks=0;
+    for (unsigned i=0;i<120;++i) {
+        title.Advance(0);
+        switch (title.media_request()) {
+        case GuiTitleMediaRequest::slot:
+            ++probes;
+            if (saved) title.SubmitLoadedSlot();
+            else title.SubmitSlotAbsent(true);
+            break;
+        case GuiTitleMediaRequest::free_space:
+            check(!saved,"Free space with a saved slot");
+            ++checks;
+            title.SubmitFreeBytes(800u*1024u);
+            break;
+        case GuiTitleMediaRequest::check_clock:
+            check(saved,"Clock without a saved slot");
+            ++checks;
+            title.SubmitTitleClock(true);
+            break;
+        case GuiTitleMediaRequest::none: break;
+        }
+    }
+    check(title.interactive() && title.panel()==0 && probes==1 && checks==1 &&
+          title.menu_variant()==(saved?2u:1u),"Title input setup");
+    return title;
+}
+
+void check_menu_input() {
+    constexpr unsigned up=0x10, down=0x40, circle=0x2000;
+    const auto fresh=title_controls(false), loaded=title_controls(true);
+    unsigned cases=0, moved=0, confirmed=0, conflicts=0;
+    for (unsigned choice=1;choice<=3;++choice) {
+        std::array<std::string,2> rows;
+        for (unsigned d=0;d<3;++d) for (unsigned u=0;u<3;++u) for (unsigned press=0;press<2;++press) {
+            auto title=choice==1?fresh:loaded;
+            const auto held=(d==2?down:0u)|(u==2?up:0u);
+            // The first sample of a ten-sample hold moves one row.
+            if (choice!=1 && (held ? choice==2 : choice==3)) {
+                title.Advance(down);
+                title.Advance(0);
+            }
+            if (held) for (unsigned i=0;i<10;++i) title.Advance(held);
+            check(title.menu_variant()==choice,"Hold entered the wrong option");
+            const auto buttons=(d?down:0u)|(u?up:0u)|(press?circle:0u);
+            title.Advance(buttons);
+            // 312DC checks Down first. 313B0 consumes a changed row before
+            // 313D4 can act on Circle, even if both edges arrived together.
+            const bool move=choice!=1 && (d ? choice==2 || d==1 : u && (choice==3 || u==1));
+            const bool accept=press && !move;
+            const unsigned cue=move?64u:accept?(choice==1?17u:16u):0u;
+            const bool leaving=accept && choice!=3;
+            const bool ok=title.menu_variant()==(move?5-choice:choice) &&
+                    title.overwrite_requested()==(accept && choice==3) &&
+                    title.bgm_fade_requested()==leaving && title.interactive()!=leaving &&
+                    title.se_mask()==cue && !title.clock_notice_requested();
+            if (!ok) std::cerr << "Menu mismatch " << choice << ' ' << d << ' ' << u << ' ' << press
+                               << " got " << title.menu_variant() << " cue " << title.se_mask() << '\n';
+            conflicts+=!ok;
+            rows[press]+=title.menu_variant()!=choice ? 'M' : title.overwrite_requested() ? 'P' :
+                         title.bgm_fade_requested() ? (choice==1?'N':'C') : '.';
+            ++cases;
+            moved+=move;
+            confirmed+=accept;
+        }
+        std::cout << "Title priority menu " << choice << ' ' << rows[0] << ' ' << rows[1] << '\n';
+    }
+    std::cout << "Title menu inputs " << cases << " moves " << moved << " actions " << confirmed
+              << " conflicts " << conflicts << '\n';
+    check(!conflicts,"Select Menu button priority");
 }
 
 void check_empty_slot_space(const Path& root) {
@@ -350,6 +427,7 @@ int wmain(int argc, wchar_t** argv) try {
           "Need the null audio backend and game directory");
     const Path root = std::filesystem::canonical(argv[1]);
     check(!std::filesystem::exists(root / "savedata"), "Use a fresh install for the title test");
+    if (argc==2) check_menu_input();
     if (argc==2) check_empty_slot_space(root);
     if (argc==2) check_editor_input(root);
     if (voices) {

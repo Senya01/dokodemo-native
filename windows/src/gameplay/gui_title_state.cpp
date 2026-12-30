@@ -1,4 +1,5 @@
 #include "gui_title_state.h"
+#include "recovered/menu_primitives.h"
 #include "recovered/rng_native.h"
 #include <algorithm>
 #include <cmath>
@@ -504,9 +505,13 @@ void GuiTitleState::Advance(std::uint32_t buttons, bool selection_voice_playing)
             UpdateEntranceVisibility(); // 30ED4 runs after 31274.
             if (slot_prompt_ != SlotPrompt::none || media_request_ == GuiTitleMediaRequest::check_clock) return;
             if (menu_input_enabled && menu_variant_ != 1) {
-                if ((down && menu_variant_ == 2) || (up && menu_variant_ == 3) ||
-                    down == 1 || up == 1) {
-                    menu_variant_ = 5 - menu_variant_; // 312DC/31698, fresh press wraps
+                // A Down repeat on the last row still consumes this direction
+                // sample. Only test Up when Down had no event (312DC).
+                std::uint32_t choice;
+                if (recovered::menu_navigation_312e4(menu_variant_,down,up,choice)!=recovered::MenuStatus::ok)
+                    return;
+                if (choice!=menu_variant_) {
+                    menu_variant_ = choice;
                     se_mask_ = 1u << 6;
                     return;
                 }

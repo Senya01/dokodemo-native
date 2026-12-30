@@ -4425,3 +4425,7 @@ Startup groups the seven empty-volume cases and eight cases involving a saved sl
 ## Startup decisions on the README map
 
 The static map shows the same 45 steps as Startup. Green shows direct input, gold a notice to confirm and blue a profile read or continuation. The two sets of rows separate the empty-volume measurements from the completed-stay and clock tests. Each square carries the case, input stage and outcome. Stale runs leave this section out.
+
+## Select Menu direction priority
+
+A repeat of Down at New Pokepi used to give way to Up in the same update. The recovered 312E4 branch now checks Down first. A repeat at the lower edge consumes the direction sample without wrapping. Circle on that update still opens the replacement question because the selection did not change. The input test drives all three starting rows, nine direction pairs and both Circle states. The earlier implementation produced four mismatches. The revised 54 checks cover 24 moves and 15 actions.
