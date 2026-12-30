@@ -258,6 +258,76 @@ int main(int argc, char** argv) try {
     round_trip(bag,assets,-1);
     key(bag,cross);
     check(bag.closed() && bag.AwardGift(1,1,"AKI",2026,11,19)==0, "Slot was not reclaimed");
+
+    // Keep slot 0 as an unrelated stored item. Gift 102 can only use
+    // spot 17, whose 1200 units accommodate four 300-unit copies.
+    for (int slot=1;slot<=5;++slot)
+        check(bag.AwardGift(4,2,"AKI",2026,11,19)==slot && bag.slot_item(slot)->id==102,
+              "Missing duplicate gift");
+    bag.Open(0,0);
+    bag.Step(0);
+    dokodemo::recovered::RngNativeOwner reference;
+    rng.ApplyInitializerTimeT32(255,1,"Duplicate placement");
+    reference.ApplyInitializerTimeT32(255,1,"Duplicate placement draw count");
+    const auto place=[&](int slot,int draws) {
+        select(bag,0);
+        check(bag.requested_action()==13 && bag.action_item() && bag.action_item()->slot==slot,
+              "Wrong placement target among duplicate gifts");
+        if (!models.PlaceGift(media,calendar,bag,slot,rng,error)) throw std::runtime_error(error);
+        bag.CompleteAction();
+        for (int i=0;i<draws;++i) reference.NextC3234();
+        check(rng.Snapshot().seed==reference.Snapshot().seed,"Unexpected placement draw count");
+    };
+    const auto full=[&] {
+        std::vector<int> centers;
+        std::vector<unsigned> handles;
+        for (int slot=1;slot<=5;++slot) {
+            const auto* row=bag.slot_item(slot);
+            check(row && row->id==102,"Lost a duplicate");
+            if (!row->fields[7]) continue;
+            const auto handle=row->fields[6];
+            check(row->fields[7]==0x20000011u && handle>=0x20000000u && handle<0x20000064u &&
+                  std::find(handles.begin(),handles.end(),handle)==handles.end(),
+                  "Wrong spot or shared model handle");
+            handles.push_back(handle);
+            const int x=int(row->fields[9]&0x0fffffffu);
+            centers.push_back(x&0x08000000 ? x-0x10000000 : x);
+        }
+        std::sort(centers.begin(),centers.end());
+        check(centers==std::vector<int>{-450,-150,150,450},"Direct placement lost an exact fit");
+    };
+    // One location draw, ten passes over n-2 pairs when n>2, and n+1 gaps.
+    // Equality on the fourth placement must bypass the subset search.
+    constexpr int draws[]{3,4,15,26};
+    for (int slot=1;slot<=4;++slot) {
+        key(bag,down);
+        place(slot,draws[slot-1]);
+    }
+    full();
+    check(bag.ExchangeableGifts()==std::vector<unsigned>{0,5},"Unexpected displacement at capacity");
+
+    // Characterize current Windows overflow separately. Its strict subset
+    // comparison leaves three copies. All 15 nonempty masks consume a draw.
+    key(bag,down);
+    place(5,30);
+    const auto stored=bag.ExchangeableGifts();
+    check(stored.size()==3 && stored.front()==0 && stored.back()<5 && bag.PlacementWord(5,6),
+          "Unexpected overflow selection");
+    for (auto slot:{stored[1],stored[2]})
+        check(!bag.PlacementWord(int(slot),6) && bag.PlacementWord(int(slot),9)==0x20000000u,
+              "Displaced copy retained a model or offset");
+
+    // Replacing a stored copy in the remaining gap is direct placement again.
+    key(bag,right);
+    check(bag.filter()==2 && bag.count()==3,"Wrong placed count after overflow");
+    key(bag,right);
+    key(bag,down);
+    place(int(stored[1]),26);
+    full();
+    check(bag.filter()==3 && bag.count()==2 && bag.ExchangeableGifts()==std::vector<unsigned>{0,stored[2]},
+          "Refilling the gap displaced another gift");
+    key(bag,cross);
+
     std::cout << "Gift placed, stored, marked, retained, discarded and slot reused. Five graph round trips.\n";
     return 0;
 } catch (const std::exception& e) {

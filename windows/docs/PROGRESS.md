@@ -4635,3 +4635,7 @@ The conversion check groups terminal rows by reading and preceding class. It dis
 ## The first visible Continue choice
 
 A fresh press on the first visible Continue choice now waits for the clock reply. It can start one transition or open the clock notice. A press held from boot still requires release. Direction changes take priority when they coincide with confirmation.
+
+## Exact fit for repeated gifts
+
+The placement test fills one spot with four copies of the same gift. It checks the handles, centers, original stored item and random draws, then verifies which item moves to storage when a fifth is selected. This covers the current Windows placement rules.
