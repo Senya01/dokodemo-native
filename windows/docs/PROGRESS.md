@@ -4751,3 +4751,7 @@ The interactive cell for Robo rank 186 explains why temporary use of the last wo
 ## Waking during a dream and after it ends
 
 The controller applies the mood written by a scheduled activity before updating the room script. The script can still change it later on the same update. In two sessions from the same starting state each companion begins motion 315 on the same frame. A lesson during the dream uses mood 5 and action 150. A contact after release uses mood 4 and action 146. The test also checks the next morning.
+
+## Cancellation in Word memo
+
+The confirmation prompt now receives both horizontal repeat ages from the closing action list. Holding a direction and confirming on its repeat tick keeps the intended item selected. The regression checks the highlighted choice and the word itself after declining.

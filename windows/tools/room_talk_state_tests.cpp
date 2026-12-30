@@ -3014,6 +3014,24 @@ void RelearnAfterDeletion(gameplay::RoomTalkState talk,const recovered::PackageV
     for(unsigned i=0;i<30 && !memo.actions_ready();++i) memo.Step(0);
     Check(memo.actions_ready(),"Word actions open");
     press(0x40);
+    for (unsigned arrow : {0x20u,0x80u}) {
+        press(arrow|0x2000u);
+        for (unsigned i=0;i<21;++i) memo.Step(arrow);
+        Check(memo.active_delete_choice()==0,"Memo deletion did not open on Yes");
+        memo.TakeEffects();
+        memo.Step(arrow|0x2000u);
+        // Right advances to No. A repeating Left stops at Yes without
+        // wrapping, but still takes priority over the new Circle press.
+        Check(memo.active_delete_choice()==(arrow==0x20u ? 1 : 0) &&
+              memo.TakeEffects()==std::vector<unsigned>{6},"Memo deletion lost the horizontal repeat");
+        if (arrow==0x80u) press(0x20);
+        Check(memo.active_delete_choice()==1,"Missing No after the held memo input");
+        press(0x2000);
+        for (unsigned i=0;i<30 && !memo.actions_ready();++i) memo.Step(0);
+        Check(memo.actions_ready() && memo.action_cursor()==1 && !memo.deletion_pending() &&
+              memo.count()==1 && memo.selected_item()->row==first && words.FindWritten("Ribbon")==int(first),
+              "Declining deletion lost the learned word or its Delete row");
+    }
     press(0x2000);
     for(unsigned i=0;i<60 && memo.active_delete_choice()<0;++i) memo.Step(0);
     Check(memo.active_delete_choice()==0,"Confirm deletion with Yes");

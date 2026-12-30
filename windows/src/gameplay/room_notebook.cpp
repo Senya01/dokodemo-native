@@ -154,7 +154,9 @@ void RoomNotebook::Step(std::uint32_t buttons,bool fade_complete) {
         if(++frame_>=10) {
             if(action_==0) phase_=Phase::reading_edit;
             else if(action_==1 && !selected_item()->protected_word) {
-                question_.Open(buttons); phase_=Phase::confirm_delete;
+                const auto& held=directions_.samples();
+                question_.Open(buttons,true,{held[2],held[3]});
+                phase_=Phase::confirm_delete;
             } else phase_=Phase::list;
         }
         return;
