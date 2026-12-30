@@ -4919,3 +4919,7 @@ On day 13 Toro can offer a clothing conversation separately from the song. With 
 ## Robo at seven in the morning
 
 The morning topics use the earlier work or school answers and a learned action. Fourteen weekday and 24 seasonal replies cover all 272 commands in the two procedures and both outcomes at ten conditionals. The previous report saw 150 of these commands. The test uses separate dates and checks the actual return after each answer.
+
+## Two different occupations for Inu
+
+A controlled previous-visit flag and two occupation lessons open the longer version of this story. Inu refers to the first word twice, then uses the second. Both answers reach the return. The new path covers 101 of the 104 commands and adds 76 commands beyond the earlier short path. Three belong only to that earlier return.

@@ -446,6 +446,77 @@ void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Robo contest returned "<<matches<<'\n';
 }
+// On day 23 Inu first needs a liked occupation with its first trait confirmed.
+// The second lookup accepts either occupation, except for the one just used.
+void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                    const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                    ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& words=talk.vocabulary();
+    capacity_test::Lesson(talk,state->body,font,0,163,false,3);
+    words.BeginConversation();
+    Check(words.MatchesPredicate(163,0x836b) && !words.CountMatches(0x8359),
+          "An occupation qualified before the trait lesson");
+    RepeatForTraits(talk,state->body,font,3,1,1,TraitPolicy::roles,"Inu occupation traits");
+    capacity_test::Lesson(talk,state->body,font,1,164,false,3);
+    words.BeginConversation();
+    Check(words.CountMatches(0x8359)==1 && words.MatchesPredicate(163,0x8359) &&
+          (words.FieldInt(163,14)&words.FieldInt(163,15)&1) &&
+          words.MatchesPredicate(163,0x836b) && words.MatchesPredicate(164,0x836b) &&
+          words.FieldInt(164,4)<5,"Wrong occupations for Inu's extended stay");
+
+    // As in CheckStayDays, model the completed visit at the selector boundary.
+    talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,12,11,12,0})));
+    talk.SetRoomDay(23);
+    auto flags=talk.ProgressFlagWords();
+    flags[0].word|=0x10;
+    talk.RestoreContactHistory(talk.ContactHistoryTables(),flags);
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::inu)) throw std::runtime_error(error);
+    events.SetStayDay(23,24,talk.progress_flags());
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,4,"Inu occupations");
+    gameplay::RoomEventSelection choice;
+    for(unsigned i=0;i<256 && choice.topic_pc!=0x55ac9;++i) {
+        auto available=events;
+        choice=available.SelectPenultimateTopic(draws);
+    }
+    Check(choice.topic_pc==0x55ac9 && choice.selected_row==94 && choice.progress_on_success==0x400,
+          "Missing Inu's extended-stay occupation topic");
+
+    for(unsigned answer:{0u,1u}) {
+        auto visit=std::make_unique<gameplay::RoomTalkState>(talk);
+        const auto trace=talk_sweep::Track(*visit,true);
+        Counts totals;
+        Paths paths{Draws::zero,false,true};
+        TopicProbe probe;
+        probe.draws[0x931b]={1,0,0,talk_sweep::Kind::lookup};
+        probe.draws[0x124e]={1,0,0,talk_sweep::Kind::lookup};
+        RunPath(std::move(*visit),state->body,font,3,0,0,0x55ac9,paths,{answer},totals,&choice,nullptr,&probe);
+        Check(totals.direct==1 && totals.accepted==1 && totals.alternate==answer &&
+              probe.options.size()==1 && probe.options.front().size()==2 &&
+              probe.draws.at(0x931b).used==1 && probe.draws.at(0x124e).used==1 &&
+              PromptReturns(*trace,3,1,false)==Answers{0x55b23} && probe.messages.count(0x55c84) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x55ca0 && step.opcode==0x31;
+              }),"Inu stopped at the occupation prompt or missed the later return");
+        const auto expect=[&](unsigned site,unsigned local,int row) {
+            const auto form=words.ResolveDisplayName(unsigned(row));
+            const auto& uses=probe.operands.at(site);
+            Check(std::any_of(uses.begin(),uses.end(),[&](const auto& word) {
+                return word.local==local && word.row==row && word.field==form.field &&
+                       probe.messages.at(site).substr(word.offset,word.length)==form.text;
+            }),"Inu repeated or replaced the wrong occupation");
+        };
+        expect(0x55b3c,1,163);
+        expect(0x55bc3,1,163);
+        expect(0x55bda,3,164);
+        RecordProgram(seen,*trace);
+    }
+}
+
 // The early returns in these day and hour topics accept a request for
 // a missing word. Teach the word first so the conversation continues.
 void InuCalendar(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
