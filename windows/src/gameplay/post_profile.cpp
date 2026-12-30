@@ -2225,14 +2225,14 @@ bool PostProfile::Data::DrawScene(std::vector<std::uint8_t> &vram, std::size_t o
                     scheduled_camera==2u, scene!=0);
     if (camera.follow!=following_before)
         DepartureEvent("room-camera", {{"follow",int(camera.follow)},{"scene",int(scene)},
-                       {"fov",int(camera.fov)},{"x",int(camera.x)},{"z",int(camera.z)}});
+                       {"fov",int(camera.fov)},{"x",int(camera.ViewX())},{"z",int(camera.z)}});
     departure_wide = false;
     const auto* roulette=talk.gift_roulette();
     const bool present=suspended_actor && meeting_mode==MeetingMode::gifts;
     const auto* card_display=card_view && talk.card_phase()!=RoomTalkState::CardPhase::closed
         ? &*card_view : nullptr;
     auto fov=camera.fov;
-    auto view=RoomCamera(camera.x,camera.z,fov);
+    auto view=RoomCamera(camera.ViewX(),camera.z,fov);
     if(card_display) {
         if(!font || actor_departed || secondary_visible)
             throw std::runtime_error("Missing card presentation owner");
@@ -2880,7 +2880,7 @@ RoomActivitySnapshot PostProfile::activity_snapshot() const {
     status.boundary_pc=activity.alternate_pc();
     status.waiting_control=activity.waiting_control();
     status.subject_x=(data_->suspended_actor ? *data_->suspended_actor : data_->actor).position()[0];
-    status.camera_x=data_->camera.x;
+    status.camera_x=data_->camera.ViewX();
     status.wide_view=data_->camera.mode==RoomCameraState::Mode::wide;
     return status;
 }

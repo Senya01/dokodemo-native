@@ -4153,3 +4153,7 @@ The Scene activities section now shows a numbered square for each companion and 
 ## Two camera grids on the README
 
 Each grid has 20 scenes per companion. A square shows whether the test ever crossed the west limit, east limit, both or neither. At least one target reached a limit in 95 of the 100 wide camera checks and 70 of the 100 follow camera checks. The update counters use the same positions and camera modes as the interactive map.
+
+## Follow view at the end of a walk
+
+In the festival scene the camera could stop before the companion reached the last stall. With follow enabled only a small part of Toro remained visible. The Windows view now reserves 480 world units on each side of the actor origin. This is a framing approximation. The original follow position, movement path and angle are unchanged. Conversations start at the visible position. Headless checks covered both directions, both dialogue modes and the return to wide view. In ten endpoint renders across scenes 13 and 17 the rightmost actor pixel was at most 474 of 479. At this step all ten matching wide renders stayed byte identical. The rabbit still reached the right edge in two of those wide renders.

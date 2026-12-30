@@ -146,6 +146,46 @@ float ExpectedLens(float y,bool paired) {
     if(y<3000.f) return 13.f-(y-2000.f)*.002f;
     return 11.f;
 }
+void CheckFollowEdges() {
+    // At the last festival stall and at the shop, a stationary walker can
+    // be farther away than the source follow limit. The limit still applies
+    // to the tracker, independently of the visible Windows projection.
+    for (const auto& destination:std::array<std::array<float,2>,2>{{{4450.f,500.f},{4100.f,-200.f}}}) {
+        for (const float side:{-1.f,1.f}) {
+            RoomCameraState camera;
+            camera.SetFollow(true);
+            const std::array<float,2> goal{side*destination[0],destination[1]};
+            for (int tick=0;tick<400;++tick) {
+                const float advance=std::min(1.f,float(tick)/320.f);
+                const std::array<float,2> point{goal[0]*advance,goal[1]};
+                camera.Move(point,false,false,false,true);
+                const auto eye=camera.ViewX();
+                const auto half_width=(4400.f+goal[1])*std::tan(9.f*3.14159265359f/180.f)*240.f/136.f;
+                const auto distance=std::abs(point[0]-camera.x);
+                Check(std::abs(point[0]-eye)+480.f<=half_width+.001f,"Companion left follow frame");
+                if (distance+480.f<=half_width-.001f)
+                    Check(eye==camera.x,"Visible walk needlessly moved the camera");
+            }
+            Check(side*(camera.ViewX()-camera.x)>200.f,"Follow edge never reached");
+            const auto eye=camera.ViewX();
+            for (bool pair:{false,true}) {
+                auto talk=camera;
+                talk.Move(goal,!pair,false,pair,true);
+                Check(talk.ViewX()==eye,"Dialogue jumped back to the hidden track");
+                for(unsigned n=0;n<40;++n) talk.Move(goal,false,false,false,true);
+                Check(talk.ViewX()==talk.x,"Dialogue still using the follow correction");
+                talk.Move(goal,false,true,false,true);
+                for(unsigned n=0;n<40;++n) talk.Move(goal,false,false,false,true);
+                Check(talk.mode==RoomCameraState::Mode::wide && talk.ViewX()==talk.x,
+                      "Returning from the edge did not restore the wide view");
+            }
+            camera.SetFollow(false);
+            camera.Move(goal,false,false,false,true);
+            Check(camera.ViewX()==side*2500.f,"Follow offset leaked into wide mode");
+        }
+    }
+}
+
 void CheckLensEdges() {
     for(bool paired:{false,true}) for(float key:{-1000.f,0.f,1200.f,2000.f,3000.f}) {
         for(float depth:{key-.125f,key-.049f,std::nextafter(key,-5000.f),
@@ -199,6 +239,12 @@ struct ActivityCameras {
         for(bool pair:{false,true}) {
             Check(std::abs(wide.FovForY(y,pair)-ExpectedLens(y,pair))<.00001f,"Activity depth outside lens curve");
         }
+        const float span=(4400.f+y)*std::tan(3.14159265359f/20.f)*240.f/136.f;
+        const float distance=std::abs(x-zoom);
+        Check(wide.ViewX()==wide.x && std::abs(x-follow.ViewX())+480.f<=span+.002f,
+              "Activity framing lost its margin");
+        Check(std::abs(std::abs(follow.ViewX()-zoom)-std::max(0.f,distance+480.f-span))<.002f,
+              "Activity framing changed more than needed");
         ++updates;
         west+=x < -limit;
         east+=x > limit;
@@ -519,6 +565,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
 void Verify(const std::filesystem::path& game,unsigned species) {
     Check(species<5,"Unknown companion");
     CheckLensEdges();
+    CheckFollowEdges();
     const auto directory=game/"assets/game/post-profile";
     RoomActivitySelector selector;
     std::string error;

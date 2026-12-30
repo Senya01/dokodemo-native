@@ -18,9 +18,17 @@ struct RoomCameraState {
     bool follow = false, first_sample = false;
     unsigned room_motion = 0;
 
+    // Keep the source tracker independent of screen framing. At a long
+    // walk's endpoint its hard stop can leave even the actor origin outside
+    // the Windows viewport. Reserve 480 world units on the near side of the
+    // frame for the widest walking pose, including the rabbit's forward foot.
+    float follow_view_x = 0;
+    float ViewX() const { return mode == Mode::following ? follow_view_x : x; }
+
     void SetFollow(bool active) {
         if (active == follow) return; // NEKO 206D, ROBO 206E, others 2083.
         follow = active;
+        follow_view_x = x;
         // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
         // full weight (8110). The actor target is 600 high (94DC).
         first_sample = true;
@@ -83,7 +91,7 @@ struct RoomCameraState {
         }
         if (pair_request || (request && (mode == Mode::wide || mode == Mode::following))) {
             // GAME44(1) -> 2352C -> 7844 captures the existing wide camera.
-            from_x = x;
+            from_x = ViewX();
             from_z = z;
             from_fov = fov;
             paired=pair_request;
@@ -104,6 +112,9 @@ struct RoomCameraState {
                                                         4400.f*std::sqrt(fov*pi/180.f*.5f)));
             const float target = HorizontalTarget(point[0],away,padding);
             x = std::floor(snap ? target : .95f*x + .05f*target); // 8578..8624
+            const float half_width = (4400.f + point[1]) * std::tan(fov * pi / 360.f) * (240.f / 136.f);
+            const float travel = std::max(0.f, half_width - 480.f);
+            follow_view_x = std::clamp(x, point[0] - travel, point[0] + travel);
         } else if (mode == Mode::wide) {
             // 80F0 -> 7CB8 -> 7C3C selects the scene limits on every
             // update, including the ones after the first full-weight sample.
