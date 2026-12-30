@@ -155,6 +155,8 @@ struct Visits {
     unsigned actor;
     std::array<std::shared_ptr<const gameplay::RoomScriptVisits>,count> rooms{};
     std::shared_ptr<const gameplay::RoomScriptVisits> inu_reply{};
+    // The alternate reply contributes coverage outside the six complete scenes.
+    std::shared_ptr<const gameplay::RoomScriptVisits> kaeru_reply{};
     template<class Owner>
     void Start(Owner& room,Scene which) {
         auto& current=rooms.at(which);
@@ -170,6 +172,12 @@ struct Visits {
             std::cout<<' '<<log->program.size();
         }
         std::cout<<'\n';
+        if (actor==4) {
+            Require(kaeru_reply && !kaeru_reply->program.empty(),"Missing Kaeru eve reply trace");
+            RecordProgram(seen,*kaeru_reply);
+            Require(seen.switches.at(0x6387e)==3,"Expected both Kaeru eve reply arms");
+            std::cout<<"Kaeru eve alternate dispatches "<<kaeru_reply->program.size()<<'\n';
+        }
         if (actor==3) {
             Require(inu_reply && !inu_reply->program.empty(),"Missing Inu farewell reply trace");
             RecordProgram(seen,*inu_reply);

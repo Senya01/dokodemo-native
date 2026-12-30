@@ -4975,3 +4975,7 @@ A repeated key from the previous screen could change a phone number as soon as t
 ## The other farewell answer for Inu
 
 An independent room opens on the same day 23 state as the full last-day test. It answers the second question differently and follows the motion and response to the common line. The two paths reach all 403 commands in procedure 1426. The alternate probe stops at that line, so the count of full scenes stays at six.
+
+## A different reply to Kaeru before departure
+
+A second room on day 23 chooses the other reply to the last question. The test checks the motion, the reply and the player name through the common line. Together the recorded paths reach 196 of 223 commands in procedure 1428. The alternate probe is separate from the complete ending.

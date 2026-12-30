@@ -1010,6 +1010,55 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
     return 0;
 }
 
+// Event 4 has one Kuro question before Kaeru's four. Use the same day-22
+// state and invitation deadline, changing only the fifth reply.
+void CheckKaeruEveReply(const std::filesystem::path& install,
+                        const dokodemo::gameplay::RetailUtilityContents& saved,
+                        const ResumeDayRoom::Calendar& now,ending_program::Visits& visits) {
+    ResumeDayRoom probe(install,saved,now);
+    visits.kaeru_reply=probe.room.TraceCurrentScript(4);
+    const auto resident=saved.profile.ReadProfile();
+    unsigned keys=0, questions=0;
+    bool deadline=false, selected=false, motion=false, reply=false, named=false, joined=false;
+    for (unsigned tick=0;tick<10000 && !joined;++tick) {
+        const auto held=std::exchange(keys,0u);
+        probe.Step(held);
+        const auto talk=probe.room.conversation_snapshot();
+        if (held==0x40) keys=0x2000;
+        if (held==0x2000) {
+            Require(talk.chosen_option==(questions==5 ? 2 : 1),"Wrong Kaeru eve reply");
+            selected=questions==5;
+        }
+        for (const auto& event:probe.room.departure_events()) {
+            const std::string_view name=event.name;
+            if (name=="scheduled-room-event")
+                Require(event.values.at(0).second==4 && event.values.at(1).second==23,
+                        "Wrong callback for Kaeru's alternate reply");
+            if (name=="scheduled-actor-command") {
+                const auto command=event.values.at(0).second;
+                if (command==79 && !deadline) {
+                    probe.calendar[2]=59;
+                    deadline=true;
+                }
+                if (selected && command==65 && event.values.at(1).second==0) motion=true;
+            }
+            if (name=="scheduled-room-choice") {
+                Require(talk.option_count==2,"Expected a two-choice Kaeru question");
+                ++questions;
+                keys=questions==5 ? 0x40 : 0x2000;
+            }
+        }
+        if (!motion || !talk.message_revealed) continue;
+        if (talk.message_pc==0x638c0) reply=true;
+        if (reply && talk.message_pc==0x638da)
+            named=!resident.player.text().empty() && talk.message.find(resident.player.text())!=std::string::npos;
+        if (named && talk.message_pc==0x638f5) joined=true;
+    }
+    Require(probe.previous==22 && probe.day==23 && probe.scheduled==1 && deadline &&
+            questions==5 && joined && !probe.saves && !probe.room.return_to_title_requested(),
+            "Kaeru's second reply lost the gesture, player name or common dialogue");
+}
+
 int CheckExtendedPenultimate(const std::filesystem::path& install, const std::filesystem::path& donor,
                              bool linked=false,ending_program::Visits* visits=nullptr) {
     using namespace dokodemo::gameplay;
@@ -1035,6 +1084,7 @@ int CheckExtendedPenultimate(const std::filesystem::path& install, const std::fi
     }
     now[3]=14;
     now[2]=53;
+    if (species==4 && visits) CheckKaeruEveReply(install,saved,now,*visits);
     ResumeDayRoom run(install,saved,now);
     if(visits) visits->Start(run.room,ending_program::Visits::eve);
     unsigned next=0, answers=0;
