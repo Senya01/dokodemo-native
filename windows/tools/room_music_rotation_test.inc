@@ -285,6 +285,8 @@
         for (const int entry : {3, 0})
             for (const bool apply : {false, true})
                 PreviewOptions(boot, music, effects, clock, current, bounds[current - 9], entry, apply);
+        // The last Apply left BGM at 1. Edit it once with an empty queue.
+        PreviewOptions(boot, music, effects, clock, current, bounds[current - 9], 1, true);
         std::cout << "Options audio SE 70 45 15 0 BGM 105 70 35 0 cancel 5 12 home " << current << '\n';
     }
 
@@ -295,9 +297,25 @@
                                int entry, bool apply) {
         auto generation = Inspect(music.player_).generation;
         check(boot.Options().values == std::array<int,3>{2,3,entry}, "Lost home settings before Options");
+        bool stopped = false;
+        unsigned ticks = 0, home_due = 0;
         const auto step = [&](unsigned buttons = 0) {
             check(clock.SetMicroseconds(clock.Microseconds() + 33367), "Options clock reversed");
             Step(boot, music, effects, buttons);
+            if (!stopped) return;
+            ++ticks;
+            if (boot.PreloadMusic() >= 0) {
+                check(!home_due && boot.PreloadMusic() == home && !boot.Options().visible,
+                      "Unexpected preload after stopping Options music");
+                home_due = ticks + 36; // The return wipe starts after the view switch.
+            }
+            check(boot.RequestedMusic() == (ticks == home_due ? home : -1) && !boot.SceneMusicFade(),
+                  "Unexpected music request during the silent Options return");
+            if (ticks != home_due) {
+                const auto queue = Inspect(music.player_);
+                check(!queue.clip && !queue.playing && queue.generation == generation,
+                      "Options submitted music before the room requested it");
+            }
         };
         for (unsigned i = 0; i < 80 && !boot.RoomTeaching().menu_open; ++i) {
             step();
@@ -347,6 +365,12 @@
                       "Wrong Options cue order");
                 TitleEffectTests::CheckPcm(effects.room_notes_.at({5,0,seq}).value(), {voice.clip,false}, levels[se]);
             }
+            if (stopped) {
+                check(heard == cues.size() && music.gain_ == bgm * 35,
+                      "Stopped music lost the Options cue or selected gain");
+                prior = bgm;
+                return;
+            }
             check(heard == cues.size() && music.playing_bank_ == 2, "Lost Options cue or song");
             if (bgm != prior) {
                 first += Frames(clock.Microseconds() - since, 44100);
@@ -365,7 +389,14 @@
         edit(0x40, se, entry);
         if (entry == 3)
             for (int level = 2; level >= 0; --level) edit(0x80, se, level);
-        else edit(0x20, se, 1);
+        else {
+            if (entry == 1) {
+                // A stopped queue is different from a live loop at gain zero.
+                music.Stop();
+                stopped = true;
+            }
+            edit(0x20, se, entry + 1);
+        }
         if (apply) {
             step();
             step(circle);

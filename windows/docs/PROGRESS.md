@@ -5119,3 +5119,7 @@ The player edits a name, cancels and declines the full form. The settled form mu
 ## Music when continuing a stay
 
 The loaded title starts its fade from the current sample. The test checks the final sample in memory at update 27, checks silence at 28, then checks one preload at 36 and playback at 71. It compares the new stereo queue at gain 105 and follows its loop. The separate cold start checks only the requests.
+
+## Volume with no track playing
+
+Stop the track while the music slider is selected, then raise its level from one to two. The cursor effect plays through the test sink. Music stays stopped while applying the setting, preloading the home track and opening the room. Update 36 starts a single queue at gain 70.
