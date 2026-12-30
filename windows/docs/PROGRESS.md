@@ -4815,3 +4815,7 @@ The host answers its clock request synchronously. A separate state test also del
 ## Options with silent music
 
 The test cancels and then confirms mute. It reopens Options and repeats the pair when restoring playback. Music with a zero gain continues advancing. The checks read the next queued samples, player generation and loop position with a silent clock. No output device is opened.
+
+## Words in four Inu calendar stories
+
+Three lessons and later preference answers make the words available through normal vocabulary state. The test checks four calendar topics, eight paths through their replies and each later return. Each message must use the chosen spelling from the correct row. Earlier checks of the empty selection remain.

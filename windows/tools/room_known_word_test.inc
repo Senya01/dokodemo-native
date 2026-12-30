@@ -446,6 +446,77 @@ void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Robo contest returned "<<matches<<'\n';
 }
+// The early returns in these day and hour topics accept a request for
+// a missing word. Teach the word first so the conversation continues.
+void InuCalendar(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
+                 const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                 ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& words=talk.vocabulary();
+    capacity_test::Lesson(talk,state->body,font,0,163,false,6);
+    words.BeginConversation();
+    Check(words.FieldInt(163,7)==32 && !words.CountMatches(0x8dc2) && !words.CountMatches(0x901c),
+          "An action qualified before Inu learned its trait");
+    RepeatForTraits(talk,state->body,font,3,1,1,TraitPolicy::roles,"Inu calendar traits");
+    capacity_test::Lesson(talk,state->body,font,1,164,false,8);
+    capacity_test::Lesson(talk,state->body,font,2,165,false,15);
+    words.BeginConversation();
+    Check((words.FieldInt(163,14)&words.FieldInt(163,15)&0x4000)!=0,
+          "The repeat lessons missed Inu's action trait");
+
+    gameplay::RoomActivityEvent events;
+    std::string error;
+    if(!events.Load(dir,0,error,gameplay::RoomTopicTable::Actor::inu)) throw std::runtime_error(error);
+    talk.SetRoomDay(2);
+    events.SetStayDay(2,14,talk.progress_flags());
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,4,"Inu calendar after lessons");
+    struct Case { int hour; unsigned slot,topic,filter,row,gate,line,exit,questions; };
+    constexpr Case cases[]{
+        { 7,44,0x5e1a9,0x8dc2,163,0x5e20f,0x5e2be,0x5e3b2,1},
+        {12,58,0x51425,0x7f15,164,0x51490,0x514e7,0x515f5,2},
+        {19,51,0x607d6,0x8fec,165,0x60837,0x60888,0x60942,0},
+        {19,53,0x60a54,0x901c,163,0x60abb,0x60bae,0x60c0c,0}
+    };
+    for(const auto& item:cases) {
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8(
+            {2026,11,20,item.hour,0})));
+        Check(words.CountMatches(item.filter)==1 && words.MatchesPredicate(item.row,item.filter),
+              "Missing learned word for Inu's calendar");
+        gameplay::RoomEventSelection choice;
+        for(unsigned n=0;n<2048 && choice.topic_pc!=item.topic;++n) {
+            // Keep each candidate eligible while varying the incoming RNG.
+            auto available=events;
+            choice=item.hour==12 ? available.SelectDayGroup(draws) :
+                available.SelectCatalogTopic(100+item.hour/3,false,draws);
+        }
+        Check(choice.topic_pc==item.topic && choice.selected_row==item.slot,"Wrong Inu calendar row");
+        Paths paths{Draws::zero,false,true};
+        for(std::size_t i=0;i<paths.pending.size();++i) {
+            auto visit=std::make_unique<gameplay::RoomTalkState>(talk);
+            const auto trace=talk_sweep::Track(*visit,true);
+            Counts totals;
+            TopicProbe probe;
+            probe.draws[0x931b]={1,0,0,talk_sweep::Kind::lookup};
+            RunPath(std::move(*visit),state->body,font,3,0,0,item.topic,paths,paths.pending[i],
+                    totals,&choice,nullptr,&probe);
+            const auto& uses=probe.operands.at(item.line);
+            Check(totals.direct==1 && totals.accepted==item.questions && probe.draws.at(0x931b).used==1 &&
+                  PromptReturns(*trace,3,1,false)==Answers{item.gate} &&
+                  std::any_of(uses.begin(),uses.end(),[&](const auto& word) {
+                      return word.local==1 && word.row==int(item.row) && word.field==1 &&
+                             probe.messages.at(item.line).substr(word.offset,word.length)==words.FieldText(item.row,1);
+                  }) && std::any_of(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                      return step.site==item.exit && step.opcode==0x31;
+                  }),"Inu missed the learned spelling or the later calendar return");
+            RecordProgram(seen,*trace);
+        }
+        Check(paths.pending.size()==(1u<<item.questions),"Missing Inu calendar answer combination");
+    }
+    std::cout<<"Inu calendar learned rows 3 topics 4 later returns 8\n";
+}
+
 // The thread story needs a gift the player likes and optional company.
 // Two people with the same category differ in their relationship to the player.
 void InuThread(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
