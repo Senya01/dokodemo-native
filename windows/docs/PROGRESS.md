@@ -5327,3 +5327,7 @@ The player and Toro share the same 11 groups. Button presses check all 165 selec
 ## Inu’s day 13 word question
 
 A lesson supplies the required activity trait. The test selects the date with the day visit already accounted for, checks both insertions, answers both ways and verifies the late return. Together with the prior empty case this covers 112 of 112 commands in procedure 1199.
+
+## A different word in the same row
+
+Kaeru keeps a procedure in the queue. The test deletes the first restaurant, teaches clothing in its old row and follows the question to a fresh restaurant in row 164. The rating and reply refer to that restaurant. Deletion uses the memo controller directly.

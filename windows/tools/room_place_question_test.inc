@@ -124,6 +124,97 @@ gameplay::RoomEventSelection TakeDeferred(gameplay::RoomTalkState& talk,unsigned
     return request;
 }
 
+// Kaeru queued the restaurant procedure before returning control.
+// A free lesson can reuse the deleted row before the next ordinary contact.
+void CheckDeferredRestaurant(const ReturnedVisit& original,const recovered::PackageView& font,
+                             unsigned topic,const std::string& old_shop,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(original);
+    gameplay::RoomPendingTopics queue;
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(3,1,"Deferred restaurant after memo deletion");
+    const auto finish=[&] {
+        auto& talk=state->talk;
+        const auto deferred=talk.TakeTopicEnqueues();
+        Check(talk.finished() && !talk.ordinary_active() && talk.ordinary_source_return() &&
+              deferred==std::vector<std::optional<unsigned>>{topic},"Missing restaurant callback");
+        queue.Enqueue(deferred.front());
+        talk.vocabulary().BeginConversation();
+    };
+    const auto select=[&] {
+        gameplay::RoomEventSelection request;
+        request.topic_pc=queue.Pop(draws);
+        Check(request.topic_pc==topic && !queue.Pop(draws),"Wrong or repeated restaurant callback");
+        request.queued=true;
+        return request;
+    };
+    finish();
+    auto& words=state->talk.vocabulary();
+    gameplay::RoomNotebook memo;
+    const auto press=[&](unsigned key) { memo.Step(0); memo.Step(key); };
+    memo.Open(words,0);
+    press(0x80);
+    Check(memo.list_ready() && memo.tab()==13 && memo.count()==1 &&
+          memo.selected_item()->row==163 && !memo.selected_item()->protected_word,
+          "The queued restaurant is not deletable");
+    press(0x2000);
+    for(unsigned i=0;i<30 && !memo.actions_ready();++i) memo.Step(0);
+    Check(memo.actions_ready() && memo.action_count()==3,"Missing restaurant delete action");
+    press(0x40);
+    press(0x2000);
+    for(unsigned i=0;i<60 && memo.active_delete_choice()<0;++i) memo.Step(0);
+    Check(memo.active_delete_choice()==0,"No restaurant deletion confirmation");
+    press(0x2000);
+    for(unsigned i=0;i<60 && !memo.deletion_pending();++i) memo.Step(0);
+    Check(memo.deletion_pending(),"Restaurant deletion did not reach the dictionary");
+    memo.FinishDeletion(words);
+    press(0x4000);
+    memo.Step(0);
+    Check(!memo.visible() && !words.HasField(163,0) && words.FindWritten(old_shop)<0,
+          "The deleted restaurant survived in the notebook");
+
+    const std::string garment="\x82\xc8",new_shop="\x82\xc9\x82\xab";
+    // The copy initially shares the first visit's observer.
+    talk_sweep::Track(state->talk,false);
+    capacity_test::Lesson(state->talk,state->body,font,1,163,false,14,nullptr,garment);
+    words.BeginConversation();
+    Check(words.FindWritten(garment)==163 && words.FieldInt(163,7)==8192 &&
+          !words.CountMatches(0x7113) && state->talk.learned_word_serial()==2 &&
+          state->talk.TakeTopicEnqueues().empty(),"Replacement unexpectedly qualified as a restaurant");
+
+    Counts counts;
+    const auto resume=[&](TopicProbe& probe,Answers options,Answers replies) {
+        const auto request=select();
+        const auto trace=talk_sweep::Track(state->talk,true);
+        Paths path{Draws::zero,false,true};
+        path.quiz_choices=std::move(options);
+        RunPath(state->talk,state->body,font,4,0,0,topic,path,std::move(replies),
+                counts,&request,state.get(),&probe);
+        RecordProgram(seen,*trace);
+    };
+    TopicProbe teach;
+    teach.entries={new_shop};
+    teach.expected_reservation=164;
+    resume(teach,{3,2,5},{0,0,0});
+    finish();
+    Check(teach.observed_reservations==1 && !teach.messages.count(0x43966) &&
+          words.FindWritten(new_shop)==164 && words.MatchesPredicate(164,0x7113),
+          "Kaeru rated the reused slot instead of asking for a new restaurant");
+    TopicProbe rate;
+    rate.draws[0x92a4]={1,0,0,talk_sweep::Kind::lookup};
+    resume(rate,{2},{1});
+    for(unsigned line:{0x43966u,0x43a65u}) {
+        rate.Expect(line,new_shop);
+        const auto& names=rate.operands.at(line);
+        Check(names.size()==1 && names[0].row==164 && names[0].local==1 && names[0].field==1,
+              "The restaurant answer used a stale dictionary entry");
+    }
+    Check(counts.direct==2 && counts.accepted==4 && rate.draws.at(0x92a4).used==1 &&
+          words.FieldInt(164,8)==0x160 && words.FindWritten(garment)==163 &&
+          words.FieldInt(163,8)==8 && words.FindWritten(old_shop)<0 &&
+          state->talk.learned_word_serial()==3 && state->talk.TakeTopicEnqueues().empty(),
+          "The new restaurant rating changed a different word or queued a third visit");
+}
+
 // A restaurant rating is stored on the word. Revisit the question after
 // the normal exclusion interval and check the lookup selected by that rating.
 void CheckKaeruRestaurant(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
@@ -145,6 +236,7 @@ void CheckKaeruRestaurant(const gameplay::RoomTalkState& base,const gameplay::Co
           learned.FieldInt(163,7)==64 && learned.FieldInt(163,8)==0x120 &&
           learned.MatchesPredicate(163,0x7113) && !entry.messages.count(0x43966),
           "Wrong restaurant lesson");
+    CheckDeferredRestaurant(*student,font,topic,shop,seen);
     const auto request=TakeDeferred(student->talk,topic,rank);
     RecordProgram(seen,*initial);
     for(unsigned bad=0;bad<2;++bad) {
