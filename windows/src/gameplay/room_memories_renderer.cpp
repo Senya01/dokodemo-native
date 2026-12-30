@@ -222,7 +222,12 @@ bool RoomMemoriesRenderer::DrawList(const RoomMemoriesSnapshot& state,const reco
     }
     for(int y=std::max(0,top);y<std::min(272,top+180);++y)
         std::copy_n(rows.data()+y*2048,1920,vram.data()+offset+y*2048);
-    return scene_.Draw(5,pose,vram,offset);
+    // The third date reaches y=237. Keep the two background layers
+    // below it without moving the button legends.
+    static const std::vector<Cb2aNode> backing{
+        {82,{},{},96.f+5.f,{},{}}, {83,{},{},97.f+5.f,{},{}}
+    };
+    return scene_.Draw(5,pose,vram,offset,{},{},backing);
 }
 
 bool RoomMemoriesRenderer::DrawPage(const RoomMemoriesSnapshot& state,const recovered::PackageView& font,

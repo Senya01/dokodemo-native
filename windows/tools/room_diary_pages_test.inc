@@ -119,6 +119,60 @@ void Pages(RoomNotebookDiary& diary, const RetailSaveProfile& clean,unsigned act
             Require(book.ready() && !book.changed() && book.selection()==9,
                     "Declining an overwrite changed the last archive");
         }
+
+        // Two identical unselected rows on the same paper. Only the
+        // third end date reaches the button guide at the bottom of the list.
+        book.Open(*comparison,true,0);
+        step(0);
+        for(unsigned slot:{2u,3u}) {
+            step(0x40); step(0);
+            Require(book.Step(*comparison,circle)==slot,"Cannot stage matching archive rows");
+            step(0);
+        }
+        constexpr unsigned page_offset=512*272*4;
+        const auto capture=[&](Bytes& out) {
+            std::fill(out.begin(),out.end(),0);
+            book.Open(*comparison,false,0);
+            step(0);
+            const auto& row=book.snapshot().banks.at(2);
+            Require(row.actor==int(actor) && row.nickname==owner.nickname.text() &&
+                    row.player==owner.player.text() && row.first[2]==18 && row.last[2]==20 &&
+                    renderer.Draw(book,font,out,0),"Wrong owner or dates on the third memory");
+            step(0x40); step(0); step(0x40); step(0);
+            for(unsigned key:{circle,right,right}) {
+                step(key);
+                Require(book.turning_page(),"Missing archive turn");
+                book.FinishPageTurn(0);
+                step(0);
+            }
+            Require(book.selection()==2 && book.snapshot().page.photo==9 &&
+                    renderer.Draw(book,font,out,page_offset),"Cannot draw the archived last photo");
+        };
+        capture(hidden);
+        // ENIKKI node 78 and ENIKKI_OMOIDE node 173 both put layout 1 at
+        // (46,81). Compare the same 110 x 80 interior as the picture checks.
+        for(unsigned y=81+32;y<81+112;++y) {
+            const unsigned at=4*(512*y+46+16);
+            Require(std::equal(visible.begin()+at,visible.begin()+at+440,hidden.begin()+page_offset+at),
+                    "Archive changed the resident's illustration");
+        }
+        auto next=owner;
+        next.actor=(actor+1)%5;
+        Require(next.nickname.Assign("NAME") && next.player.Assign("AKI"),"Replacement profile");
+        comparison->AdoptReplacing(next);
+        capture(visible);
+        Require(visible==hidden,"Replacement changed the archive labels, seal or illustrated page");
+
+        unsigned ink=0,lost=0,changed=0;
+        for(int y=162;y<178;++y) for(int x=322;x<384;++x) {
+            const auto* middle=visible.data()+4*(512*y+x);
+            const bool differs=!std::equal(middle,middle+3,middle+4*512*60);
+            changed+=differs;
+            if(middle[0]==137 && middle[1]==101 && middle[2]==71) { ++ink; lost+=differs; }
+        }
+        Require(ink>0,"Archive did not draw the end date");
+        if(changed) throw std::runtime_error("Third archive date differs in "+std::to_string(changed)+
+            " pixels including "+std::to_string(lost)+" of "+std::to_string(ink)+" ink pixels");
     }
     diary.Restore(profile);
     diary.Open(0,2026,11,19,7);
@@ -253,7 +307,9 @@ int Test(const std::filesystem::path& game) {
     RoomMemoriesRenderer renderer;
     if(!renderer.Load(game,error)) throw std::runtime_error(error);
     ProfileText nickname, player, phone;
-    Require(nickname.Assign("NAME") && player.Assign("AKI") && phone.Assign("123"),"Diary profile");
+    // Both names use all four kana allowed by the profile editor.
+    Require(nickname.Assign("\x82\xd0\x82\xdc\x82\xed\x82\xe8") &&
+            player.Assign("\x82\xb3\x82\xad\x82\xe7\x82\xb1") && phone.Assign("123"),"Diary profile");
     std::array<std::uint32_t,7> calendar{0,0,32,11,18,11,2026};
     Bytes ram(0x200000);
     constexpr std::size_t frame=512u*272*4;

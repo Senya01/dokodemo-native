@@ -5179,3 +5179,7 @@ The test follows the greeting with two people, including an eight-kana name that
 ## Eight choices in a scrolling question
 
 Toro’s eight choices at 0x4A89 require more than eleven physical lines when wrapped. The test crosses the first and last choices, compares the focused text region and confirms each displayed answer. The comparison includes the final characters that distinguish similar choices.
+
+## The third archived date
+
+The guide covered 41 of the 221 solid date pixels in the final row. Moving its two backing layers down by five pixels leaves the legends in place. The regression compares identical dates for every companion, checks the archived picture and verifies that replacing the current resident leaves the stored entries intact.
