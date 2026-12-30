@@ -50,6 +50,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -2851,6 +2852,8 @@ int main(int argc, char **argv) try {
         return CheckHomeVisit(argv[1],argv[3],std::stoul(argv[4]));
     if(argc==6 && std::string_view(argv[2])=="--session-home-cold")
         return CheckColdHomeVisit(argv[1],argv[3],std::stoul(argv[4]),argv[5]);
+    if(argc==4 && std::string_view(argv[2])=="--robo-moving-contact")
+        return CheckAwayTimer(argv[1],argv[3],0,false,true);
     if(argc==5 && std::string_view(argv[2])=="--session-away-threshold")
         return CheckAwayTimer(argv[1],argv[3],std::stoul(argv[4]),true);
     if(argc==5 && std::string_view(argv[2])=="--session-away-delivery")

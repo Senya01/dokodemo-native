@@ -73,6 +73,11 @@ def gift_visits(package, room, actor, toro):
                 name = ("", "robo-initial", "usagi", "inu", "kaeru")[actor]
                 run(room, initial, f"--{name}-save")
             source, donor, before = copy_slot(initial, root / "input" / SLOT)
+            if actor == 1:
+                with installation(root, package, "moving-") as moving:
+                    run(room, moving, "--robo-moving-contact", donor)
+                    require(before == snapshot(source) == snapshot(donor) and not (moving / "savedata").exists(),
+                            "Moving contact wrote a slot or modified the donor")
             for choice in range(3):
                 with TemporaryDirectory(prefix=f"answer-{choice}-", dir=root) as branch:
                     folder = Path(branch)

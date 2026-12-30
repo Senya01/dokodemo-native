@@ -203,7 +203,79 @@ void AwayDelivery(ContinuousRoom& game,unsigned choice,const std::filesystem::pa
     }
     throw std::runtime_error("Gift did not complete");
 }
-int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path& input,unsigned choice,bool controlled) {
+// A regular Circle while the walk from 993 to 1014 crosses two overlapping
+// rectangles. Use the actual attention line, posture and approach owners.
+int CheckRoboMovingContact(ContinuousRoom& run) {
+    auto& room=run.room;
+    run.Until([&]{
+        const auto a=room.activity_snapshot();
+        return a.inputs.scene==19 && !a.inputs.mood && a.remaining_ticks==1;
+    },"Missing neutral Robo outing pause",6400);
+    Require(room.options_snapshot().values[0]==2,"Expected ordinary attention text speed");
+    // Select from the normal scene-19 list on consecutive turns. The
+    // initializer controls only the fixture. No actor state is supplied.
+    // Neutral candidates 4 and 25 select 993 and 1014. The intervening
+    // pause draw contributes 9 ticks above the minimum of 30.
+    run.rng.ApplyInitializerTimeT32(117911,1,"Robo scene 19 contact during walk");
+    const auto previous=room.activity_snapshot().serial;
+    run.Until([&]{
+        const auto a=room.activity_snapshot();
+        return a.serial>previous && a.remaining_ticks;
+    },"Missing first walk",2400);
+    const auto initial=room.activity_snapshot();
+    Require(initial.started_command==993 && initial.pause_ticks==39,"Wrong Robo approach setup");
+    const auto start=initial.subject_x;
+    run.Until([&]{
+        const auto a=room.activity_snapshot();
+        return a.serial>initial.serial && a.started_command && a.subject_x-start>=100.f;
+    },"Missing moving contact position",800);
+    const auto walk=room.activity_snapshot();
+    Require(walk.started_command==1014 && !walk.actor_wait_released && room.room_controller_free(),
+            "Expected an active walk with Circle available");
+
+    unsigned reads=0,commands=0,approaches=0,arrivals=0,zooms=0;
+    bool attention=false;
+    float stopped=0;
+    const auto observe=[&](unsigned tick,const auto& talk) {
+        if(talk.message_pc==0x6b2a9 && talk.message_revealed && !talk.displayed_lines.empty())
+            attention=true;
+        const float dx=room.activity_snapshot().subject_x-start;
+        for(const auto& e:room.departure_events()) {
+            const std::string_view name=e.name;
+            if(name=="contact-region") {
+                ++reads;
+                Require(!e.values.at(0).second && reads<=2,"Lost the outside contact");
+                if(reads==1) Require(!tick && dx>110.f && dx<115.f,"Late walk admission");
+                else Require(attention && tick==13 && dx>155.f && dx<160.f,
+                             "Robo did not keep walking through the attention message");
+            } else if(name=="contact-command") {
+                Require(reads==2 && e.values.at(0).second==186,"Wrong approach command");
+                ++commands;
+                stopped=dx;
+                std::cout<<"Robo walk 1014 request 186 tick "<<tick<<" offset "<<dx<<std::endl;
+            } else if(name=="contact-approach") {
+                Require(commands==1 && e.values.at(0).second==19,"Wrong approach owner");
+                ++approaches;
+            } else if(name=="contact-arrived") {
+                // A fresh region lookup at the exit would select a different centre.
+                Require(approaches==1 && std::abs(dx-2400.f)<.01f,"Lost the saved GAME19 centre");
+                ++arrivals;
+            } else if(name=="contact-zoom") {
+                Require(arrivals==1,"Zoom before arrival");
+                ++zooms;
+            }
+        }
+    };
+    run.Contact(false,false,19,nullptr,0,observe);
+    const auto next=room.activity_snapshot();
+    Require(reads==2 && commands==1 && stopped>345.f && stopped<350.f &&
+            approaches==1 && arrivals==1 && zooms==1 && next.serial>walk.serial &&
+            next.inputs.scene==19 && !run.saves,"Robo failed to clear the obstacle and resume activity");
+    return 0;
+}
+
+int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path& input,unsigned choice,bool controlled,
+                   bool moving_contact=false) {
     using namespace dokodemo::gameplay;
     const auto original=ReadRetailSlot(input);
     const auto saved=DecodeTestSlot(original);
@@ -220,7 +292,7 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
         saved->actor=owners.ToActorGraph();
     }
     const auto before=timer.at(0).word&0x0fffffffu;
-    std::cout<<"Input outing count "<<before<<" clock "<<(timer.at(3).word&0x0fffffffu)
+    std::cout<<(moving_contact?"Walking contact input ":"Input outing count ")<<before<<" clock "<<(timer.at(3).word&0x0fffffffu)
              <<" interval "<<(timer.at(2).word&0x0fffffffu)<<" places "
              <<(owners.progress_flags[1].children.at(0).word&0x0fffffffu)<<std::endl;
     auto clock=saved->profile.SavedAt();
@@ -243,7 +315,11 @@ int CheckAwayTimer(const std::filesystem::path& game,const std::filesystem::path
         return a.inputs.scene && a.serial>old && a.started_command && a.remaining_ticks>3;
     },"Away activity did not reach an idle pause",6200);
     const auto scene=run->room.activity_snapshot().inputs.scene;
-    std::cout<<"Away scene "<<scene<<std::endl;
+    std::cout<<(moving_contact?"Walking contact scene ":"Away scene ")<<scene<<std::endl;
+    if(moving_contact) {
+        Require(actor==1 && scene==19 && !controlled && !choice,"Expected an ordinary Robo trip");
+        return CheckRoboMovingContact(*run);
+    }
     run->calendar[2]=1;
     Require(before==19 && scene==int(expected.scene),"Expected the starting place one contact before the counter threshold");
     if(choice) {

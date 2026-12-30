@@ -5019,3 +5019,7 @@ Moving from the last gift to the first used to leave the highlighted row off scr
 ## Answering a call during a walk
 
 Robo could stop between two obstacles and never get close enough to talk. The active walk now continues until the stop permits an approach. A direct route inside the same obstacle can start immediately. Scene tests exercise both situations as well as a moving Usagi and reuse the collision geometry of the current destination.
+
+## Calling Robo on an outing
+
+On the walk from activity 993 into 1014, call Robo before the path clears. The room controller must handle the initial response, request the stop, complete the approach, play the conversation and start another activity in scene 19. The test drives normal room updates with a controlled random sequence.

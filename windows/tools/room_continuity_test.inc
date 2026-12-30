@@ -21,7 +21,8 @@ struct ContinuousRoom : ResumeDayRoom {
 
     struct ContactResult { unsigned topic, answers, editors; };
     ContactResult Contact(bool lesson=false,bool sleeping=false,std::optional<unsigned> destination={},
-             std::vector<std::pair<unsigned,std::string>>* spoken=nullptr,unsigned comparison=0) {
+             std::vector<std::pair<unsigned,std::string>>* spoken=nullptr,unsigned comparison=0,
+             std::function<void(unsigned,const dokodemo::gameplay::RoomConversationSnapshot&)> observe={}) {
         const auto activity=room.activity_snapshot().serial;
         const auto next=room.conversation_snapshot().serial+1;
         if (lesson) OpenMenu();
@@ -42,6 +43,7 @@ struct ContinuousRoom : ResumeDayRoom {
         for (unsigned i=0;i<12000;++i) {
             Step();
             const auto state=room.conversation_snapshot();
+            if(observe) observe(i,state);
             if(!i && !sleeping)
                 Require(confirmations()==(lesson?0u:1u),"Incorrect confirmation at ordinary contact admission");
             if (state.boundary_pc) {
