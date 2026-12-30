@@ -1016,9 +1016,9 @@ void CheckUsagiCalendarClothes(const std::filesystem::path& dir,const recovered:
     }
 }
 
-// Day 13 uses the regular stay table. One row offers comfort with a
-// favorite song. A song outside the two positive ratings does not qualify.
-void CheckPenultimateSong(const std::filesystem::path& dir,const recovered::PackageView& font,
+// Day 13 has separate topics for a favorite song and a piece of clothing.
+// Only the song requires one of the two positive ratings.
+void CheckPenultimateTopics(const std::filesystem::path& dir,const recovered::PackageView& font,
                           const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
                           ObservedProgram& seen) {
     constexpr unsigned topic=0x8601f;
@@ -1028,9 +1028,14 @@ void CheckPenultimateSong(const std::filesystem::path& dir,const recovered::Pack
     recovered::RngNativeOwner draws;
     draws.ApplyInitializerTimeT32(168,1,"Penultimate song");
     calendar.SetStayDay(13,14,2);
-    gameplay::RoomEventSelection choice;
-    for(unsigned i=0;i<11 && choice.topic_pc!=topic;++i)
-        choice=calendar.SelectPenultimateTopic(draws);
+    gameplay::RoomEventSelection choice,clothing;
+    for(unsigned i=0;i<11 && (!choice.topic_pc || !clothing.topic_pc);++i) {
+        const auto candidate=calendar.SelectPenultimateTopic(draws);
+        if(candidate.topic_pc==topic) choice=candidate;
+        if(candidate.topic_pc==0x86523) clothing=candidate;
+    }
+    Check(clothing.topic_pc==0x86523 && clothing.selected_row==91 && clothing.progress_on_success==0x200,
+          "The ordinary penultimate selector missed the clothing topic");
     Check(choice.topic_pc==topic && choice.selected_row==88 && choice.progress_on_success==0x200,
           "The ordinary penultimate selector missed the song topic");
     for(unsigned n=0;n<5;++n) {
@@ -1075,6 +1080,26 @@ void CheckPenultimateSong(const std::filesystem::path& dir,const recovered::Pack
             std::cout<<"Departure song "<<n<<" table "<<*choice.selected_row<<" options "<<probe.options.front().size()
                      <<" reply "<<answer+1<<" actions "<<(liked?first:0)<<' '<<(liked?second:0)
                      <<" song "<<(liked?163:0)<<" returns "<<returned<<std::endl;
+        }
+
+        // A known song alone leaves 8658A on the lesson path. The
+        // clothing lesson unlocks two replies, each naming the new row.
+        if(n!=2) continue;
+        Check(!v.CountMatches(0xdfac),"A song qualified as clothing");
+        TopicProbe missing;
+        CalendarWordReply(*state,font,clothing,0x8658a,false,0,missing,seen);
+        Check(!missing.messages.count(0x865d6),"Clothing dialogue ran before the lesson");
+        capacity_test::Lesson(current,state->body,font,1,164,false,14);
+        v.BeginConversation();
+        Check(v.CountMatches(0xdfac)==1 && v.MatchesPredicate(164,0xdfac) &&
+              v.FieldInt(164,7)==8192 && (v.FieldInt(164,8)&8),
+              "Clothing lesson did not qualify for the penultimate day");
+        for(unsigned answer:{0u,1u}) {
+            TopicProbe reply;
+            CalendarWordReply(*state,font,clothing,0x8658a,true,answer,reply,seen);
+            Check(reply.messages.count(0x865d6) && !reply.messages.count(answer?0x86674:0x86705),
+                  "Wrong reply to Toro's clothing question");
+            CalendarWordAt(reply,v,answer?0x86705:0x86674,1,164);
         }
     }
 }
@@ -1348,7 +1373,7 @@ void CalendarRequirements(const std::filesystem::path& dir,const recovered::Pack
     }
     if(!species) {
         CheckDecemberLayers(dir,font,original,actor,seen);
-        CheckPenultimateSong(dir,font,original,actor,seen);
+        CheckPenultimateTopics(dir,font,original,actor,seen);
     } else if(species==2) CheckUsagiCalendarClothes(dir,font,original,actor,seen);
     roster_sweep::WriteCommands(seen,species,roster_sweep::Profile::catalog_inputs);
 }
