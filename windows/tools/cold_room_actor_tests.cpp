@@ -354,6 +354,85 @@ void VerifyRepeated(const std::filesystem::path &dir, const ColdRoomActor &after
               << " distinct (location, posture, flag) tuples\n";
     if (jobs.size()!=70) throw std::runtime_error("Repeated activity records seen " + std::to_string(jobs.size()));
 }
+void VerifyHallCamera(const std::filesystem::path& dir) {
+    using namespace dokodemo::gameplay;
+    using Point = std::array<float,2>;
+    const auto sample=[](RoomCameraState& shot,float subject,bool away=false) {
+        shot.Move(Point{subject,0.f},false,false,false,away);
+        return shot.x;
+    };
+    // 82A8 compares the actor, not the eye, and the comparison is strict.
+    for(const auto& [subject,expected]:std::array<Point,6>{{
+            {2500.f,950.f},{2500.25f,3700.f},{3699.f,3700.f},
+            {3700.f,3700.f},{4100.f,4100.f},{5100.f,4500.f}}}) {
+        RoomCameraState home,away;
+        home.first_sample=away.first_sample=true;
+        Check(sample(home,subject)==expected,"Wrong home camera interval");
+        Check(sample(away,subject,true)==2500.f,"Hall limit applied outside");
+    }
+    RoomCameraState held;
+    held.x=3700.f;
+    Check(sample(held,4200.f)==3700.f && sample(held,4500.f)==3700.f &&
+          sample(held,2500.f)==3562.f && sample(held,4400.f)==3603.f,
+          "Hall stop did not engage, clear and re-arm");
+    held.SetFollow(true);
+    Check(sample(held,4250.f)==4250.f && sample(held,4250.f)==4250.f,
+          "Wide-view stop leaked into following");
+    Check(sample(held,2800.f)>4177.f,"Following chose the main room for the hall");
+    // On a return from a pair it is possible for the actor to have
+    // crossed the doorway while the conversation camera is still behind.
+    RoomCameraState pair;
+    pair.mode=RoomCameraState::Mode::close;
+    pair.x=2350.f;
+    pair.Move(Point{2750.f,0.f},false,true,false,false);
+    Check(pair.wide_target_x==3700.f,"A dialogue offset selected the wrong home interval");
+
+    for(unsigned species=0;species<5;++species) {
+        ColdRoomActor actor;
+        std::string error;
+        if(!actor.Load(dir,species,2,error)) throw std::runtime_error(error);
+        actor.EnterWithoutInvitation();
+        for(unsigned t=0;t<512 && !actor.entrance_finished();++t) Step(actor);
+        Check(actor.entrance_finished(),"No entrance before the hall test");
+        RoomCameraState room;
+        room.Move(actor.position(),false,false,false,false);
+        Check(actor.RequestRoomControl(162),"Missing long household action");
+        unsigned frames=0,controls=0,invocations=0,entered=0,stopped=0,returned=0,panels=0;
+        bool locked=false;
+        for(;frames<3600 && !actor.command_ready();++frames) {
+            Step(actor);
+            invocations+=actor.started_activity()==162;
+            const auto code=actor.command();
+            if(code>=162 && code<=167) controls|=1u<<(code-162);
+            const int panel=actor.scene_pair_requested();
+            if(panel>=2 && panel<=7) panels|=1u<<panel;
+            const auto point=actor.position();
+            const auto prior=room.x;
+            const bool hall=point[0]>2500.f;
+            if(hall && !entered) entered=frames+1;
+            if(hall && prior>=3700.f) locked=true;
+            if(!hall && locked) {
+                returned=frames+1;
+                locked=false;
+            }
+            const auto lo=hall?3700.f:-950.f,hi=hall?4500.f:950.f;
+            const auto clamped=std::min(hi,std::max(lo,point[0]));
+            const float expected=locked?3700.f:std::floor(prior*.95f+clamped*.05f);
+            room.Move(point,false,false,false,false);
+            Check(actor.FrameCamera(room),"Cannot place the current hall pose");
+            Check(room.mode==RoomCameraState::Mode::wide && room.x==expected &&
+                  std::isfinite(room.ViewX()),"Bad hall tracking during the live command");
+            stopped+=locked;
+        }
+        std::cout<<"Hall actor "<<species<<" samples "<<frames<<" commands "<<controls
+                 <<" doors "<<panels<<" entry "<<entered<<" held "<<stopped
+                 <<" release "<<returned<<" requests "<<invocations<<std::endl;
+        Check(actor.command_ready() && invocations==1 && controls==63 && panels==204 &&
+              entered && stopped && returned>entered && returned<=frames && !locked,
+              "Incomplete hall round trip");
+    }
+}
+
 void VerifyBlockedApproach(const std::filesystem::path& dir, bool next_activity) {
     // At midday Kaeru's 533 and 538 activities end next to a selector-2 obstacle.
     ColdRoomActor actor;
@@ -547,6 +626,7 @@ int main(int argc,char** argv) try {
     dokodemo::gameplay::ActorCueTest::CheckWeightedSound(argv[1]);
     dokodemo::gameplay::ActorCueTest::CheckTurns(argv[1]);
     VerifyFirstPassSounds(argv[1]);
+    VerifyHallCamera(argv[1]);
     VerifyBlockedApproach(argv[1],false);
     VerifyBlockedApproach(argv[1],true);
     for (unsigned species = 0; species < 5; ++species)
