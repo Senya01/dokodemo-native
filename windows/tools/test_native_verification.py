@@ -7891,6 +7891,10 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(review(*toro, "3W", passed=False), {
             0x22f87: (1, 0, "separate", "W", False)})
         self.assertEqual(review(*toro, "32"), {0x254f2: (2, 0, "paired", None, True)})
+        self.assertEqual([(n, pc, reason) for rank, n, pc, reason in TOPIC_CONDITIONS["Robo"] if rank == 2],
+                         [(1, 0x57c27, "hour"), (3, 0x57c8f, "hour")])
+        self.assertEqual(review("Robo", {2: 1}, ["", "11111"], "11111"), {
+            0x57c27: (1, 1, "source", None, False), 0x57c8f: (1, 3, "source", None, False)})
         robo = ("Robo", {186: 1}, ["", "22"])
         source = (1, 1, "source", None, False)
         self.assertEqual(review(*robo, "W2"), {

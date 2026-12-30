@@ -5155,3 +5155,7 @@ With nineteen prior answers on the word, the three-way prompt expires after 5,40
 ## Dawn after resuming the game
 
 The host normally draws around 30 times per second while scene lighting uses 60 ticks per second. New calendar seconds now position the light track even during play. Frames between samples keep advancing. In June, resuming from 03:20 at 04:50 matches the dawn control on both frame buffers. The comparison supplies calendar times to the renderer and does not change the system clock.
+
+## Robo’s fireworks question
+
+Robo uses the hour for the two pairs of fireworks conditions. At 20:59 the first check skips the second one. At 21:00 the later comparison sees the same hour. The script-index test checks both operands and the branch destinations. The map keeps the two unobserved directions open.
