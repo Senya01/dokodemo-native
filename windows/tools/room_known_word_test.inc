@@ -817,6 +817,55 @@ void InuDayThirteen(const std::filesystem::path& dir,const ReturnedVisit& state,
     }
 }
 
+// First-day row 62 asks about a learned occupation. Both replies
+// continue to the same two-character abbreviation and closing.
+void InuOccupationQuestion(const std::filesystem::path& dir,const ReturnedVisit& state,
+                           const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto& words=state.talk.vocabulary();
+    const auto word=words.DisplayName(163);
+    Check(words.CountMatches(0x7f5d)==1 && words.MatchesPredicate(163,0x7f5d) && word.size()==8,
+          "Missing Inu's four-character occupation");
+
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::inu)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    // The day-one roll is 37, then slot 5 selects row 62 from rows 57 to 64.
+    draws.ApplyInitializerTimeT32(4,1,"Inu first day occupation");
+    const auto choice=calendar.SelectDayGroup(draws);
+    Check(choice.topic_pc==0x51d23 && choice.selected_row==62 && !choice.queued && !choice.progress_on_success,
+          "Inu missed day-group row 62");
+
+    const auto& pool=talk_sweep::ReadSpeech(state.talk).pool;
+    const std::vector<std::string> menu{pool.at(0xc0a9),pool.at(0xca22)};
+    for(unsigned answer:{0u,1u}) {
+        auto visit=std::make_unique<gameplay::RoomTalkState>(state.talk);
+        const auto trace=talk_sweep::Track(*visit,true);
+        Counts totals;
+        Paths paths{Draws::zero,false,true};
+        TopicProbe probe;
+        probe.draws[0x931b]={1,0,0,talk_sweep::Kind::lookup};
+        probe.draws[0x9c62]={9,0};
+        RunPath(std::move(*visit),state.body,font,3,0,62,0x51d23,paths,{answer},totals,&choice,nullptr,&probe);
+        Check(totals.direct==1 && totals.accepted==1 && totals.alternate==answer &&
+              probe.options.size()==1 && probe.options.front()==menu &&
+              probe.draws.at(0x931b).used==1 && probe.draws.at(0x9c62).used==1 &&
+              PromptReturns(*trace,3,1,false)==Answers{0x51d7d} && probe.messages.count(0x9c6b),
+              "Inu did not complete the first-day occupation question");
+        for(unsigned site:{0x51db2u,0x51dffu,0x51e55u}) probe.Expect(site,word);
+        // BI 52 takes two double-byte characters starting at character zero.
+        const auto& short_line=probe.messages.at(0x51e91);
+        Check(short_line.size()==26 && short_line.substr(9,4)==word.substr(0,4) &&
+              probe.operands.at(0x51e91).empty(),"Wrong abbreviated occupation or retained full-word link");
+        Answers returns;
+        for(const auto& step:trace->program)
+            if(step.opcode==0x31 && (step.site==0x9e8b || step.site==0x51eb5 || step.site==0x655be))
+                returns.push_back(step.site);
+        Check(returns==Answers{0x9e8b,0x51eb5,0x655be},"Wrong Inu closing, story or farewell return");
+        RecordProgram(seen,*trace);
+    }
+}
+
 // On day 23 Inu first needs a liked occupation with its first trait confirmed.
 // The second lookup accepts either occupation, except for the one just used.
 void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
@@ -829,6 +878,7 @@ void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkSta
     words.BeginConversation();
     Check(words.MatchesPredicate(163,0x836b) && !words.CountMatches(0x8359) && !words.CountMatches(0x80b5),
           "An occupation qualified before the trait lesson");
+    InuOccupationQuestion(dir,*state,font,seen);
     RepeatForTraits(talk,state->body,font,3,1,1,TraitPolicy::roles,"Inu occupation traits");
     capacity_test::Lesson(talk,state->body,font,1,164,false,3);
     words.BeginConversation();

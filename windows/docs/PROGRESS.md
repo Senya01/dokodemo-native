@@ -5351,3 +5351,7 @@ The first interview provides the work and school answers. A controlled noon sele
 ## Two responses to a learned name
 
 Two lessons make a positive lookup possible in procedure 1211. The test selects the catalogue using key 200, checks both uses of the same word and plays each response through return. The day 13 visit itself is a separate test.
+
+## A shortened job title
+
+Inu learns an occupation before the day selector chooses row 62. The test checks its two-character abbreviation in the dialogue, both reactions and the return to the farewell. It reaches all 74 commands in procedure 1188.
