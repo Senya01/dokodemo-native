@@ -93,20 +93,47 @@ void CheckInventoryCaptions(const Path& assets,const RoomInventory& catalogue,
 
     // Suppress only the chosen row's two strings. Date, status, icon and
     // neighbours stay identical so every changed pixel belongs to that row.
-    const auto draw=[&](int omit) {
+    const auto draw=[&](int omit,bool two=false,int selected=0,bool rest=true) {
         RoomInventory bag;
         if (!bag.Load(assets,error)) throw std::runtime_error(error);
         for (int i=0;i<3;++i) {
+            if (two && i==1) continue; // same last gift one row higher
             const auto& item=rows[i];
             bag.StoreOutingGift(i,unsigned(item.id),item.fields[3]&0x0fffffffu,date,
                                 i==omit?"":item.name,i==omit?"":item.description);
         }
-        bag.Open(0,0);
+        bag.Open(selected,0);
+        if (rest) {
+            bag.Step(0);
+            Require(bag.list_ready() && bag.selection()==unsigned(selected) && bag.scroll_offset()==0,
+                    "Expected the settled inventory list");
+        }
         Bytes frame(4*512*272);
         Require(renderer.Draw(bag,font,frame,0),"Inventory caption frame");
         return frame;
     };
     const auto full=draw(-1);
+    Require(full==draw(-1,false,0,false),"Inventory changed after its opening gate");
+    const auto two=draw(-1,true), bottom=draw(-1,false,2);
+    // Compare the fully opaque centres of MOCHIMONO textures 10 and 11
+    // against the unobstructed two-item menu. Ignore the backing colour.
+    const auto matched=[&](const Bytes& view,int dx,int dy) {
+        unsigned pixels=0;
+        for (int left:{324,402}) for (int y=248;y<259;++y) for (int x=left+5;x<left+16;++x) {
+            const int p=4*(512*y+x);
+            pixels+=std::equal(two.data()+p,two.data()+p+3,view.data()+p+4*(512*dy+dx));
+        }
+        return pixels;
+    };
+    const auto visible=matched(full,4,6), selected=matched(bottom,4,6);
+    std::cout<<"Settled inventory footer original="<<matched(full,0,0)
+             <<" adjusted="<<visible<<" bottom="<<selected<<"/242\n";
+    for (int y=232;y<249;++y) {
+        const int p=4*(512*y+354);
+        Require(std::equal(full.data()+p,full.data()+p+4*98,two.data()+p-4*512*62),
+                "Inventory footer covered the third status");
+    }
+    Require(visible==242 && selected==242,"Inventory footer buttons obscured");
     for (int i=0;i<3;++i) {
         const auto bare=draw(i);
         unsigned title=0,description=0,spill=0;

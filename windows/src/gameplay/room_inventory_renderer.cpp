@@ -58,10 +58,15 @@ bool RoomInventoryRenderer::Draw(const RoomInventory& inventory,const recovered:
                             // 36260 and 36474 select the mode-specific prompts.
                             {8,inventory.offering()?3:(inventory.viewing_gift() || !count?2:1),true},
                             {10,inventory.offering()?2:1,true}});
+    // Root 0 embeds the prompt strip through node 62. With a third row
+    // visible its card covers the buttons. Keep only the backing here.
+    const bool full_page=count>2 && inventory.scroll_offset()<float(62*(count-2));
+    std::vector<Cb2aNode> hidden;
+    if (full_page) hidden={{176,0},{177,0},{178,0},{179,0}};
     int anchor_x=0,anchor_y=0;
     if (!list_.Draw(0,pose,vram,offset,{},[&](unsigned node,int x,int y){
         if (node==57) { anchor_x=x; anchor_y=y; }
-    }) || !list_.Draw(10,pose,vram,offset)) return false;
+    },hidden) || !list_.Draw(10,pose,vram,offset)) return false;
 
     // 36D1C scissors the scrolling contents to the three row viewport.
     const int top=std::clamp(anchor_y-31,0,272);
@@ -97,6 +102,9 @@ bool RoomInventoryRenderer::Draw(const RoomInventory& inventory,const recovered:
         for (int y=top;y<bottom;++y) std::copy_n(rows.data()+4*y*512,4*480,vram.data()+offset+4*y*512);
     }
     if (!list_.Draw(1,pose,vram,offset) || !list_.Draw(2,pose,vram,offset)) return false;
+    // Description ends before x=328 and the last status occupies y<=248.
+    // Move the hints from (324,243) to (328,249), omitting the backing.
+    if (full_page && !list_.Draw(8,pose,vram,offset,{4,6},{},{{174,0},{175,0}})) return false;
     if (inventory.actions_visible()) {
         const auto label=[&](unsigned row){ return inventory.VisibleActionLabel(row); };
         if (!DrawItemActions(select_, inventory.action_clip(), inventory.action_frame(), inventory.action_count(),
