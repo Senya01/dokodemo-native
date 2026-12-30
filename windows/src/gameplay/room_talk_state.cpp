@@ -3970,7 +3970,10 @@ void RoomTalkState::Execute(recovered::RngNativeOwner* rng) {
                 stack_.push_back(*scheduled_deadline_);
             else if(scheduled_room_event_ && index==(alternate_greeting_?alternate_greeting_->skip_farewell+1:robo_greeting_?0x2928u:0x2874u))
                 stack_.push_back({Kind::integer,int(scheduled_camera_)});
-            else if(scheduled_room_event_ && alternate_greeting_ && index==alternate_greeting_->skip_farewell-2)
+            // Toro also calls the camera helper from the return to a wide
+            // shot during a scheduled visit. Use the same cell as on an outing.
+            else if(scheduled_room_event_ && index==contact_scripts[actor_number_].mood_tick-1 &&
+                    (alternate_greeting_ || (actor_number_==0 && pc_==0x2072)))
                 stack_.push_back(outing_script_cells_.at(index));
             else if(index==0x2869) stack_.push_back({Kind::integer,0}); // cold room conversation
             else {

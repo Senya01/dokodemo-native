@@ -737,6 +737,21 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
     {
         BootToDisplay boot;
         initialize(boot,live?previous_date:clock);
+        // Keep one live Toro room through both calls to the visitor routine.
+        const bool repeat_guest=live && reader.actor==0 && source==1u && answer==0;
+        std::vector<int> switches,guest;
+        const auto observe_guest=[&](const auto& event) {
+            const std::string_view name=event.name;
+            if(name=="scheduled-actor-selection") switches.push_back(event.values.at(0).second);
+            if(name=="scheduled-actor-command" && event.values.at(1).second)
+                guest.push_back(event.values.at(0).second);
+        };
+        const auto verify_guest=[&] {
+            Require(switches==std::vector<int>{1,0,1,0,1,0,1,0} &&
+                    guest==std::vector<int>{280,39,281,282},"Incomplete Kuro visit");
+            switches.clear();
+            guest.clear();
+        };
         const auto step=[&](unsigned buttons=0) {
             if (!boot.AdvanceTitle(buttons))
                 throw std::runtime_error(boot.SaveReadBoundary()?boot.SaveReadBoundary():"Return letter update failed");
@@ -771,6 +786,7 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
                 boot.RoomConversation().chosen_option==int(choices==2?answer+1:1))
                 accepted=choices;
             for (const auto& event:boot.DepartureEvents()) {
+                if(repeat_guest) observe_guest(event);
                 const std::string_view name=event.name;
                 if (name=="scheduled-room-event" || name=="scheduled-room-return") {
                     Require(event.values[0].second==7 && event.values[1].second==4,"Wrong scheduled letter day");
@@ -824,6 +840,61 @@ int CheckReturnLetter(const std::filesystem::path& install, const std::filesyste
                 if(std::string_view(event.name)=="system-save-written") wrote=true;
         }
         Require(wrote,"Letter room did not save on request");
+        if(repeat_guest) {
+            // The day-four trace is frozen. Keep this same live room and
+            // advance one calendar date per registration, with no reload.
+            verify_guest();
+            auto today=clock;
+            unsigned replies=0;
+            for(int day=5;day<=13;++day) {
+                AdvanceTestDate(today);
+                today[3]=14;
+                today[2]=53;
+                boot.SetUpdateCalendar(today);
+                bool registered=false,entered=false,returned=false,active=false;
+                unsigned key=0,prior=0;
+                for(unsigned tick=0;tick<12000 && !active;++tick) {
+                    step(std::exchange(key,0u));
+                    for(const auto& event:boot.DepartureEvents()) {
+                        const std::string_view name=event.name;
+                        Require(name!="room-load-restored" && name!="system-save-written",
+                                "Guest replay replaced or saved the live room");
+                        if(name=="diary-staging-clear") {
+                            Require(!registered,"Repeated daily registration");
+                            registered=true;
+                            prior=boot.RoomActivity().serial;
+                        }
+                        if(name=="scheduled-room-event" || name=="scheduled-room-return") {
+                            Require(registered && !returned && entered==(name=="scheduled-room-return") &&
+                                    event.values.at(0).second==(day==13?2:0) && event.values.at(1).second==day,
+                                    "Unexpected callback between Kuro visits");
+                            entered=true;
+                            returned=name=="scheduled-room-return";
+                        }
+                        if((day<13 && name=="scheduled-navigation" && event.values.at(0).second) ||
+                           (day==13 && name=="scheduled-actor-command" && event.values.at(0).second==79)) {
+                            // Expire the invitation. Event 2 still plays its story.
+                            today[2]=59;
+                            boot.SetUpdateCalendar(today);
+                        }
+                        if(name=="scheduled-room-choice") {
+                            Require(day==13 && entered && event.values.at(0).second==2,
+                                    "Unexpected question before the second visit");
+                            key=0x2000;
+                            ++replies;
+                        }
+                        observe_guest(event);
+                    }
+                    const auto state=boot.RoomActivity();
+                    Require(!state.boundary_pc,"Activity boundary between Kuro visits");
+                    active=registered && (!entered || returned) && state.serial>prior && state.started_command;
+                }
+                Require(active && (day<13 || returned),"Live room did not resume after daily registration");
+                if(day<13) Require(switches.empty() && guest.empty(),"Premature visitor");
+            }
+            Require(replies==4,"Wrong question count during the second visit");
+            verify_guest();
+        }
     }
     const auto written=ReadRetailSlot(slot);
     const auto readback=DecodeRetailUtilityRequest(written,RetailSaveProfile{});

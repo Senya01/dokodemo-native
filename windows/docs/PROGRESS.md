@@ -4799,3 +4799,7 @@ A gift can be pending when the player is due home. The delivery path must finish
 ## A guest leaving after a visit
 
 The second actor can remain visible while the resident is speaking. The room holds the model across those switches and releases it on the scheduled return. The test observes the guest during a gift and checks both the visibility flag and the model lifetime after the visit. The midnight contact scenario follows the same ownership during the scheduled encounter.
+
+## Two visits in one stay
+
+The live letter regression keeps Toro in the same room between the fourth and thirteenth days. The scheduled handoff reads the same per-resident camera value that the trip helper uses. The test checks the two sequences of guest commands and speaker switches, four questions during the second visit and the resumed activity. The count of twenty letter routes still describes the initial letters only.
