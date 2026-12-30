@@ -4983,3 +4983,7 @@ A second room on day 23 chooses the other reply to the last question. The test c
 ## Starting another word chain in the same room
 
 The test follows three local word chain sessions in a single restored room. Each exit must return control and start a new activity. No abandoned channel may be polled again. These checks cover local control and presentation, with no second Windows host.
+
+## Cancel on the first frame of companion selection
+
+Pressing Back just as the carousel became interactive used to leave the guide looping. The title now submits a pending guide before acting on the fade from that same update. A muted audio test checks both an immediate cancellation and one update later. Each fade contains 39,730 stereo frames and the title intro restarts on update 73.

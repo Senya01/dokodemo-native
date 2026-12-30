@@ -37,6 +37,17 @@ template<class ReportError>
             if (sequence == 3) return false;
         }
     }
+    const auto start_music = [&] {
+        if (music.Start(bank, change)) boot.MusicStarted(bank);
+        else {
+            boot.CancelRotation();
+            report_error("Title audio: %s\n", music.Error().c_str());
+        }
+    };
+    // GuiTitle publishes the previous update's bank before polling input.
+    // Back on the first carousel poll must fade the newly submitted guide.
+    const bool start_before_fade = bank >= 0 && boot.Title().bgm_requested() && boot.Title().bgm_fade_requested();
+    if (start_before_fade) start_music();
     if ((boot.Title().bgm_fade_requested() || boot.SceneMusicFade()) && !music.FadeOut(change)) {
         boot.CancelRotation();
         report_error("Title fade: %s\n", music.Error().c_str());
@@ -45,13 +56,7 @@ template<class ReportError>
         if (!effects.Play(sound))
             report_error("Room effect %u/%u/%u: %s\n", sound.bank, sound.group,
                          sound.sequence, effects.Error().c_str());
-    if (bank >= 0) {
-        if (music.Start(bank, change)) boot.MusicStarted(bank);
-        else {
-            boot.CancelRotation();
-            report_error("Title audio: %s\n", music.Error().c_str());
-        }
-    }
+    if (bank >= 0 && !start_before_fade) start_music();
     if (!music.DuckForCharacter(boot.Title().duck_bgm()))
         report_error("Character voice mix: %s\n", music.Error().c_str());
     return true;

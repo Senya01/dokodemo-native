@@ -109,26 +109,30 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
     const auto tail = inspect();
     constexpr std::uint64_t length = 39730; // 27 steps from 105 at 44100 Hz.
     const auto first = (handoff - started) * 44100 / 1000000;
-    const auto* decoded = music.PreparedClip(bank);
-    Require(!boot->Title().title_complete() && boot->Title().panel() == 0 && boot->RequestedMusic() == -1 &&
-            tail.generation == room.generation + 1 && tail.playing && !tail.loop && !tail.elapsed_frames &&
-            tail.clip && tail.clip->sample_rate == 44100 && tail.clip->channels == 2 &&
-            tail.clip->FrameCount() == length && boot->SceneMusicFade() && !boot->Title().bgm_fade_requested(),
-            "System exit did not replace the room loop with one fade");
-    Require(decoded && decoded->channels == 2 && first + length <= decoded->FrameCount(),
-            "Unexpected room source interval");
-    int level = 105;
-    unsigned tick = 1;
-    bool nonzero = false;
-    for (std::uint64_t i = 0; i < length; ++i) {
-        if (i == (44100ULL * 1001 * tick + 29999) / 30000) { level -= 4; ++tick; }
-        for (unsigned ch = 0; ch < 2; ++ch) {
-            const int sample = decoded->samples[2 * (first + i) + ch] * level / 128;
-            Require(tail.clip->samples[2 * i + ch] == sample, "System fade lost its source position or gain");
-            nonzero |= sample != 0;
+    const auto check_fade = [&](const audio::NullQueueSnapshot& voice, int from, std::uint64_t cursor) {
+        const auto* decoded = music.PreparedClip(from);
+        Require(decoded && decoded->channels == 2 && cursor + length <= decoded->FrameCount() &&
+                voice.playing && !voice.loop && !voice.elapsed_frames && voice.clip &&
+                voice.clip->sample_rate == 44100 && voice.clip->channels == 2 &&
+                voice.clip->FrameCount() == length, "Missing 27-tick fade or invalid source interval");
+        int level = 105;
+        unsigned tick = 1;
+        bool nonzero = false;
+        for (std::uint64_t i = 0; i < length; ++i) {
+            if (i == (44100ULL * 1001 * tick + 29999) / 30000) { level -= 4; ++tick; }
+            for (unsigned ch = 0; ch < 2; ++ch) {
+                const int sample = decoded->samples[2 * (cursor + i) + ch] * level / 128;
+                Require(voice.clip->samples[2 * i + ch] == sample, "Fade lost its source position or gain");
+                nonzero |= sample != 0;
+            }
         }
-    }
-    Require(nonzero && level == 1, "Missing audible room fade");
+        Require(level == 1, "Wrong final fade gain");
+        return nonzero;
+    };
+    Require(!boot->Title().title_complete() && boot->Title().panel() == 0 && boot->RequestedMusic() == -1 &&
+            tail.generation == room.generation + 1 && boot->SceneMusicFade() &&
+            !boot->Title().bgm_fade_requested(), "System exit did not request one fade");
+    Require(check_fade(tail, bank, first), "Missing audible room fade");
     ++calendar[2];
     boot->SetUpdateCalendar(calendar);
     constexpr auto end_us = (length * 1000000 + 44099) / 44100;
@@ -155,6 +159,52 @@ static int CheckReturnFade(const std::filesystem::path& install, const std::file
                     state.loop && state.loop->begin_frame == 151170 && state.loop->end_frame == 8921024,
                     "Title music did not start once from its own intro");
         }
+    }
+    // Continue on the same returned title. In the first trial the still
+    // pending guide and Cross reach the audio dispatcher on one update.
+    auto revealed = clock.Microseconds();
+    for (unsigned delay : {0u, 1u}) {
+        wait(12);
+        if (boot->Title().menu_variant() == 2) press(0x40);
+        Require(boot->Title().menu_variant() == 3, "Missing replacement row");
+        press(0x2000);
+        wait(20);
+        Require(boot->Title().overwrite_requested(), "Missing replacement question");
+        const auto title_generation = inspect().generation;
+        step(0x2000);
+        for (unsigned i = 0; i < 24 && !boot->Title().bgm_fade_requested(); ++i) step();
+        const auto leaving = inspect();
+        Require(boot->Title().replacing_slot() && boot->Title().bgm_fade_requested() &&
+                leaving.generation == title_generation + 1, "Missing title fade into replacement");
+        check_fade(leaving, 0, (clock.Microseconds() - revealed) * 44100 / 1000000);
+        wait(72);
+        Require(boot->Title().panel() == 2 && boot->Title().interactive() &&
+                boot->RequestedMusic() == -1 && !music.Playing(), "Wrong carousel opening time");
+        if (delay) {
+            step();
+            Require(boot->RequestedMusic() == 1 && inspect().loop && music.Playing(),
+                    "Guide did not start before the delayed cancel");
+        }
+        const auto prior = clock.Microseconds();
+        step(0x4000);
+        const auto guide = inspect();
+        Require(boot->RequestedMusic() == (delay ? -1 : 1) && boot->RequestedEffects() == (1u << 5) &&
+                boot->Title().bgm_fade_requested() && guide.generation == leaving.generation + 2,
+                "Guide start and Back did not both reach the queue");
+        check_fade(guide, 1, delay ? (clock.Microseconds() - prior) * 44100 / 1000000 : 0);
+        for (unsigned i = 1; i <= 73; ++i) {
+            step();
+            const auto state = inspect();
+            Require(!boot->Title().bgm_fade_requested() && boot->RequestedMusic() == (i == 73 ? 0 : -1),
+                    "Unexpected music request during carousel return");
+            if (i < 73)
+                Require(state.generation == guide.generation && state.clip == guide.clip &&
+                        state.playing == (i <= 27), "Guide outlived its fade or ended early");
+            else Require(state.generation == guide.generation + 1 && state.playing && !state.elapsed_frames &&
+                         state.loop && state.loop->begin_frame == 151170 && state.loop->end_frame == 8921024,
+                         "Missing title intro after carousel cancel");
+        }
+        revealed = clock.Microseconds();
     }
     Require(ReadRetailSlot(source) == original && bool(session->Close()), "Changed source or failed audio shutdown");
     std::cout << "System music room " << bank << " save_fades 0 return_fades 1 fade_frames " << length
