@@ -96,7 +96,8 @@ void RoomOptions::Step(std::uint32_t buttons, bool fade_open) {
         }
     } else if (edge & 0x2000) {
         phase_ = Phase::confirmation;
-        prompt_.Open(buttons);
+        const auto& held = directions_.samples();
+        prompt_.Open(buttons, true, {held[2], held[3]});
         effects_.push_back(4);
     } else if (edge & 0x4000) {
         // 3526C: Cross restores all three entry values before closing.

@@ -11,7 +11,8 @@ namespace dokodemo::gameplay {
 // as in the 31D44 idle-state test. 31590 uses an acknowledgement only.
 class ProfileConfirmation {
 public:
-    void Open(std::uint32_t buttons, bool choices = true);
+    void Open(std::uint32_t buttons, bool choices = true,
+              std::array<unsigned,2> horizontal_samples = {});
     void Step(std::uint32_t buttons);
     static constexpr std::string_view question() {
         return "\x82\xb1\x82\xea\x82\xc5\x82\xe6\x82\xeb\x82\xb5\x82\xa2\x82\xc5\x82\xb7\x82\xa9\x81\x48";

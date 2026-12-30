@@ -1,4 +1,5 @@
 #include "gameplay/room_input_gate.h"
+#include "gameplay/room_options.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -202,6 +203,41 @@ void InventoryMenuReturn() {
     Check(gate, circle, open, E::ordinary);
 }
 
+void OptionsApplyRepeat() {
+    // Right was held for two or three samples before Circle. Include the
+    // opening press itself, one prepare tick and ten opening ticks.
+    for (unsigned prior : {2u,3u}) {
+        RoomOptions options;
+        const auto initial=options.values();
+        options.Open(0);
+        options.Step(0,true);
+        options.Step(0x40,true); // Effects volume
+        for (unsigned i=0;i<prior;++i) options.Step(right,true);
+        options.Step(right|circle,true);
+        for (unsigned i=0;i<11;++i) options.Step(right,true);
+        if (!options.prompt().active() || options.prompt().cursor()!=0)
+            throw std::runtime_error("Options moved before the prompt was ready");
+
+        // Ages 14 and 15 put the first Right repeat on different updates.
+        options.Step(right,true);
+        if (options.prompt().cursor()!=(prior==2 ? 1u : 0u))
+            throw std::runtime_error("Options lost the repeat phase entering Apply");
+        if (prior==3) options.Step(right,true);
+        if (options.prompt().cursor()!=1)
+            throw std::runtime_error("Held Right failed to select No");
+
+        options.Step(circle,true); // Release Right and accept No.
+        for (unsigned i=0;i<11;++i) options.Step(circle,true);
+        if (!options.interactive() || options.cursor()!=1 ||
+            options.values()!=std::array<int,3>{2,4,3})
+            throw std::runtime_error("No did not retain the Options preview and focus");
+        options.Step(0x4000,true);
+        if (!options.closing() || options.values()!=initial)
+            throw std::runtime_error("Cross after No failed to restore the entry values");
+        std::cout<<"Visible focus options held "<<prior<<" restored "<<options.closing()<<std::endl;
+    }
+}
+
 void NotebookMenuReturn(int result) {
     RoomInputGate gate;
     gate.SetMenuEnabled(true);
@@ -224,6 +260,7 @@ int main() try {
     for (int result = 8; result <= 11; ++result) MenuReturn(result, E::friends_action);
     ReturnWaitsForScript();
     InventoryMenuReturn();
+    OptionsApplyRepeat();
     RoomInputGate options;
     options.SetMenuEnabled(true);
     Check(options,right,open,E::menu);

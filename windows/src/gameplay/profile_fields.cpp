@@ -2,13 +2,14 @@
 #include <algorithm>
 
 namespace dokodemo::gameplay {
-void ProfileConfirmation::Open(std::uint32_t buttons, bool choices) {
+void ProfileConfirmation::Open(std::uint32_t buttons, bool choices,
+                               std::array<unsigned,2> horizontal_samples) {
     phase_=Phase::prepare; // 48200 -> TRC.state864=-1
     choices_=choices;
     previous_=buttons;
     cursor_=se_mask_=0;
     progress_=0;
-    held_.fill(0);
+    held_=horizontal_samples; // Right, Left, including the opening sample.
     result_.reset();
 }
 
