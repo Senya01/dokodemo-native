@@ -508,9 +508,15 @@
                 const auto original=Inspect(music.player_);
                 steady+=original.clip->FrameCount();
                 RoomMusicTimer timer;
-                timer.Arm(origin);
+                // Bank 18 reaches its deadline at midnight. Keep sample time
+                // monotonic while correcting the calendar on two routes to 19.
+                constexpr U64 minute=60000000;
+                const U64 wall_start=old==18 ? 1440*minute-period : origin;
+                U64 correction=0;
+                timer.Arm(wall_start);
                 const auto tick=[&] {
-                    return timer.Advance(clock.Microseconds(),old,true,music.Playing(),
+                    const U64 wall=wall_start+(clock.Microseconds()-origin)-correction;
+                    return timer.Advance(wall,old,true,music.Playing(),
                                          music.PreparedClip(timer.NextBank())!=nullptr,
                                          [&] {++draws;return unsigned(pick-lo);});
                 };
@@ -518,6 +524,7 @@
                 check(clock.SetMicroseconds(due-1) && tick()==Cue::none &&
                       clock.SetMicroseconds(due) && tick()==Cue::preload,"Wrong rotation deadline");
                 const int next=timer.NextBank();
+                if (old==18 && pick==19) correction=minute; // bank chosen, still loading
                 check(next==pick+int(pick==old) && music.Prepare(next) && tick()==Cue::none,
                       "Rotation changed or skipped the selected track");
                 const auto incoming=bounds(next);
@@ -530,6 +537,7 @@
                 const auto tail=Inspect(music.player_);
                 fades+=tail.clip->FrameCount();
                 const auto drained=due+Due(tail_frames,44100);
+                if (old==18 && pick==18) correction=minute; // outgoing fade already queued
                 check(tail.generation==original.generation+1 && tail.clip->FrameCount()==tail_frames &&
                       clock.SetMicroseconds(drained-1) && tick()==Cue::none,"Live tail was replaced");
                 Cursor(music.player_,tail.generation,drained-due-1);

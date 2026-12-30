@@ -53,9 +53,11 @@ public:
 
     template<class Draw>
     Cue Advance(std::uint64_t now, int previous, bool free, bool playing, bool prepared, Draw&& draw) {
-        if (!Due(now)) return Cue::none;
         switch (phase_) {
         case Phase::waiting:
+            // Once a bank is selected, a clock correction must not hold up
+            // preparation or leave the room silent after the old tail ends.
+            if (!Due(now)) return Cue::none;
             if (!playing || previous < 6 || previous > 24) break;
             // 4A7EC checks the controller only before the single draw.
             if (!free) {

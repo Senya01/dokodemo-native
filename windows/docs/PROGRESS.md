@@ -4867,3 +4867,7 @@ An invitation can become due while Word Memo owns the room. When the menu closes
 ## Music during an outing invitation
 
 The trip regression starts with the same one-tick pause on both sides of the invitation deadline. It opens the menu before the deadline, follows the trip and lets the invitation expire by advancing the test calendar by two minutes. This removes a dependence on the local launch time.
+
+## Clock corrections during music changes
+
+The wall clock now decides when to pick a song. Once picked, the prepared bank and the end of the outgoing audio control the handoff. A one-minute backward change in the test calendar used to leave a silence after the fade. The test corrects the clock once during loading and in a separate case during the fade while the sample clock continues normally.
