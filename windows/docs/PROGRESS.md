@@ -4579,3 +4579,7 @@ The script index now verifies guard inputs, alternate incoming links and the rea
 ## Two declines at the history wrap
 
 The selector test reaches draw 599 through the existing first-day history driver. It checks all 412 remaining positions after the two available refusals, in both orders. These 824 independent trials must choose and accept a third topic. Choosing the old position again does not restore the excluded topic. This evidence is limited to this state with clear marks and the specified replies.
+
+## Ten replies to the title question
+
+Eight replies reach the comparison and write their note. The other two take an early return. The test checks the actual word and label in the note, cancellation in the editor and declining the offer. Editor output is provided directly. The early returns do not count as taking the other direction of the later comparison.

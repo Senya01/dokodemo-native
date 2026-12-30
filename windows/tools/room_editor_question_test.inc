@@ -56,6 +56,81 @@ struct EditorQuestion {
     }
 };
 
+// Entry 1015 asks for a title, then offers ten answers. Only the first
+// eight pass through the range check that precedes the contact note.
+void CheckToroTitleReplies(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
+                           const recovered::PackageView& font,ObservedProgram& seen) {
+    using Outcome=gameplay::RoomScriptVisits::Outcome;
+    constexpr unsigned topic=0x18fac, rank=1015;
+    const auto title=capacity_test::Word(0);
+    const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    constexpr unsigned labels[]{0x979c,0x979f,0x97a2,0x97a5,0x97a8,0x97ab,0x97ae,0xb5da,0xa051,0xb5e1};
+    Check(PlaceRank(base,topic)==rank,"Missing Toro title question");
+    for(unsigned reply=0;reply<12;++reply) {
+        const bool written=reply<10, saved=reply<8;
+        auto talk=base;
+        const auto trace=talk_sweep::Track(talk,true);
+        auto after=std::make_unique<ReturnedVisit>();
+        TopicProbe visit;
+        // After the ten answers, cancel the editor and then decline the offer.
+        if(reply!=11) visit.entries.push_back(written?title:std::string{});
+        Paths path{Draws::zero,false,false};
+        path.quiz_choices=written?Answers{3,5,2,10}:Answers{3};
+        const Answers picks=written?Answers{0,0,0,reply}:Answers{unsigned(reply==11)};
+        Counts counts;
+        RunPath(std::move(talk),actor,font,0,base.fallback_list().CandidateCount(),
+                rank,topic,path,picks,counts,nullptr,after.get(),&visit);
+        const auto& words=after->talk.vocabulary();
+        Check(counts.direct==1 && counts.accepted==picks.size() && visit.options.size()==picks.size() &&
+              after->talk.learned_word_serial()==unsigned(written) && !words.HasField(163+written,0),
+              "Missing direct return or incomplete title lesson");
+        if(written) {
+            Check(words.FindWritten(title)==163 && words.FieldInt(163,7)==2048 &&
+                  words.FieldInt(163,8)==36,"The title lost its category");
+            visit.Expect(0x19043,title);
+            for(unsigned i=0;i<10;++i)
+                Check(visit.options.back().at(i)==pool.at(labels[i]),"Unexpected title answer order");
+        }
+        unsigned editors=0,switched=0,guard=0,notes=0,exits=0;
+        for(const auto& step:trace->program) {
+            if(step.site==0x8a6e) ++editors;
+            if(step.site==0x190a7) {
+                Check(step.arm==(saved?reply+1:9),"Wrong title reply arm");
+                ++switched;
+            }
+            if(step.site==0x191d2) {
+                Check(step.outcome==Outcome::fallthrough,"Valid answer skipped the contact note");
+                ++guard;
+            }
+            if(step.site==0x1920a) ++notes;
+            if(step.opcode==0x31 && step.site>=topic && step.site<=0x19211) {
+                Check(step.site==(!written?0x1903cu:saved?0x19211u:0x19188u),"Wrong title return");
+                ++exits;
+            }
+        }
+        Check(editors==unsigned(reply!=11) && switched==unsigned(written) && guard==unsigned(saved) &&
+              notes==guard && exits==1,
+              "The ten replies and early returns did not take their own paths");
+        const auto history=after->talk.ContactHistoryTables();
+        const auto& cells=history[0].children.at(0).children;
+        Check(cells.size()==5,"Wrong title note capacity");
+        for(unsigned i=0;i<cells.size();++i) {
+            const auto& cell=cells[i];
+            if(saved && !i) {
+                // The note inserts locals 3 and 2 at byte offsets 5 and 20.
+                // Each insertion replaces a three-byte reference.
+                const auto& label=pool.at(labels[reply]);
+                Check(cell.word==0x60000000 && cell.text.size()==44+label.size()+title.size() &&
+                      cell.text.compare(5,label.size(),label)==0 &&
+                      cell.text.compare(17+label.size(),title.size(),title)==0,
+                      "Wrong title or answer in note");
+            } else Check(cell.text.empty(),"Unexpected title note");
+        }
+        RecordProgram(seen,*trace);
+    }
+    std::cout<<"Toro title replies 10 notes 8 early 2 cancelled 1 declined 1\n";
+}
+
 void CheckToroPurchasePlans(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                             const recovered::PackageView& font,ObservedProgram& seen) {
     const EditorQuestion next{0,1047,0x1532b,0x15602,0x15662,{"\x82\xcd\x82\xa9\x82\xdc"}};

@@ -1776,6 +1776,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
                 RecordProgram(seen,*trace);
             }
             profile.gender=prior;
+            CheckToroTitleReplies(base,base_actor,font,seen);
             CheckToroPurchasePlans(base,base_actor,font,seen);
             CheckToroShoppingTrip(base,base_actor,font,seen);
             CheckToroFreeTime(base,base_actor,font,seen);
