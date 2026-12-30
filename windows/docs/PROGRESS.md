@@ -5323,3 +5323,7 @@ Robo could stop walking but keep reporting the moving posture after an outing re
 ## Every key on the name keyboard
 
 The player and Toro share the same 11 groups. Button presses check all 165 selectable entries, all 12 empty positions and the disabled group key in each field. The recorder requires the shape and counts for each group separately. This covers one keyboard in two contexts.
+
+## Inu’s day 13 word question
+
+A lesson supplies the required activity trait. The test selects the date with the day visit already accounted for, checks both insertions, answers both ways and verifies the late return. Together with the prior empty case this covers 112 of 112 commands in procedure 1199.
