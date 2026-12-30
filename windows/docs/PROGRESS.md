@@ -5331,3 +5331,7 @@ A lesson supplies the required activity trait. The test selects the date with th
 ## A different word in the same row
 
 Kaeru keeps a procedure in the queue. The test deletes the first restaurant, teaches clothing in its old row and follows the question to a fresh restaurant in row 164. The rating and reply refer to that restaurant. Deletion uses the memo controller directly.
+
+## Four answer buttons for Usagi
+
+The four-answer menu at 0x27C7F inserts a place into the last two choices. The regression obtains choices through the conversation and checks rendered glyphs for the first and last selections with one and eight kana. Its reference uses a fixed panel location.

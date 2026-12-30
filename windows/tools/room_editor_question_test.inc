@@ -173,6 +173,83 @@ void CheckToroShoppingTrip(const gameplay::RoomTalkState& base,const gameplay::C
     }
 }
 
+// Usagi 27C7F embeds a place in two replies. Its last option surrounds
+// the emphasized name with four more glyphs on each side.
+void CheckUsagiPlaceReplies(const std::filesystem::path& dir,const gameplay::RoomTalkState& base,
+                            const gameplay::ColdRoomActor& actor,const recovered::PackageView& font,
+                            ObservedProgram& seen) {
+    gameplay::RoomAnswerRenderer gui;
+    std::string error;
+    if(!gui.Load(dir.parent_path(),error)) throw std::runtime_error(error);
+    std::vector<std::uint8_t> frame(4*512*272),expected(frame.size());
+    auto person=std::make_unique<ReturnedVisit>(ReturnedVisit{base,actor});
+    capacity_test::Lesson(person->talk,person->body,font,0,163,false,1);
+    for(unsigned length:{1u,8u}) {
+        auto state=std::make_unique<ReturnedVisit>(*person);
+        const auto place=(capacity_test::Word(1)+capacity_test::Word(2)).substr(0,2*length);
+        capacity_test::Lesson(state->talk,state->body,font,1,164,false,7,nullptr,place);
+        auto& words=state->talk.vocabulary();
+        words.BeginConversation();
+        Check(words.MatchesPredicate(163,0x5373) && words.MatchesPredicate(164,0x538b),
+              "Missing person or place for Usagi's four replies");
+        for(unsigned cursor:{0u,3u}) {
+            TopicProbe visit;
+            Counts totals;
+            Paths path{Draws::zero,false,false};
+            path.quiz_choices={4,2};
+            RunPath(state->talk,state->body,font,2,state->talk.fallback_list().CandidateCount(),
+                    337,0x27b82,path,{cursor,0},totals,nullptr,nullptr,&visit,&seen);
+            Check(totals.direct==1 && totals.accepted==2 && visit.options.size()==2 &&
+                  visit.messages.count(0x27ca2),"Usagi did not accept the selected reply");
+            const auto& options=visit.options.front();
+            const auto marked="\x16"+place+"\x16";
+            Check(options.size()==4 && options[2].find(marked)==0 && options[3].find(marked)==8 &&
+                  options[3].size()==18+place.size(),"Wrong place in Usagi's replies");
+
+            // These labels contain double-byte glyphs. Remove emphasis before
+            // independently fitting the longest prefix from the right.
+            auto labels=options;
+            std::vector<std::vector<std::string_view>> rows(4);
+            int total=0;
+            for(unsigned i=0;i<4;++i) {
+                auto& label=labels[i];
+                label.erase(std::remove(label.begin(),label.end(),'\x16'),label.end());
+                for(std::string_view rest=label;!rest.empty();) {
+                    auto n=rest.size();
+                    Check(n%2==0,"Unexpected single-byte place label");
+                    while(n && gameplay::MeasureUiText(rest.substr(0,n),font)>160) n-=2;
+                    Check(n>0,"Cannot fit a place glyph");
+                    rows[i].push_back(rest.substr(0,n));
+                    rest.remove_prefix(n);
+                    ++total;
+                }
+            }
+            Check(length==1 ? total==4 : (total==5 || total==6) && rows[3].size()==2,
+                  "Missing short or wrapped final place reply");
+            std::fill(frame.begin(),frame.end(),0);
+            Check(gui.Draw(options,cursor,10,false,font,frame,0,1),"Draw Usagi's active SELECT");
+            // Fully open SELECT node 34 starts at (308,52), (308,48)
+            // or (308,44) for four, five or six physical lines.
+            const int height=21*int(rows[cursor].size());
+            const int top=68-4*total+(cursor?21*total-height:0);
+            for(int y=top;y<top+height-4;++y) for(int x=308;x<468;++x) {
+                auto* p=expected.data()+4*(y*512+x);
+                p[0]=234; p[1]=125; p[2]=126;
+            }
+            int y=top;
+            for(auto line:rows[cursor]) {
+                gameplay::DrawUiText(line,308,y,font,expected,0,{253,253,253});
+                y+=21;
+            }
+            for(int py=top;py<top+height-4;++py) for(int x=308;x<468;++x) {
+                const auto p=4*(py*512+x);
+                Check(std::equal(expected.data()+p,expected.data()+p+3,frame.data()+p),
+                      "Usagi's first or last reply lost text or its selection highlight");
+            }
+        }
+    }
+}
+
 void CheckUsagiFeatures(const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,
                         const recovered::PackageView& font,ObservedProgram& seen) {
     // A liked feature and a disliked one answer the same two trait questions.

@@ -8,6 +8,7 @@
 #include "gameplay/nickname_owner.h"
 #include "gameplay/room_word_entry.h"
 #include "gameplay/room_talk_renderer.h"
+#include "gameplay/room_answer_renderer.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_friends.h"
 #include "gameplay/room_conversation_flow.h"
@@ -2180,6 +2181,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
             profile.adopted_at[5]=11;
             CheckUsagiShowplace(base,base_actor,font,seen);
             CheckUsagiFeatures(base,base_actor,font,seen);
+            CheckUsagiPlaceReplies(dir,base,base_actor,font,seen);
             CheckUsagiEditors(base,base_actor,font,seen);
             CheckUsagiStoredDraws(base,base_actor,font,seen);
             CheckUsagiJobs(base,base_actor,font,0,seen);
