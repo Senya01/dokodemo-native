@@ -519,6 +519,14 @@ dialog #close {display:block}
 #track-compare i b {display:block;height:100%;background:var(--blue)}
 #track-compare .active {color:var(--blue);font-weight:bold}
 #track-compare[hidden],#track-poses[hidden] {display:none}
+#track-sides[hidden] {display:none}
+.side-row {margin-top:14px;line-height:1.55}
+.side-row.chosen strong {color:var(--blue)}
+.side-row small {display:block;color:var(--muted)}
+.side-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}
+.side-heading span {font:12px var(--mono)}
+.side-bar {position:relative;height:9px;margin:6px 0;background:#344252}
+.side-bar i {position:absolute;height:100%;background:#39b873}
 #track-poses {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px 24px;margin-top:12px}
 .pose-extent {display:flex;align-items:center;gap:12px;line-height:1.55}
 .pose-extent span,.pose-extent small {display:block}
@@ -1204,6 +1212,7 @@ dialog #close {display:block}
           <p id="track-range"></p>
           <div id="track-compare"></div>
           <div id="track-poses" hidden></div>
+          <div id="track-sides" hidden></div>
           <div id="track-frames" hidden></div>
         </div>
         <div class="question-actions">
@@ -2610,6 +2619,35 @@ dialog #close {display:block}
       const isPose=()=>measured && measure.value==="height";
       const heightKey={none:"Already inside",east:"Needed framing"};
       if(measured) measure.add(new Option("Full pose","height"));
+      const sideView=$("#track-sides");
+      const sideData=measured && actorNames.every(actor=>v.activities[actor].cameras.every(
+        row=>row.sides?.wide && row.sides.follow));
+      if(sideData) measure.add(new Option("Side edges","side"));
+      const isSide=()=>sideData && measure.value==="side";
+      const sideKey={none:"Already inside",west:"Motion adjusted",east:"Cut before"};
+      function showSides(row,actor,scene) {
+        sideView.replaceChildren();
+        sideView.hidden=!isSide();
+        if(sideView.hidden) return;
+        $("#track-name").textContent=actor+" · "+locationName(scene)+" · Side edges";
+        $("#track-range").textContent=fmt(row.sequence.walks)+" commands · "+fmt(row.sequence.steps)+" updates";
+        for(const [lens,label] of byView) {
+          const s=row.sides[lens], line=el("div",undefined,"side-row");
+          line.classList.toggle("chosen",lens===view.value);
+          const title=el("div",undefined,"side-heading"), bar=el("div",undefined,"side-bar");
+          title.append(el("strong",label),el("span","Columns "+s.first+"–"+s.last));
+          const used=el("i");
+          used.style.left=(100*s.first/480)+"%";
+          used.style.width=(100*(s.last+1-s.first)/480)+"%";
+          bar.setAttribute("aria-hidden","true");
+          bar.append(used);
+          const count=el("div",fmt(s.clipped)+" of "+fmt(s.samples)+" samples cut before · No cuts after");
+          line.append(title,bar,count,
+            el("small",fmt(s.lost)+" pixels outside before · "+fmt(s.adjusted)+" adjusted updates"),
+            el("small","Largest change in correction ≤ "+(s.peak_tenths/10).toFixed(1)+" px"));
+          sideView.append(line);
+        }
+      }
       function showPoses(row,actor,scene) {
         poses.replaceChildren();
         poses.hidden=!isPose();
@@ -2761,7 +2799,8 @@ dialog #close {display:block}
         if(!highlight && jumps.length) jumps[0].cell.tabIndex=0;
         const chart=$("#track-compare");
         chart.replaceChildren();
-        chart.hidden=isPose();
+        chart.hidden=isPose()||isSide();
+        showSides(row,actor,scene);
         showPoses(row,actor,scene);
         if(chart.hidden) return;
         for(const [which,label] of [["wide","Wide"],["follow","Follow"]]) {
@@ -2844,7 +2883,8 @@ dialog #close {display:block}
         $("#greeting-count").textContent=jumps.length+" clear views";
       }
       function paint(next=picked) {
-        const adjust=isFraming(), height=isPose(), legendText=height?heightKey:adjust?corrections:edges;
+        const adjust=isFraming(), height=isPose(), side=isSide();
+        const legendText=side?sideKey:height?heightKey:adjust?corrections:edges;
         $("#greeting-panel").hidden=!adjust || !jumps.length;
         const counts={none:0,west:0,east:0,both:0,shift:0,off:0};
         $("#track-guide").textContent=adjust?
@@ -2854,6 +2894,11 @@ dialog #close {display:block}
           "Bars show the share of updates with a framing adjustment. The endpoint diagrams compare scene renders with and without the actor at one pose per view. The pixel check covers two destinations.":guides[1];
         walks.hidden=!adjust;
         visits.hidden=!height || !visits.childElementCount;
+        if(side) {
+          $("#track-guide").textContent="Each square covers one companion and scene. Gold marks earlier cuts at the sides. Blue marks a camera adjustment without a measured cut.";
+          $("#track-key").setAttribute("aria-label","Side clearance");
+          $("#track-note").textContent="The bars span the leftmost to rightmost occupied columns across all samples. The screen runs from 0 to 479. Samples include the regular checks, near-edge positions and every lateral adjustment.";
+        }
         if(height) {
           $("#track-guide").textContent="Each square compares the same pose at the closest point of a walk. Gold marks a view where the earlier Windows view cropped the actor.";
           $("#track-key").setAttribute("aria-label","Vertical extent");
@@ -2862,6 +2907,17 @@ dialog #close {display:block}
         const follow=view.value==="follow";
         let outside=0,updates=0;
         for(const {row,actor,scene,button} of choices) {
+          if(side) {
+            const s=row.sides[view.value], edge=s.clipped?"east":s.adjusted?"west":"none";
+            counts[edge]++;
+            outside+=s.clipped;
+            updates+=s.samples;
+            button.dataset.edge=edge;
+            button.title=actor+" · "+locationName(scene)+" · "+view.value+" · "+sideKey[edge]+
+              " · "+fmt(s.clipped)+" of "+fmt(s.samples)+" samples cut before · Columns "+s.first+"–"+s.last+" now";
+            button.setAttribute("aria-label",button.title);
+            continue;
+          }
           if(height) {
             const pose=row.poses[view.value];
             const edge=pose.outside?"east":"none";
@@ -2893,7 +2949,8 @@ dialog #close {display:block}
           span.append(dot,title+" "+counts[edge]);
           legend.append(span);
         }
-        $("#track-count").textContent=height?
+        $("#track-count").textContent=side?
+          fmt(outside)+" of "+fmt(updates)+" samples cut before · 0 after":height?
           counts.east+" corrected views · "+fmt(outside)+" px outside before":
           fmt(outside)+" of "+fmt(updates)+(adjust?" updates adjusted":" updates beyond a limit");
         choose(next||choices[0]);

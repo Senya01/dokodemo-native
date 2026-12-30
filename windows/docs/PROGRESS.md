@@ -4291,3 +4291,7 @@ Of 49,320 Wide samples, 10 lost pixels in the earlier projection. Follow lost pi
 ## Side clearance by destination
 
 The run record keeps Wide and Follow separate for all five companions and twenty scenes. It checks the number of sampled layers against the continuous run, the count of earlier cuts against the adjusted frames, the measured first and last columns, and the largest projected change of the correction. A per-character digest binds all forty records in scene and camera order. Replay checks rejected 1,400 individual counter changes and five missing groups. Older reports without these samples still open without showing side results.
+
+## Side edges on the camera map
+
+Under Camera limits by scene, select Side edges. Each square combines one companion, scene and camera. Gold identifies earlier cuts. Blue indicates a side adjustment without a measured cut. Select any square to compare Wide and Follow. The bar spans the outermost occupied columns across the selected samples. Counts of adjusted updates include the gradual return to the tracking camera.
