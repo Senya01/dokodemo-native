@@ -520,6 +520,9 @@ dialog #close {display:block}
 #track-compare .active {color:var(--blue);font-weight:bold}
 #track-compare[hidden],#track-poses[hidden] {display:none}
 #track-speech[hidden] {display:none}
+#speech-trip {border-left:3px solid var(--blue);margin-top:16px;padding:10px 14px;background:var(--panel);line-height:1.55}
+#speech-trip p {margin:4px 0;color:var(--muted)}
+#speech-trip div {font:600 14px/1.6 var(--mono)}
 .speech-bar {display:flex;height:9px;margin:6px 0}
 .speech-bar i[data-edge="east"] {background:#efbe60}
 .speech-bar i[data-edge="west"] {background:#7abfff}
@@ -2673,6 +2676,23 @@ dialog #close {display:block}
             el("small",fmt(s.switches)+" side changes avoided · "+fmt(s.lifted)+" frames raised"));
           speechView.append(line);
         }
+        const trip=actor==="Toro" && v.outing_greetings?.[scene]?.[view.value];
+        if(!trip) return;
+        const visit=el("section");
+        visit.id="speech-trip";
+        const jump=el("a","View trip tests");
+        jump.href="#"+testId("game-out-and-back");
+        visit.append(
+          el("strong","Toro at "+locationName(scene)+" · "+(view.value==="follow"?"Follow":"Wide")),
+          el("p","Separate visit · ASC "+trip.command+" · Background "+trip.model+" · Activity "+trip.serial),
+          el("div","Stopped "+fmt(trip.stop)+" → First full greeting "+fmt(trip.spoken)),
+          el("p",trip.visible+" full frames · "+trip.ink+" text pixels · Right edge x "+trip.right),
+          el("p",trip.lines+" messages · "+trip.replies+(trip.replies===1?" answer":" answers")+
+            (trip.editors?" · Closed word editor":"")),
+          el("div","Conversation ended "+fmt(trip.finished)),
+          el("p","Next activity "+trip.next+" at "+fmt(trip.resumed)+" · Home "+trip.home+" at "+fmt(trip.last)),
+          jump);
+        speechView.append(visit);
       }
       function showSides(row,actor,scene) {
         sideView.replaceChildren();

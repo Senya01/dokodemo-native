@@ -4349,3 +4349,7 @@ Choose Greeting visibility in the camera panel to see the 31 frames sampled per 
 ## Greeting visibility in the README
 
 Read these squares by activity group. Of 100 companion and scene pairs, 27 had a covered pose in the wide view and 47 in follow. The headings count affected frames. The rows use gold for a former overlap, blue for other layout corrections and green for groups with no change. Both rows are omitted when one lens is missing.
+
+## The full conversation behind a greeting
+
+Select Toro at the shrine or waterfall and switch the camera mode to inspect an independent visit. Each record shows when he stopped, when the panel fully opened, the right edge, the answer count and the activities after the conversation and back home. The greeting samples above it cover all tested walks for that character and scene. The visit below follows one route from a separate save copy.
