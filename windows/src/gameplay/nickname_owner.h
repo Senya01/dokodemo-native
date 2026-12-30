@@ -69,9 +69,12 @@ private:
     std::optional<unsigned> group_;
     unsigned kana_x_=0, kana_y_=0;
     unsigned pressed_clip_=0, pressed_frame_=0;
-    unsigned se_mask_=0;
+    unsigned se_mask_=0, typed_sounds_=0;
     bool phone_=false;
     float text_scroll_=0;
+    bool TryAppend(std::string_view bytes);
+    bool TryErase();
+    void StepButtons(std::uint32_t buttons);
     void Select();
     void Begin(std::string_view initial,std::uint32_t buttons,bool phone=false,
                const SoftkeyDirections::Samples& samples={});

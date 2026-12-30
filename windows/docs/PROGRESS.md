@@ -5267,3 +5267,7 @@ The scheduled test moves to the second answer in questions five and twelve. Midn
 ## Sound settings after adoption
 
 A replacement inherits the three saved Options values. The test reads the settings at adoption and checks the returning song, the title and guide, the selection effect and the first Robo song with the silent PCM output. It does not claim that a real Windows mixer was exercised.
+
+## Feedback for typing on a PC
+
+Text committed from Windows now requests the same cues as a successful entry or a rejected character. Backspace uses the delete shortcut. One update combines distinct effects, including simultaneous controller actions, and then clears them. Checks cover an empty deletion, a four-character name, a rejected fifth character and repeated phone edits.

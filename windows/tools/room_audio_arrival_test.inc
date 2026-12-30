@@ -144,21 +144,37 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
         for (unsigned i = 0; i < 750 && !ready(); ++i) frame();
         check(ready(), message);
     };
-    const auto finish_name = [&] { rest(12); tap(0x8000); tap(circle); rest(12); };
+    const auto finish_name = [&](unsigned settle = 12) { rest(settle); tap(0x8000); tap(circle); rest(12); };
+    const auto typed = [&](unsigned expected) {
+        frame();
+        check(boot.RequestedEffects() == expected, "Wrong typed profile cue");
+        frame();
+        check(!boot.RequestedEffects(), "Typed profile cue repeated");
+    };
     await([&] { return title.panel() == 3 && title.interactive(); }, "Nickname panel did not open");
     finish_name();
     await([&] { return title.panel() == 4 && title.interactive() && title.profile_present_mask() == 1; },
           "Profile panel did not open");
     rest(12);
-    check(boot.CommitNickname("AKI"), "Missing player name");
-    finish_name();
+    // Spend eight of the usual twelve idle updates checking typed input.
+    check(!boot.BackspaceNickname(), "Empty player name accepted Backspace");
+    typed((1u << 7) | (1u << 9));
+    check(boot.CommitNickname("AKI") && boot.CommitNickname("\x83\x69"), "Missing fourth CP932 glyph");
+    typed(1u << 4);
+    check(!boot.CommitNickname("X"), "Accepted a fifth glyph");
+    typed(1u << 9);
+    check(boot.BackspaceNickname(), "Cannot erase fourth glyph");
+    typed(1u << 7);
+    finish_name(4);
     await([&] { return title.gender_list_visible(); }, "Missing gender list");
     rest(12); tap(circle); rest(34);
     for (unsigned i = 0; i < 3; ++i) { tap(circle); rest(24); }
     await([&] { return title.blood_list_visible(); }, "Missing blood group list");
     rest(12); tap(circle); rest(26);
-    check(boot.CommitNickname("123"), "Missing phone number");
-    finish_name();
+    check(boot.CommitNickname("123") && !boot.CommitNickname("A") &&
+          !boot.CommitNickname("12345678901"), "Wrong phone shortcut limits");
+    typed((1u << 4) | (1u << 9));
+    finish_name(10);
     await([&] { return title.profile_present_mask() == 127; }, "Incomplete profile");
     rest(24); tap(circle);
     await([&] { return title.title_complete(); }, "Profile did not reach the room");

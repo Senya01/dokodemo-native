@@ -230,6 +230,7 @@ void NicknameEditor::Begin(std::string_view initial,std::uint32_t buttons,bool p
                            const SoftkeyDirections::Samples& samples) {
     phone_=phone;
     text_scroll_=0;
+    typed_sounds_=0;
     se_mask_=1u<<10; // 1FFFC
     value_=initial;
     result_.reset();
@@ -244,6 +245,13 @@ void NicknameEditor::Begin(std::string_view initial,std::uint32_t buttons,bool p
 
 bool NicknameEditor::AppendCommitted(std::string_view bytes) {
     if (!editing() || bytes.empty()) return false;
+    const bool accepted=TryAppend(bytes);
+    typed_sounds_|=1u<<(accepted?4:9);
+    return accepted;
+}
+
+bool NicknameEditor::TryAppend(std::string_view bytes) {
+    if (!editing() || bytes.empty()) return false;
     if (phone_ && bytes.find_first_not_of("0123456789-")!=std::string_view::npos) return false;
     const auto count=CountUnits(bytes);
     if (!count || *count+CountUnits(value_).value()>(phone_?13u:4u)) return false;
@@ -252,6 +260,13 @@ bool NicknameEditor::AppendCommitted(std::string_view bytes) {
 }
 
 bool NicknameEditor::EraseLast() {
+    if (!editing()) return false;
+    const bool erased=TryErase();
+    typed_sounds_|=(1u<<7)|(erased?0u:1u<<9);
+    return erased;
+}
+
+bool NicknameEditor::TryErase() {
     if (!editing() || value_.empty()) return false;
     std::size_t i=0,last=0;
     while (i<value_.size()) {
@@ -265,7 +280,7 @@ bool NicknameEditor::EraseLast() {
 void NicknameEditor::Select() {
     if (group_) {
         const auto& cells=groups_[*group_].rows[kana_y_];
-        if (kana_x_<cells.size() && cells[kana_x_]!="\t" && AppendCommitted(cells[kana_x_])) {
+        if (kana_x_<cells.size() && cells[kana_x_]!="\t" && TryAppend(cells[kana_x_])) {
             group_.reset(); // 21CA0 -> 205BC, type1 immediately commits.
             se_mask_=1u<<4;
         } else se_mask_=1u<<9;
@@ -280,7 +295,7 @@ void NicknameEditor::Select() {
             // BOOT 22AC8 -> 200B8 -> 202FC, type 3 first page. Each enabled
             // cell is a one-by-one direct character, so no kana subpicker.
             constexpr std::string_view keypad="123456789-0";
-            se_mask_=index<keypad.size() && AppendCommitted(keypad.substr(index,1))?1u<<4:1u<<9;
+            se_mask_=index<keypad.size() && TryAppend(keypad.substr(index,1))?1u<<4:1u<<9;
             return;
         }
         if (index>=groups_.size() || !groups_[index].columns || *CountUnits(value_)>=4) {
@@ -290,7 +305,7 @@ void NicknameEditor::Select() {
         group_=index; kana_x_=kana_y_=0;
         return;
     }
-    if (column_==1) { se_mask_=(1u<<4)|(EraseLast()?0u:1u<<9); return; }
+    if (column_==1) { se_mask_=(1u<<4)|(TryErase()?0u:1u<<9); return; }
     if (column_==0) value_.clear();
     se_mask_=(1u<<4)|(1u<<(column_==0?11:8));
     phase_=Phase::closing;
@@ -298,6 +313,14 @@ void NicknameEditor::Select() {
 }
 
 void NicknameEditor::Step(std::uint32_t buttons) {
+    // Committed text can arrive several times between two frames. Merge
+    // each distinct cue once with the on-screen controls for this update.
+    StepButtons(buttons);
+    se_mask_|=typed_sounds_;
+    typed_sounds_=0;
+}
+
+void NicknameEditor::StepButtons(std::uint32_t buttons) {
     const auto moves=directions_.Read(buttons);
     const auto pressed=buttons&~previous_;
     previous_=buttons;
@@ -331,7 +354,7 @@ void NicknameEditor::Step(std::uint32_t buttons) {
         else {column_=2; row_=4;}
     } else if (pressed&0x4000) {
         pressed_clip_=8; pressed_frame_=2; // shortcut flashes the delete key
-        se_mask_=(1u<<7)|(EraseLast()?0u:1u<<9);
+        se_mask_=(1u<<7)|(TryErase()?0u:1u<<9);
     }
     else if (moves[0] && (row_<4 || (pressed&dirs[0]))) row_=(row_+1)%5;
     else if (moves[1] && (row_>0 || (pressed&dirs[1]))) row_=(row_+4)%5;

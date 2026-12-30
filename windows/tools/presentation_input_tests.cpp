@@ -181,6 +181,9 @@ void CheckPhoneHandoff() {
             "A new Backspace did not repeat in the same field");
     phone.Step(buttons(circle));
     Require(phone.text()=="125","Fresh pad confirmation did not type the center digit");
+    Require(phone.se_mask()==((1u<<4)|(1u<<7)),"Mixed phone edits lost an effect");
+    phone.Step(buttons(0));
+    Require(phone.se_mask()==0,"Typed phone effects persisted into another update");
 }
 
 void CheckOptionsReversal() {
