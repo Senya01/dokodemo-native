@@ -5103,3 +5103,7 @@ The full bag case marks two of 170 slots, declines a discard on the date tab and
 ## A new name in the same row
 
 Deleting contact 657 at index 96 leaves the cursor on the same row. The name and phone number must now belong to contact 602. The five companion checks compare the visible strokes and open the player and contact cards again in both directions.
+
+## A second System request
+
+The home menu now has a consecutive input check alongside the independent cell checks. Hold the button through Save and its success message, release it and reopen the same menu to request Save and Return to Title. This checks both requests through the input gate. It stops before the second write.

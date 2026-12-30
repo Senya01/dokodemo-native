@@ -399,6 +399,41 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
             }
         }
     }
+    // One occupied home session after the introduction. Keep both controllers
+    // alive across Save and Return to Title, outside the per-cell counts.
+    {
+        using Event=dokodemo::gameplay::RoomInputEvent;
+        const dokodemo::gameplay::RoomInputFrame home{true,true,false,true};
+        dokodemo::gameplay::RoomInputGate gate;
+        dokodemo::gameplay::DirectionRepeats directions;
+        gate.SetMenuEnabled(true);
+        const auto sample=[&](unsigned buttons,Event expected=Event::none,std::optional<int> result={}) {
+            directions.Tick(buttons);
+            const auto closed=menu.active()?menu.Step(buttons):std::optional<int>{};
+            const auto event=gate.Step(buttons,home,closed);
+            Require(closed==result && event==expected,"Unexpected input during Save and Return to Title");
+            if(event==Event::menu) menu.Open(buttons,false,false,true,false,directions.samples());
+        };
+        for(int command:{14,15}) {
+            sample(right,Event::menu);
+            for(int i=0;i<10;++i) sample(0);
+            sample(up); sample(0); sample(circle);
+            for(int i=0;i<21;++i) sample(0);
+            sample(command==14?down:up);
+            Require(menu.in_submenu() && menu.cursor()==6 && menu.column()==command-13,
+                    "System did not select the expected occupied-room command");
+            sample(0);
+            for(int i=0;i<10;++i) sample(circle); // Confirm and hold through the closing clip.
+            sample(circle,Event::save_request,command);
+            Require(!menu.active() && !gate.room_controls_ready(),"System command released control early");
+            if(command==14) {
+                gate.SaveCompleted(); // Same-tick success notification from PostProfile.
+                Require(gate.room_controls_ready() && !gate.shows_save_notice(),"Save kept the room locked");
+                sample(circle); // Still held, so no fresh contact with the resident.
+                sample(0);
+            }
+        }
+    }
     // D9818 has 17 dispatch addresses, but no menu entry selects the no-op at index 12.
     Require(actions==172 && results==std::set<int>{0,1,2,3,4,5,6,7,8,9,10,11,13,14,15,16},
             "Incomplete room menu action matrix");
