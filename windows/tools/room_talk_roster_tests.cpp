@@ -15,6 +15,7 @@
 #include "room_solar_limits.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/cold_room_actor.h"
+#include "gameplay/room_activity_selector.h"
 #include "recovered/calendar_native.h"
 #include "recovered/clock_native.h"
 #include "recovered/package_storage_native.h"
@@ -2350,7 +2351,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
     if(mode=="home-offers") return verify(Route::places,[&]{
         CheckPlaceVisits(font,species,tracked,dir.parent_path());
         CheckHomeOffers(base,base_actor,font,species,seen);
-        CheckTripPrompts(base,base_actor,font,species,seen);
+        CheckTripPrompts(dir,base,base_actor,font,species,seen);
     });
     if(mode=="rumors") {
         CheckRumors(base,base_actor,font,species,seen);

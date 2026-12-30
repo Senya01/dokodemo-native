@@ -5315,3 +5315,7 @@ The open mixing check distinguishes stereo reference samples from aggregate play
 ## Going back to a filtered tile
 
 Back clears the filters when they would hide the previous selection. Filters that still match stay active. On a narrow display the restored tile also owns focus after the sheet closes. The check covers a search, a code tile and a test excluded by the open-check filter.
+
+## Cancelling a trip during a walk
+
+Robo could stop walking but keep reporting the moving posture after an outing request. No home activity accepted that posture. A direct replacement now clears it when stopping a walk. Controlled refusals and cancellations start during a real walk and reach a new activity for Robo, Usagi, Inu and Kaeru. Queued controls retain their own handoff.

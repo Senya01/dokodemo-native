@@ -241,6 +241,10 @@ bool ColdRoomActor::Request(unsigned command) {
     constexpr uint32_t empty_repeat[]{0x8020,0,0x8021};
     if (std::search(words.begin(),words.end(),std::begin(empty_repeat),std::end(empty_repeat))!=words.end())
         return false;
+    // A direct script gesture can replace a walk before FinishTravel.
+    // Once its movement is gone, GAME23 must no longer report walking.
+    // Queued controls such as the face turn keep their own posture path.
+    if (!pending_activity_ && moving_ >= 0 && field50_ == 0) field50_ = 1;
     pending_activity_.reset();
     activity_active_ = false;
     activity_was_ready_ = false;

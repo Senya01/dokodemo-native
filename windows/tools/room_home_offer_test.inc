@@ -263,7 +263,8 @@ void CheckHomeOffers(const gameplay::RoomTalkState& room, const gameplay::ColdRo
 // The menu calls one of two helpers. Keep both paths independent of any
 // slot on disk. A zero destination mask exercises the same refusal even
 // for companions whose first place stays open throughout the day.
-void CheckTripPrompts(const gameplay::RoomTalkState& room, const gameplay::ColdRoomActor& actor,
+void CheckTripPrompts(const std::filesystem::path& dir,
+                      const gameplay::RoomTalkState& room, const gameplay::ColdRoomActor& actor,
                       const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
     constexpr unsigned lines[][6]={
         {0x130fb,0x13106,0x13135,0x1315a,0x1317e,0x1319d},
@@ -274,10 +275,27 @@ void CheckTripPrompts(const gameplay::RoomTalkState& room, const gameplay::ColdR
     };
     recovered::RngNativeOwner rng;
     rng.ApplyInitializerTimeT32(168,1,"outing prompt");
+    gameplay::RoomActivitySelector selector;
+    std::string error;
+    if(species && !selector.Load(dir,error,species)) throw std::runtime_error(error);
     std::set<unsigned> openings;
     const auto run=[&](bool empty) {
         auto talk=room;
         auto body=actor;
+        std::optional<std::array<float,2>> stopped;
+        recovered::RngNativeOwner draws;
+        if(species) {
+            // The named outing skips the regular contact's turn or approach.
+            // Start the same real home walk for the cancel and refusal cases.
+            draws.ApplyInitializerTimeT32(1798474282u,1,"Outing during a home walk");
+            const auto walk=selector.Select({false,0,int(body.source_field58()),
+                                             int(body.source_field50()),2,talk.mood(),false},draws);
+            Check(walk.command==423u && body.RequestActivity(*walk.command),"Missing home walk before outing");
+            const auto from=body.position();
+            for(unsigned tick=0;tick<20;++tick) Check(body.Advance(),"Home walk did not advance");
+            Check(body.position()!=from && !body.command_ready() && !body.source_field50(),
+                  "Outing requires a moving companion");
+        }
         const auto visits=talk_sweep::Track(talk,true);
         auto flags=talk.ProgressFlagWords();
         flags[1].word=empty ? 0x20000000u : 0x200ffffeu;
@@ -293,6 +311,8 @@ void CheckTripPrompts(const gameplay::RoomTalkState& room, const gameplay::ColdR
                 Check(*n>0,"Empty outing draw");
                 talk.SupplyRandom(rng.NextC3234()%*n);
             }
+            talk.SetActorField50(int(body.source_field50()));
+            talk.SetOutingActorFlags(body.source_field5c(),body.source_flag25a());
             unsigned keys=0;
             if(talk.answer_interactive() && !held && !answer) {
                 const auto count=unsigned(talk.answer_options().size());
@@ -311,6 +331,11 @@ void CheckTripPrompts(const gameplay::RoomTalkState& room, const gameplay::ColdR
                   (!empty || !talk.answer_visible()),"Cancelled or empty outing tried to leave");
             if(talk.TakeOutingInterrupt()) Check(body.InterruptCommand(),"Cannot end the outing prompt");
             if(const auto command=talk.actor_command()) {
+                if(species && motions.empty()) {
+                    Check(!body.ConversationApproachDone() && !body.source_field50(),
+                          "The outing gesture missed the active walk");
+                    stopped=body.position();
+                }
                 Check(body.Request(*command),"Cannot play outing motion");
                 motions.push_back(*command);
             }
@@ -321,6 +346,15 @@ void CheckTripPrompts(const gameplay::RoomTalkState& room, const gameplay::ColdR
         }
         Check(talk.finished() && talk.ordinary_source_return() && !talk.contact_location().scene &&
               talk.ProgressFlagWords()[1].word==flags[1].word,"Outing prompt did not release its room");
+        if(species) {
+            Check(stopped && body.position()==*stopped && body.command_ready() &&
+                  body.ConversationApproachDone() && body.source_field50()==1,
+                  "Stopped walk left the room in a moving posture");
+            const auto next=selector.Select({true,0,int(body.source_field58()),
+                                             int(body.source_field50()),2,talk.mood(),false},draws);
+            Check(next.command && body.RequestActivity(*next.command) && body.Advance() &&
+                  body.started_activity()==next.command,"No home activity after the outing prompt");
+        }
         const auto& expected=lines[species];
         if(empty) {
             Check(!answer && messages.size()==5 && std::equal(messages.begin()+1,messages.end(),expected+1) &&
