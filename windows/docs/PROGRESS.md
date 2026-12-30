@@ -4247,3 +4247,7 @@ For each of the five companions and twenty scenes, the activity test keeps the f
 ## Following a continuous walk
 
 The activity suite also follows the first occurrence of every command per scene and companion. It keeps both cameras running from the start of that action through its ready pause. The sequence check covers 5,927 runs and 2,023,868 updates in each view. It renders both actor layers at entry and every 47th scene update within the selected runs. All 97,578 sampled layers kept their pixels inside the top and bottom edges. This count includes both views. The horizontal position and the original lens state are checked at every step. Timing and other eligible moods still have their separate coverage.
+
+## Validating the vertical measurements
+
+Each view records the command, update, ground depth, occupied rows and pixels. The two samples must use the same pose. The motion counters must agree with the number of distinct commands in the scene. The importer keeps a separate ordered digest for each actor. Changing any one of the 3,100 new numbers in the five local reports invalidated the corresponding trace. Earlier reports remain readable without these measurements.

@@ -2343,6 +2343,76 @@ def read_greetings(actor, found, cameras):
     return fields
 
 
+POSE_FIELDS = ("command", "tick", "depth", "old_first", "old_last", "old_pixels", "outside",
+               "first", "last", "pixels", "lost")
+SEQUENCE_FIELDS = ("walks", "steps", "frames", "wide_pan", "wide_zoom", "follow_pan",
+                   "follow_zoom", "rapid", "peak_tenths")
+WALK_TRACES = {
+    "Toro": "446d1ed896cfaac3f50e78627e5b9c643b51e74efb9c56bfab7ec56283081322",
+    "Robo": "1c260b391e200df79473bae88a65794e0f14975914489b8c6485fb3ad9603a13",
+    "Usagi": "555b1dcdd42c28af008b88ee24d0641ac83ed78fd10008b7bf1ae5905edc1c72",
+    "Inu": "7358643698960a147dd32a41c841d6afee71dda332ca78c30a487f09582593af",
+    "Kaeru": "c479e57daf7f1ca8a1ebc342aa882ca9130649f06ab7c372faed09e2fb4aa2e2"
+}
+
+
+def pack_pose_checks(samples, pairs, sequences):
+    require(len(pairs) == 40 and len(sequences) == len(samples) == 20,
+            "Incomplete walking views")
+    fields = {}
+    for i, row in enumerate(pairs):
+        scene, mode, *values = row
+        require(scene == i//2 and type(scene) is int and mode == ("wide", "follow")[i % 2] and
+                len(values) == len(POSE_FIELDS) and all(type(v) is int for v in values),
+                "Missing or unordered near pose")
+        command, tick, depth, a, b, total, outside, top, bottom, pixels, lost = values
+        require(0 < command <= 65535 and 0 <= tick < samples[scene][2] and
+                -4300 < depth < 6000 and -136 <= a <= b < 408 and 0 < total <= 480*(b-a+1) and
+                0 <= outside <= total and bool(outside) == (a < 0 or b >= 272) and
+                0 <= top <= bottom < 272 and 0 < pixels <= 480*(bottom-top+1) and lost == 0,
+                "Invalid actor extent")
+        if i % 2:
+            require(tuple(pairs[i-1][2:5]) == tuple(values[:3]), "The two views used different poses")
+        # Store only nonnegative measurements, including the two extra half frames.
+        values[2:5] = [4400 + depth, a + 136, b + 136]
+        for name, value in zip(POSE_FIELDS, values, strict=True):
+            fields[f"pose_{scene}_{mode}_{name}"] = value
+    for scene, row in enumerate(sequences):
+        require(len(row) == len(SEQUENCE_FIELDS)+1 and row[0] == scene and
+                all(type(v) is int and v >= 0 for v in row), "Missing or unordered walk sequence")
+        _, walks, steps, frames, *moves, rapid, peak = row
+        require(0 < walks <= samples[scene][1] and walks <= steps <= samples[scene][2] and
+                frames % 2 == 0 and 2*walks <= frames <= 2*steps and
+                all(n <= steps for n in moves) and rapid <= steps-walks and
+                bool(rapid) == (peak > 40), "Invalid walk sequence")
+        for name, value in zip(SEQUENCE_FIELDS, row[1:], strict=True):
+            fields[f"sequence_{scene}_{name}"] = value
+    return fields
+
+
+def read_pose_checks(actor, found, entries, samples, cameras):
+    pairs, sequences = [], []
+    for scene, camera in enumerate(cameras):
+        commands = {command for place, command, _ in entries if place == scene}
+        motion = {name: found.get(f"sequence_{scene}_{name}") for name in SEQUENCE_FIELDS}
+        require(motion["walks"] == len(commands), "Motion check missed an activity")
+        sequences.append((scene, *motion.values()))
+        camera["sequence"] = motion
+        camera["poses"] = {}
+        for mode in ("wide", "follow"):
+            data = {name: found.get(f"pose_{scene}_{mode}_{name}") for name in POSE_FIELDS}
+            require(all(type(n) is int for n in data.values()) and data["command"] in commands,
+                    "Unknown walking pose")
+            data["depth"] -= 4400
+            data["old_first"] -= 136
+            data["old_last"] -= 136
+            pairs.append((scene, mode, *data.values()))
+            camera["poses"][mode] = data
+    fields = pack_pose_checks(samples, pairs, sequences)
+    require(digest([pairs, sequences]) == WALK_TRACES[actor], f"Changed {actor} vertical framing trace")
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2402,6 +2472,9 @@ def activity_tables(tests, *, current=True):
         if current or any(k.startswith("greeting_") for k in found):
             require(bool(cameras) and "framing" in cameras[0], "Greeting needs a framing record")
             fields.update(read_greetings(actor, found, cameras))
+        if current or any(k.startswith(("pose_", "sequence_")) for k in found):
+            require(bool(cameras), "Near views require camera samples")
+            fields.update(read_pose_checks(actor, found, entries, samples, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

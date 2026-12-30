@@ -1293,6 +1293,40 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack_greetings({}, greeting_lines(lines))
 
+    def test_walking_height_limits(self):
+        from native_verification import pack_pose_checks
+        from record_native_run import pose_lines
+
+        samples = [(i, 40, 1000) for i in range(20)]
+        lines = []
+        for i in range(20):
+            for mode in ("wide", "follow"):
+                lines.append(f"Near pose {i} {mode} 542 825 -1200 15 275 1200 25 6 268 1300 0")
+            lines.append(f"Walk sequence {i} 30 520 80 0 0 10 5 1 43")
+        stats = pack_pose_checks(samples, *pose_lines(["other", *lines]))
+        self.assertEqual(len(stats), 620)
+        self.assertEqual(stats["pose_4_wide_depth"], 3200)
+        self.assertEqual(stats["pose_4_follow_outside"], 25)
+        self.assertEqual(stats["sequence_0_peak_tenths"], 43)
+        for index, value in ((0, "19"), (1, "50"), (2, "2500"), (3, "79"), (4, "521"), (8, "511"), (9, "0")):
+            trial = lines.copy()
+            words = trial[2].split()
+            words[2 + index] = value
+            trial[2] = " ".join(words)
+            with self.assertRaises(ValueError):
+                pack_pose_checks(samples, *pose_lines(trial))
+        for index, value in ((0, "19"), (1, "wide"), (2, "543"), (3, "1000"), (4, "-1201"),
+                             (5, "-137"), (6, "408"), (7, "0"), (8, "0"), (9, "-1"),
+                             (10, "272"), (11, "0"), (12, "1")):
+            words = lines[1].split()
+            words[2 + index] = value
+            with self.assertRaises(ValueError):
+                pack_pose_checks(samples, *pose_lines([lines[0], " ".join(words), *lines[2:]]))
+        with self.assertRaises(ValueError):
+            pack_pose_checks(samples, *pose_lines(lines[1:]))
+        with self.assertRaises(ValueError):
+            pack_pose_checks(samples, *pose_lines(lines + lines[-1:]))
+
     def test_activity_framing_bounds(self):
         from native_verification import pack_activity_framing
         from record_native_run import activity_framing_lines
