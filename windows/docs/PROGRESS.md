@@ -4627,3 +4627,7 @@ Backing out of the list keeps the reading for editing. Cancelling the whole edit
 ## Held directions at a confirmation
 
 The replacement and profile confirmation prompts inherit the direction ages from the title. Holding Right from the request and starting on the preparation frame cause different repeat times. The checks include Circle on the repeat and the adjacent update.
+
+## Tied kana endings
+
+The conversion check groups terminal rows by reading and preceding class. It distinguishes 247 ties across 20 keys from two groups with different scores. Four tied groups are checked with a learned spelling and three with a registered spelling, including a history reload.

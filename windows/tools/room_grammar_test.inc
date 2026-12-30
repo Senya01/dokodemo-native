@@ -269,6 +269,78 @@ int Connections(const std::filesystem::path& directory) {
     check(witness(),"No keyboard base distinguishes the graded joins");
     std::cout<<"Graded endings "<<graded.size()<<" live pairs "<<live_pairs
              <<" restored pairs "<<restored_pairs<<'\n';
+    // Group direct terminal rows by reading and the class immediately
+    // before them. Preserve the file order independently of LookupKana.
+    std::map<std::pair<Text,unsigned>,std::vector<const Entry*>> groups;
+    for(const auto* row:endings) if(linked(2,row->right))
+        for(unsigned prev=1;prev<=lexicon.outgoing;++prev)
+            if(linked(row->left,prev)) groups[{row->reading,prev}].push_back(row);
+    unsigned scores=0,ties=0;
+    std::set<Text> tied_keys;
+    for(const auto& [key,rows]:groups) {
+        if(rows.size()<2) continue;
+        const auto* first=rows.front();
+        if(std::any_of(rows.begin(),rows.end(),[&](const auto* row){return row->grade!=first->grade;})) {
+            ++scores;
+            check(key.first.size()==4 && std::all_of(rows.begin(),rows.end(),[&](const auto* row) {
+                return row->right==first->right && row->written==first->written;
+            }),"Competing terminal scores affect the spelling or outgoing class");
+        }
+        if(key.first.size()!=2 || key.first[0]!='\x82') continue;
+        check(first->right!=rows.back()->right &&
+              std::all_of(rows.begin(),rows.end(),[&](const auto* row) {
+                  return !row->grade && row->written==key.first;
+              }),"Expected a direct terminal tie with distinct outgoing classes");
+        ++ties;
+        tied_keys.insert(key.first);
+    }
+    check(scores==2 && ties==247 && tied_keys.size()==20,"Terminal competition inventory changed");
+
+    // Reuse the keyboard reading from learned_particle. The selected
+    // single kanji becomes a noun, then a user entry on confirmation.
+    const Text single="\x82\xd0";
+    const auto choices=cold.Lookup(single);
+    check(bool(choices),"Missing one-kana choices for terminal ties");
+    const auto selected=std::find_if(choices->begin(),choices->end(),[&](const auto& row) {
+        return row.reading==single && row.left_pos==186 && row.right_pos==32;
+    });
+    check(selected!=choices->end(),"Missing a selectable single-kanji head");
+    auto live=cold;
+    Text written,reading,input=single;
+    check(live.CommitCandidate(*selected,written,reading,input,8)==true,"Cannot learn the head");
+    auto verify_ties=[&](unsigned left,unsigned prev) {
+        unsigned count=0;
+        const auto saved=live.SaveHistory();
+        for(const auto& tail:tied_keys) {
+            const auto group=groups.find({tail,prev});
+            if(group==groups.end() || group->second.size()<2) continue;
+            const auto& rows=group->second;
+            const auto key=single+tail, spelling=written+tail;
+            const auto list=live.Lookup(key);
+            check(list && !list->empty() && list->front().written==spelling &&
+                  list->front().reading==key && list->front().left_pos==left &&
+                  list->front().right_pos==rows.front()->right &&
+                  std::count_if(list->begin(),list->end(),[&](const auto& c){return c.written==spelling;})==1,
+                  "Terminal tie lost the first compatible class or duplicated the spelling");
+            auto losing=list->front();
+            losing.right_pos=rows.back()->right;
+            Text draft,phonetic,query=key;
+            check(!live.CommitCandidate(losing,draft,phonetic,query,8).has_value() &&
+                  draft.empty() && phonetic.empty() && query==key && live.SaveHistory()==saved,
+                  "A discarded terminal class changed the draft or learning bank");
+            ++count;
+        }
+        return count;
+    };
+    const auto learned=verify_ties(190,37);
+    check(live.FinishWord(written,reading) && reading==single,"Cannot register the tie head");
+    const auto registered=verify_ties(198,101);
+    const auto saved=live.SaveHistory();
+    check(live.RestoreHistory({}) && live.RestoreHistory(saved),"Cannot reload terminal ties");
+    const auto restored=verify_ties(198,101);
+    check(learned==4 && registered==3 && restored==registered,"Missing learned or registered ties");
+    std::cout<<"Terminal ties "<<ties<<" keys "<<tied_keys.size()<<" score differences "<<scores
+             <<" learned "<<learned<<" registered "<<registered<<" restored "<<restored<<'\n';
     return 0;
 }
 
