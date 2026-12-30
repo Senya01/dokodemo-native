@@ -21,7 +21,7 @@
 
     static void Rotation(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
                          audio::ScopedNullClock& clock, unsigned display, int previous, unsigned since,
-                         RotationCase scenario) {
+                         RotationCase scenario, const TitleEffects& reference) {
         auto calendar = boot.Calendar();
         const auto initial = Inspect(music.player_);
         const auto base = Time(display);
@@ -139,12 +139,12 @@
                   << " queues " << tail.generation + 1 << '\n';
         // Use the menu that opened on the deadline. The pending bank first
         // has to take over the room, then yield to the outing and home music.
-        TravelMusic(boot, music, effects, clock, drained, next, third, noon);
+        TravelMusic(boot, music, effects, clock, drained, next, third, noon, reference);
     }
 
     static void TravelMusic(BootToDisplay& boot, TitleBgm& music, TitleEffects& effects,
                             audio::ScopedNullClock& clock, U64 previous_start, int current, int pending,
-                            const audio::SampleLoop (&bounds)[6]) {
+                            const audio::SampleLoop (&bounds)[6], const TitleEffects& reference) {
         auto now = previous_start + 600000000;
         auto queued_at = previous_start;
         auto generation = Inspect(music.player_).generation;
@@ -153,9 +153,43 @@
         int destination = 0, scene = 0;
         int banks[3]{pending, -1, -1};
         bool offered = false, hidden = false, returned = false;
+        // Circle on the outing row lands during the pending 53-step rotation
+        // fade. Observe the actual three PCM queues, before host mixing.
+        struct Live { std::size_t channel; Queue initial; U64 since, end; };
+        std::vector<Live> overlap;
+        std::set<U64> edges;
+        const auto track = [&](std::size_t index, U64 since, U64 duration) {
+            const auto& channel = index ? *effects.menu_.at(index - 1) : music.player_;
+            const auto state = Inspect(channel);
+            const auto end = since + duration;
+            check(state.playing && !state.loop && !state.device_unavailable && end > now + 1,
+                  "Missing overlap on outing confirmation");
+            Cursor(channel, state.generation, now - since);
+            overlap.push_back({index, state, since, end});
+            edges.insert(end - 1);
+            edges.insert(end);
+        };
         const auto frame = [&](unsigned buttons = 0) {
             now += 33367;
+            // Observe the last frame and retirement before any slot can be reused.
+            while (!edges.empty() && *edges.begin() <= now) {
+                const auto at = *edges.begin();
+                edges.erase(edges.begin());
+                check(clock.SetMicroseconds(at), "Trip voice clock reversed");
+                for (const auto& live : overlap) {
+                    if (at > live.end) continue;
+                    const auto& channel = live.channel ? *effects.menu_.at(live.channel - 1) : music.player_;
+                    Cursor(channel, live.initial.generation, at - live.since);
+                    const auto state = Inspect(channel);
+                    check(state.clip == live.initial.clip && !state.loop && state.playing == (at < live.end),
+                          "Trip voice cut off, replaced or still live after its last sample");
+                }
+            }
             check(clock.SetMicroseconds(now), "Trip audio clock reversed");
+            const bool confirming = !starts && buttons == circle;
+            std::vector<U64> prior;
+            if (confirming)
+                for (const auto& channel : effects.menu_) prior.push_back(Inspect(*channel).generation);
             Step(boot, music, effects, buttons);
             check(!boot.RoomConversation().boundary_pc && !boot.RoomActivity().boundary_pc,
                   "Trip stopped at an unsupported command");
@@ -228,6 +262,33 @@
                 ++generation;
             } else check(!requested, "Leaving a scene failed to fade music");
             Cursor(music.player_, generation, now - queued_at);
+            if (confirming) {
+                // Preload on opening, fade on update 2, Down on 32, Circle on 50.
+                const auto& cues = boot.RoomEffects();
+                check(overlap.empty() && fades == 1 && !starts && now - queued_at == 48 * 33367 &&
+                      cues.size() >= 2, "Outing confirm missed the outgoing song or menu pair");
+                track(0, queued_at, Due((44100ULL * 1001 * 53 + 29999) / 30000, 44100));
+                // The menu appends its two requests after any motion cues.
+                // PlayOneShot fills retired slots in ascending order, then appends.
+                std::vector<std::size_t> submitted;
+                for (std::size_t i = 0; i < effects.menu_.size(); ++i) {
+                    const auto old = i < prior.size() ? prior[i] : 0;
+                    const auto next = Inspect(*effects.menu_[i]).generation;
+                    if (next == old) continue;
+                    check(next == old + 1, "Overwrote a new outing sound");
+                    submitted.push_back(i + 1);
+                }
+                check(submitted.size() >= 2 && submitted.size() <= cues.size(), "Lost simultaneous outing sounds");
+                for (unsigned i = 0; i < 2; ++i) {
+                    const auto seq = i ? 14u : 4u;
+                    const auto& cue = cues[cues.size() - 2 + i];
+                    check(cue.bank == 5 && !cue.group && cue.sequence == seq && !cue.scaled && cue.volume == 128,
+                          "Wrong outing confirm or menu close request");
+                    const auto& note = reference.room_notes_.at({5,0,seq}).value();
+                    track(submitted[submitted.size() - 2 + i], now, Due(note.samples.size(), note.rate));
+                    TitleEffectTests::CheckPcm(note, {overlap.back().initial.clip, false}, 70);
+                }
+            }
             if (!music.Playing()) {
                 check(current < 0 && starts && starts <= 2 && fades == starts + 1, "Silent interval outside the scene transition");
                 ++silent_ticks[starts-1];
@@ -274,6 +335,7 @@
         for (unsigned i = 0; i < 80 && !boot.RoomTeaching().menu_open; ++i) press(0x20);
         choose();
         const auto home = activity(prior, 3);
+        check(overlap.size() == 3 && edges.empty(), "Incomplete outing fade and menu retirements");
         check(!scene && loads == 2 && fades == 3 && starts == 3 && current == banks[2] &&
               music.Playing() && silent_ticks[0] && silent_ticks[1] && !Player::DeviceCount(), "Incomplete trip music return");
         std::cout << "Music outing destination " << destination << " rotation " << banks[0]

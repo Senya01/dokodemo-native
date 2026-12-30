@@ -5275,3 +5275,7 @@ Text committed from Windows now requests the same cues as a successful entry or 
 ## Walking sounds at home
 
 The regression follows the selector, actor commands and queued voices for twenty home walks. Each reaches the same destination. It checks 45 gesture requests and the following footfalls, including the absence of a gesture on the ordinary walk.
+
+## The outing music fade
+
+Two menu submissions overlap the outgoing music. The silent player checks their independent dry notes at gain 70 while the music fades from 105. The test samples each voice just before its expected end and again on that boundary, before the next request can use the slot.

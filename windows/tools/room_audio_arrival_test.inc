@@ -260,7 +260,7 @@ void RoomAudioFrameTests::Arrival(BootToDisplay& boot, TitleBgm& music, TitleEff
                       << prefix << "Audio gift confirm_gain 96 menu_gain 70 cues 12 10 4 6 4 11 5 12 first_activity 1\n";
 
             if (rotation!=RotationCase::none)
-                return Rotation(boot, music, effects, clock, display, day, music_since, rotation);
+                return Rotation(boot, music, effects, clock, display, day, music_since, rotation, reference);
 
             // 23C6C posts (0,0) at the end of the press update. On the next
             // update 8DA44 calls 8D4CC(2,0), whose 8D507 cue uses GAME73.
