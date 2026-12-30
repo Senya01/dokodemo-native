@@ -5035,3 +5035,7 @@ On day 13, Usagi looks for a disliked place and a disliked solo activity. The ch
 ## Today's diary after Memories
 
 After switching from Toro to Robo, the occupied room can open both Memories and the current diary. The test reads Toro’s archived photo, closes that notebook, then opens Robo’s new page. The new page exists but has no photo or text on the first afternoon. The room still opens the inherited word memo afterwards. The recorder checks both commands and the two different views.
+
+## Entering a phone number
+
+The last character of a full phone number could sit outside the field on the first editable frame. The Windows editor now keeps the tail visible even during rapid input, and resets excess scrolling on deletion. The test compares the 128 by 16 pixel field with the actual font after entering 13 characters, deleting six, and reopening the full number. It also checks the length limit and the confirmed text.

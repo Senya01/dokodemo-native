@@ -3,6 +3,7 @@
 #include "gameplay/title_renderer.h"
 #include "test_font.h"
 
+#include <algorithm>
 #include <iostream>
 
 namespace {
@@ -20,6 +21,52 @@ void tap(Editor& e, unsigned key) {
     e.Step(key);
     e.Step(0);
 }
+void check_phone_field(const std::filesystem::path& title,const dokodemo::gameplay::TitleRenderer& ui,
+                       const dokodemo::recovered::PackageView& font) {
+    using namespace dokodemo::gameplay;
+    NicknameEditor phone;
+    std::string error;
+    if(!phone.Load(title,error)) throw std::runtime_error(error);
+    const auto draw=[&] {
+        std::vector<std::uint8_t> frame(512*272*4);
+        check(phone.Draw(ui,font,frame,0),"Cannot draw the phone keypad");
+        return frame;
+    };
+    phone.OpenPhone("",0);
+    for(unsigned i=0;i<9;++i) phone.Step(0);
+    const auto empty=draw();
+    const auto field=[&](std::string_view digits) {
+        // SOFTKEY clip 17 frame 9, node 42. Each keypad character advances
+        // a full cell regardless of the ink width stored in FONT.XFT.
+        auto expected=empty;
+        for(unsigned i=0;i<digits.size();++i)
+            DrawUiText(digits.substr(i,1),290+16*int(i),65,font,expected,0,{85,47,13});
+        check(phone.editing() && expected!=empty,"Missing phone digits");
+        const auto actual=draw();
+        for(int y=65;y<81;++y) {
+            const int at=4*(512*y+290);
+            check(std::equal(expected.data()+at,expected.data()+at+128*4,actual.data()+at),
+                  "Editable phone field lost digits during scrolling");
+        }
+    };
+    const std::string number="050-2580-1235";
+    check(phone.AppendCommitted(number.substr(0,12)),"Phone prefix refused");
+    phone.Step(circle); // The center key supplies the final 5.
+    check(phone.text()==number && !phone.AppendCommitted("0"),"Wrong phone limit");
+    field(number.substr(5));
+    for(unsigned i=0;i<6;++i) check(phone.EraseLast(),"Phone Backspace refused");
+    field(number.substr(0,7));
+
+    phone.OpenPhone(number,0);
+    for(unsigned i=0;i<9;++i) { draw(); phone.Step(0); }
+    field(number.substr(5));
+    phone.Step(square);
+    phone.Step(0);
+    phone.Step(circle);
+    for(unsigned i=0;i<9;++i) phone.Step(0);
+    check(phone.result() && *phone.result()==number,"Phone confirmation lost the displayed value");
+}
+
 void check_keyboard_holds(Editor& e,const dokodemo::recovered::PackageView& font) {
     for (unsigned held=1;held<=37;++held) {
         dokodemo::gameplay::SoftkeyDirections owner;
@@ -140,6 +187,7 @@ int main(int argc, char** argv) try {
     dokodemo::gameplay::TitleRenderer ui;
     std::string error;
     if (!editor.Load(argv[1],error) || !ui.LoadSoftkey(argv[1],error)) throw std::runtime_error(error);
+    check_phone_field(argv[1],ui,font);
     check_keyboard_holds(editor,font);
     const auto draw=[&] {
         std::vector<std::uint8_t> frame(512*272*4);

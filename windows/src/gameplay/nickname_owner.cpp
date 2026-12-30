@@ -360,6 +360,10 @@ bool NicknameEditor::Draw(const TitleRenderer& renderer,const recovered::Package
                 // direct committed buffer has reached its source maximum.
                 const int target=count<=7?0:16*((phone_ && count==13?8:7)-count);
                 text_scroll_+=(float(target)-text_scroll_)*.125f;
+                // Windows: the phone can be confirmed as soon as editing opens.
+                // Keep the last cell visible and discard excess scroll after Backspace.
+                if (phone_ && editing())
+                    text_scroll_=std::clamp(text_scroll_,float(target),16.f*(8-count));
                 DrawText(value_,x+text_scroll_,y,font,vram,offset,false,brown,false,1.f,
                     {std::max(0,x),std::max(0,y),std::min(480,x+128),std::min(272,y+16)});
             }
