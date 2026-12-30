@@ -4871,3 +4871,7 @@ The trip regression starts with the same one-tick pause on both sides of the inv
 ## Clock corrections during music changes
 
 The wall clock now decides when to pick a song. Once picked, the prepared bank and the end of the outgoing audio control the handoff. A one-minute backward change in the test calendar used to leave a silence after the fade. The test corrects the clock once during loading and in a separate case during the fade while the sample clock continues normally.
+
+## Manual trips and invitation prompts
+
+The recorder once assigned rows 19 and 50 to the preceding places. These two manual entries lead to scenes 4 and 9 and have no invitation. The return and location checks now accept a valid manual choice for the right companion and reject two visits to one scene reported as different scenes. Invitations use their own pool. Rechecking 40 earlier travel results kept their measurements unchanged.

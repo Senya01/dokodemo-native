@@ -49,6 +49,18 @@ def earned_places(actor):
     return {*EXTRA_OUTINGS[("robo", "usagi", "inu", "kaeru")[actor-1]][1], 12}
 
 
+def manual_destinations(actor):
+    """Map the shuffled menu's descriptor IDs to scenes, including rows without prompts."""
+    start = (12, 19, 3, 16, 11)[actor]
+    # SCENE_START gives the first invitation. The personal workplace and
+    # school rows precede the invitations for the same scene.
+    first = list(SCENE_START)
+    first[4], first[9] = 19, 50
+    result = {i: k for k in earned_places(actor) | {start} for i in range(first[k], first[k+1])}
+    result.update({118 + 3*actor + n: start for n in range(3)})
+    return result
+
+
 def familiar_offers(actor):
     """The starting location and the 14 other destinations in a repeat trip."""
     places = earned_places(actor) | {(12, 19, 3, 16, 11)[actor]}

@@ -39,7 +39,9 @@ from native_verification import (
     checked_condition_order, rating_topic, RATING_TEST,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
-from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu
+from room_outing_cases import (
+    EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu, manual_destinations,
+)
 from room_series import first_series, long_series, sustained_series
 
 
@@ -346,8 +348,7 @@ def location_measurements(name, output):
     require(len(lines) == 11, f"Missing or repeated location lesson for {name}")
     memo = re.fullmatch(trip_memo(actor, scene), lines.pop(2))
     require(memo and int(memo[3]) > int(memo[2]), f"Missing on-site notebook return for {name}")
-    require(SCENE_START[scene] <= int(memo[1]) < SCENE_START[scene+1]
-            or 118 + 3*actor <= int(memo[1]) < 121 + 3*actor, f"Wrong on-site descriptor for {name}")
+    require(manual_destinations(actor).get(int(memo[1])) == scene, f"Wrong on-site descriptor for {name}")
     start = re.fullmatch(rf"Actor {actor} scene {scene} location (\d+)", lines[0])
     again = re.fullmatch(rf"Second visit actor {actor} scene {scene} location (\d+)", lines[5])
     require(start and int(start[1]) < 163 and again and int(again[1]) < 166,
@@ -385,8 +386,7 @@ def travel_period_measurements(name, output):
     start = (12, 19, 3, 16, 11)[actor]
     places = earned_places(actor) | {start}
     opening = (63,15,55,55,63,15,63,48,63,63,15,63,63,15,15,15,63,63,7,63)
-    scene_by_id = {i: k for k in places for i in range(SCENE_START[k], SCENE_START[k+1])}
-    scene_by_id.update({118 + 3*actor + n: start for n in range(3)})
+    scene_by_id = manual_destinations(actor)
     label_counts = (0,6,8,3,5,4,8,6,5,6,6,3,4,5,3,4,4,6,5,3)
     menus = options = cancelled = trips = pools = labels = 0
     for season in range(7):
@@ -423,6 +423,7 @@ def travel_period_measurements(name, output):
 
 def tour_visits(name, lines, actor, returning=False):
     remaining = earned_places(actor)
+    restored = manual_destinations(actor) if returning else {}
     mask = 1 << (12, 19, 3, 16, 11)[actor]
     for i in range(14):
         prefix = "restored" if returning else f"lesson {i+1}"
@@ -432,8 +433,10 @@ def tour_visits(name, lines, actor, returning=False):
         scene, label = int(match[1]), int(match[2])
         require(scene in remaining and (scene == 7) == (i == 13), f"Invalid scene or period in {name}")
         remaining.remove(scene)
-        end = SCENE_START[scene+1] if returning else SCENE_START[scene]+2
-        require(SCENE_START[scene] <= label < end, f"Wrong destination in {name}")
+        if returning:
+            require(restored.get(label) == scene, f"Wrong restored destination in {name}")
+        else:
+            require(SCENE_START[scene] <= label < SCENE_START[scene]+2, f"Wrong invitation in {name}")
         mask |= 1 << scene
         if not returning:
             require(int(match[3]) == mask, f"Lost or unexpected place in {name}")
@@ -655,7 +658,7 @@ def day_place_measurements(name, output):
         take(rf"First-day visit actor {actor} job {job} before {before} group {count} topic {topic:x} "
              rf"index {first+job} descriptor {entry} scene {scene} editors 1 row 163 arrival 2 home 1 "
              rf"away ASC {taught[1]} home ASC [1-9]\d* steps {trip[1]} saves 1")
-        _, _, _, reply = return_visit(take, name, actor, start, scene, True, personal=True)
+        _, _, _, reply = return_visit(take, name, actor, start, scene, True)
         messages += reply[0]
         answers += reply[1]
     require(next(events, None) is None, f"Repeated day group event for {name}")
@@ -750,6 +753,9 @@ def offer_measurements(name, output):
                  f"readings {order}")
         take(f"Place visit actor {actor} branch {branch} answers {answers} editors {int(branch != 3)} "
              f"descriptor {descriptor} scene {destination} signs {signs} home 1")
+    # CheckHomeOffers uses a fresh actor at period 0. Scene 7 opens later.
+    pools = ({SCENE_START[k] + i for k in earned_places(actor) if k != 7 for i in (0, 1)},
+             {i for i, scene_id in familiar_offers(actor).items() if scene_id == start})
     first = []
     calls = {}
     for mode in range(2):
@@ -768,7 +774,7 @@ def offer_measurements(name, output):
             place = int(result[1])
             if not branch:
                 first.append(place)
-            require(place == first[mode] and place < 133 and (int(result[2]) > 1) == entered,
+            require(place == first[mode] and place in pools[mode] and (int(result[2]) > 1) == entered,
                     f"The invitation editor or destination changed for {name}")
     require(first[0] != first[1], f"The two destination pools must be distinct for {name}")
     # The repeat test keeps the same RNG stream until all three of
@@ -818,7 +824,7 @@ def accepted_visit(take, name, actor, start, scene, entry, delay=None):
     return int(answers[1]), manual, count, (int(first[1]), covered), interaction
 
 
-def return_visit(take, name, actor, start, scene, contact, changing=False, personal=False):
+def return_visit(take, name, actor, start, scene, contact, changing=False):
     cover, flags = trip_fields(actor, start, scene)
     take(f"Restored invite actor {actor} scene {scene} flags {flags} away 0")
     count = 1 if actor == 2 and not contact else 2
@@ -846,8 +852,7 @@ def return_visit(take, name, actor, start, scene, contact, changing=False, perso
     manual = int(follow[2])
     if interaction is not None:
         require(follow[2] == before[1] and follow[3] == before[2], f"Conversation changed the visit in {name}")
-    personal_id = {4: 19, 9: 50}.get(scene) if personal else None
-    require(int(follow[1]) <= count and (manual == personal_id or SCENE_START[scene] <= manual < SCENE_START[scene+1])
+    require(int(follow[1]) <= count and manual_destinations(actor).get(manual) == scene
             and follow[2] == repeat[1],
             f"Bad return trip for {name}")
     return manual, count, int(repeat[2]), interaction

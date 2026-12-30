@@ -5876,6 +5876,19 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
             with self.assertRaises(ValueError):
                 measurements(name, bad)
 
+    def test_manual_destination_boundaries_are_not_invitation_ranges(self):
+        from room_outing_cases import familiar_offers, manual_destinations
+        for actor, start in enumerate((12, 19, 3, 16, 11)):
+            with self.subTest(actor=actor):
+                manual = manual_destinations(actor)
+                offers = familiar_offers(actor)
+                self.assertEqual([manual.get(i) for i in (0, 1, 18, 19, 20, 49, 50, 51, 133)],
+                                 [None, 1, 3, 4, 4, 8, 9, 9, None])
+                self.assertEqual({i for i in manual if i >= 118}, set(range(118+3*actor, 121+3*actor)))
+                self.assertTrue(all(k == start for i, k in manual.items() if i >= 118))
+                self.assertFalse({19, 50} & offers.keys())
+                self.assertEqual((offers[20], offers[51]), (4, 9))
+
     def test_travel_hours_bind_menu_and_returned_descriptors_to_season(self):
         labels = {1:1, 2:7, 3:13, 4:20, 5:26, 6:36, 7:38, 8:44, 9:51, 10:57,
                   11:63, 12:120, 13:75, 17:100, 18:106}
@@ -5902,6 +5915,11 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         actual = measurements(name, log)
         self.assertEqual((actual["period_edges"], actual["round_trips"], actual["pool_visits"]), (84, 1022, 84))
         self.assertEqual(actual["destination_labels"], 5432)
+        for original, valid, duplicate in ((" 13 20 ", " 13 19 ", " 19 20 "), (" 44 51 ", " 44 50 ", " 50 51 ")):
+            self.assertIn(original, log)
+            self.assertEqual(measurements(name, log.replace(original, valid, 1)), actual)
+            with self.assertRaises(ValueError):
+                measurements(name, log.replace(original, duplicate, 1))
         for before, after in (("actor 0", "actor 1"), ("season 6", "season 5"), ("phase 0", "phase 5"),
                               ("minute 239", "minute 240"), ("minute 180 ", "minute 179 "),
                               ("visits 10", "visits 11"), ("scenes 409470", "scenes 409598"),
@@ -5952,6 +5970,13 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
                 measurements(name, log.replace(before, after, 1))
         self.assertEqual((result["retained_words"], result["menu_revisits"], result["returns"]), (14,14,28))
         self.assertEqual((result["cancelled_menus"], result["known_options_across_periods"]), (3,375))
+        for scene, previous, personal in ((4, 21, 19), (9, 52, 50)):
+            old = f"restored scene {scene} descriptor {previous}"
+            self.assertIn(old, log)
+            self.assertEqual(measurements(name, log.replace(old, f"restored scene {scene} descriptor {personal}")), result)
+            wrong = f"restored scene {scene-1} descriptor "
+            with self.assertRaises(ValueError):
+                measurements(name, re.sub(wrong + r"\d+", wrong + str(personal), log))
         for before, after in (("actor 0", "actor 1"), ("open 4102", "open 4100"), ("word 164", "word 163"),
                               ("scene 9 ", "scene 7 "), ("period 1", "period 0"), ("options 72", "options 71"),
                               ("descriptor 1 ", "descriptor 3 "), ("restored scene 2", "restored scene 1"),
@@ -6158,6 +6183,12 @@ Motion inventory clips=1072 commands=7764 direct=35 effects=24 files=1083 keys=2
         self.assertEqual((result["new_scene"], result["cold_revisits"]), (9, 1))
         self.assertEqual(result["visible_lines"], 6)
         self.assertEqual((result["departures"], result["covered_frames"]), (2, 94))
+        # All three branches can agree on the same invalid invitation ID.
+        for old, new in ((1, 19), (1, 50), (1, 132), (13, 19), (13, 124)):
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                measurements(name, log.replace(f"destination {old} answers", f"destination {new} answers"))
+        personal = log.replace("repeat panels actor 2 descriptor 51", "repeat panels actor 2 descriptor 50")
+        self.assertEqual(measurements(name, personal.replace("destination 51 ", "destination 50 "))["manual_descriptor"], 50)
         self.assertEqual(result["invitation_game_6"], 2)
         self.assertEqual(result["invitation_game_22"], 6)
         self.assertNotIn("invitation_game_12", result)
