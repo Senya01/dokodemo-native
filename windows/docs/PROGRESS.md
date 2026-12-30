@@ -5247,3 +5247,7 @@ The test follows the navigation prompt and seven answers before reading the stay
 ## Lunch without a new lesson
 
 The second choice at each prompt skips the editor. Toro uses an existing word at first and a newly taught word in the next case. The regression checks the displayed word at the lunch message, its usage increment and the mood. The later goodbye has its own dictionary lookup.
+
+## The longest playable reading
+
+The memo editor accepts sixteen kana. The local word game accepts fifteen. The test follows the reading changes through the editor, compares the displayed lines to independent glyph masks and checks that the last speech clears. This uses a fixed panel location.

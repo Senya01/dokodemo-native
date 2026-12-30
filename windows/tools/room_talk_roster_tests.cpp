@@ -7,6 +7,7 @@
 #include "gameplay/room_notebook_renderer.h"
 #include "gameplay/nickname_owner.h"
 #include "gameplay/room_word_entry.h"
+#include "gameplay/room_talk_renderer.h"
 #include "gameplay/room_notebook_extra.h"
 #include "gameplay/room_friends.h"
 #include "gameplay/room_conversation_flow.h"

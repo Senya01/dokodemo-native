@@ -28,6 +28,49 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         {nullptr,"",mixed,0x8901d,false,nullptr,Review::defer},
         {nullptr,"",mixed,0x88ff4,false,nullptr,Review::extend},
     };
+    gameplay::RoomTalkRenderer gui;
+    std::string gui_error;
+    if(!gui.Load(dir.parent_path(),gui_error)) throw std::runtime_error(gui_error);
+    // Compare the room's clipped lines to independent unbounded glyphs.
+    // Use a fixed placement so all edges of the text area are observable.
+    const auto panel=[&](const gameplay::RoomTalkState& talk) {
+        using Pixels=std::vector<std::uint8_t>;
+        const Pixels blank(4*512*272);
+        std::vector<gameplay::RoomTextLine> lines;
+        for(const auto& line:talk.lines())
+            lines.push_back({line,float(lines.size()*18)-talk.scroll(),0});
+        const auto draw=[&](bool reference) {
+            Pixels pixels=blank;
+            unsigned callbacks=0;
+            Check(gui.DrawMessage({240.f,136.f,240.f},talk.appearance(),lines,pixels,0,
+                [&](const gameplay::RoomTextLine& line,int left,int top,int width,int height) {
+                    ++callbacks;
+                    const int y=top+int(line.y);
+                    if(!reference) {
+                        gameplay::DrawUiText(line.cp932,left,y,font,pixels,0,{85,47,13},1.f,
+                                             {left,top,left+width,top+height});
+                        return;
+                    }
+                    int x=left;
+                    for(std::string_view text(line.cp932);!text.empty();) {
+                        const unsigned n=static_cast<unsigned char>(text.front())>=0x80?2u:1u;
+                        Check(text.size()>=n,"Truncated word chain glyph");
+                        const auto glyph=text.substr(0,n);
+                        const bool probe=glyph=="\x82\xc8" || glyph=="\x82\xf1";
+                        const auto before=probe?pixels:Pixels{};
+                        gameplay::DrawUiText(glyph,x,y,font,pixels,0,{85,47,13});
+                        if(probe) Check(before!=pixels,"Missing kana in the reference balloon");
+                        x+=int(gameplay::MeasureUiText(glyph,font))+2;
+                        text.remove_prefix(n);
+                    }
+                },talk.cols(),talk.rows()),"Failed to draw word chain speech");
+            Check(callbacks==lines.size(),"Missing word chain text callback");
+            return pixels;
+        };
+        const auto actual=draw(false);
+        Check(actual==draw(true) && (actual!=blank)==talk.visible(),
+              "Clipped word chain glyph or stale speech panel");
+    };
     const auto play=[&](gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
                         const Round& round,int reply_initial=0xa982) {
         const auto& words=talk.vocabulary();
@@ -47,6 +90,8 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         unsigned previous=0,editors=0,answers=0,last=0;
         bool answered=false,timer=false,offered=false,hidden=false,confirmed=false;
         bool opening=false,reading=false,submitted=false,replied=false,outcome=false,returned=false;
+        const bool compare=round.name && std::string_view(round.name)=="reply-n";
+        unsigned panels=0;
         Check(talk.BeginScheduledRoomEvent(0,now-720,{1,1,now,{}}),"Missing word game invitation");
         for(unsigned frame=0;frame<16000 && !returned;++frame) {
             if(auto bound=talk.random_requested()) {
@@ -149,6 +194,29 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
             if(button==0x2000 && !confirm) Check(talk.last_answer()==int(option+1),"Word chain answer ignored");
             previous=button;
             confirmed|=confirm;
+            if(compare && talk.appearance()==1.f && talk.lines().size()<=talk.rows()) {
+                // Capture the complete reading before the rest of the
+                // message scrolls its first line out of the window.
+                const auto pc=talk.message_pc();
+                unsigned stage=0;
+                if(pc==0x88df4 && talk.message_revealed()) stage=1;
+                if(pc==0x88e09 && !(panels&2)) {
+                    std::string shown;
+                    for(const auto& line:talk.lines()) shown+=line;
+                    if(shown.find(words.FieldText(163,2))!=std::string::npos) stage=2;
+                }
+                if(pc==0x88c5c && talk.message_revealed()) {
+                    std::string shown;
+                    for(const auto& line:talk.lines()) shown+=line;
+                    Check(shown.find("\x82\xf1")!=std::string::npos,"Missing visible terminal N");
+                    stage=4;
+                }
+                if(pc==round.outcome && talk.message_revealed()) stage=8;
+                if(stage && !(panels&stage)) {
+                    panel(talk);
+                    panels|=stage;
+                }
+            }
             if(talk.message_revealed() && !talk.text().empty() && last!=talk.message_pc()) {
                 last=talk.message_pc();
                 const auto field=[&](unsigned id,unsigned index) {
@@ -192,6 +260,14 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         Check(words.PredicateGroup(0x2813,0)==initial,"Stale initial in word chain filter");
         for(unsigned id=163;id<=row;++id) Check(!(words.FieldInt(id,11)&2),"Word still marked after the invitation");
         RecordProgram(seen,*trace);
+        if(compare) {
+            Check(panels==15,"Missing an opening or loss speech frame");
+            for(unsigned tick=0;tick<120 && talk.visible();++tick)
+                talk.Step(0,true,true,&font);
+            Check(talk.error().empty() && !talk.visible() && talk.lines().empty(),
+                  "Word chain speech did not clear after return");
+            panel(talk);
+        }
         if(!round.name) return; // Additional paths only extend the observed program.
         std::cout<<"Local chain "<<round.name<<" answers "<<answers<<" editor "<<editors
                  <<" opening "<<reading<<" reply "<<(replied?164:0)<<" outcome "<<std::hex<<round.outcome
@@ -204,6 +280,36 @@ static void CheckLocalWordChain(const std::filesystem::path& dir,const gameplay:
         // and the required initial kana is the last one in its reading.
         capacity_test::Lesson(talk,body,font,20,163,false,17);
         if(*round.more) capacity_test::Lesson(talk,body,font,0,164,false,17,nullptr,round.more);
+        if(round.name && std::string_view(round.name)=="reply-n") {
+            auto& words=talk.vocabulary();
+            gameplay::RoomWordEntry editor;
+            std::string error;
+            if(!editor.Load(dir.parent_path()/"title",error)) throw std::runtime_error(error);
+            const auto tap=[&](unsigned key) {
+                editor.Step(key,&font);
+                for(unsigned i=0;i<10;++i) editor.Step(0,&font);
+                Check(!editor.boundary_pc(),"Reading reached a keyboard boundary");
+            };
+            const auto commit=[&] {
+                tap(0x8000); tap(0x8000);
+                Check(editor.phase()==gameplay::RoomWordEntry::Phase::closed_word,
+                      "Memo reading did not close");
+                words.ChangeMemoReading(163,editor.written());
+            };
+            // The four-kana opening already starts and ends in na. Use the
+            // middle key to reach the memo limit, then remove one kana.
+            editor.OpenReading(words.FieldText(163,2),0,false);
+            tap(0);
+            for(unsigned i=0;i<12;++i) { tap(0x2000); tap(0x2000); }
+            commit();
+            Check(words.FieldText(163,2).size()==32 && !(words.FieldInt(163,0)&0x5000),
+                  "A sixteen-kana memo reading was eligible for a chain");
+            editor.OpenReading(words.FieldText(163,2),0,false);
+            tap(0); tap(0x4000);
+            commit();
+            Check(words.FieldText(163,2).size()==30 && (words.FieldInt(163,0)&0x5000)==0x5000,
+                  "The longest playable reading was rejected");
+        }
         play(talk,body,round);
         if(!round.name || std::string_view(round.name)!="empty-pool") continue;
 
