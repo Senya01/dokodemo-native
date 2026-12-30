@@ -35,7 +35,7 @@ from native_verification import (
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
     CUE_BANKS, CUE_SOURCE, CUE_HITS, cue_roles, cue_plan_line, cue_plan_digest,
     EXIT_LAYOUTS, INU_HISTORY_RANKS, STOCK_LOOKUPS, topic_exit_counts,
-    checked_condition_order,
+    checked_condition_order, rating_topic, RATING_TEST,
     TOPIC_STATES, checked_draw_defaults, checked_topic_states, plan_stamp, plan_tests, require, source_stamp,
 )
 from room_outing_cases import EXTRA_OUTINGS, SCENE_START, earned_places, familiar_offers, fixed_class, lesson_menu
@@ -5853,7 +5853,8 @@ class ConditionalCoverage:
         return result
 
 
-def trace_members(records, actor, number, expected, size, *, route=False, retry=False, roster=False, decisions=None):
+def trace_members(records, actor, number, expected, size, *, route=False, retry=False, roster=False,
+                  decisions=None, rating=None):
     """Read one mask in the original, switch-free command order."""
     rows = [s for s in records if s.startswith(("direct_commands", "route_commands", "retry_commands", "roster_commands"))]
     require(len(rows) == 1, f"Expected exactly one command mask for {actor}")
@@ -5869,6 +5870,22 @@ def trace_members(records, actor, number, expected, size, *, route=False, retry=
     seen = int.from_bytes(bytes.fromhex(match[2]), "little")
     require(seen.bit_length() <= size and seen.bit_count() == int(match[1]),
             f"Wrong command padding or count for {actor}")
+    if rating is not None:
+        # Inspect the source mask, never the accumulated decisions.edges.
+        require(route and (actor, number, expected) == ("Toro", 0, 32) and decisions is not None and match[3],
+                "Wrong source for the starting word test")
+        layout, row = rating
+        group = rating_topic(row, visited=False)
+        require(group < len(layout) and layout[group] == (3072 | 53), "Wrong starting word procedure")
+        start = sum(cell & 1023 for cell in layout[:group])
+        site = start + 16
+        positions = [i for i, pc in enumerate(decisions.sites) if start <= pc < start+53]
+        require(len(positions) == 1 and decisions.sites[positions[0]] == site, "Wrong starting word guard")
+        ordinal = positions[0]
+        directions = bytes.fromhex(match[3])
+        require(ordinal//4 < len(directions) and ((directions[ordinal//4] >> (2*(ordinal%4))) & 3) == 3
+                and ((seen >> start) & ((1 << 53)-1)) == (1 << 53)-1,
+                "Profile 32 did not observe both starting word paths")
     if decisions is not None:
         decisions.add(seen, match[3])
         if decisions.switches is not None:
@@ -5929,11 +5946,14 @@ def join_procedures(layout, size, primary, later, conditions, calendar, callback
     return "".join(f"{cell:0{digits}x}" for cell in cells)
 
 
-def route_map(results, lines, actor, number, size, seen, decisions=None):
+def route_map(results, lines, actor, number, size, seen, decisions=None, *, rating=None):
     """Measure further dispatches from standalone scenarios on the same actor program."""
     masks = [0] * len(ROUTE_PROFILES)
     for n, name, profile, counters in route_observations(results, actor.lower()):
-        bits = trace_members(lines[name], actor, number, profile, size, route=True, decisions=decisions)
+        if "choice_starting" in counters:
+            require(name == RATING_TEST and rating is not None, "Missing starting word layout")
+        bits = trace_members(lines[name], actor, number, profile, size, route=True, decisions=decisions,
+                             rating=rating if name == RATING_TEST else None)
         counters.update(route_profile=profile, route_commands=bits.bit_count(),
                         additional_commands=(bits & ~seen).bit_count())
         seen |= bits
@@ -6165,7 +6185,10 @@ def program_map(results, lines):
         measured.update(direct_commands=calendar.bit_count(), callbacks=sum(classes),
                         additional_commands=(calendar & ~(initial | repeat | extra)).bit_count(),
                         trained_only=classes[1], mixed=classes[2])
-        masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar, decisions)
+        # match[9] is the original, checked return order, with visit bits clear.
+        rating = (layout, match[9].split(".")[914]) if actor == "Toro" else None
+        masks = route_map(results, lines, actor, i, size, initial | repeat | extra | calendar,
+                           decisions, rating=rating)
         add_room_visits(room_counts, room_groups[i], actor, i, size, initial | repeat | extra | calendar,
                            masks, decisions)
         cells[actor] = join_procedures(layout, size, initial, repeat, extra, calendar, outcomes, masks, decisions)

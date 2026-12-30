@@ -276,6 +276,14 @@ def check_condition_inputs(data, header, rows, actor, review, layout):
             check(positions[first], (0x11, pc-8))
             before(pc, (0x10, value(positions[pc])), *age, 0xc4)
     if actor == "Toro":
+        # The recorder reads this one procedure from profile 32 before
+        # joining the rest of the routes. Pin its switch-free offsets.
+        start = positions[0x254d0]
+        check(start, (0x30, 3))
+        need(positions[0x254f2] == start+16 and positions[0x255ba] == start+52, 0x254f2)
+        check(start+16, (0x11, 0x254f9), 0x86, 0x70, 0x31, end=0x254f9)
+        check(start+50, 0x87, 0x70, 0x31)
+
         # Eight switch arms join at 19189. The default returns before the range test.
         i = positions[0x190a7]
         before(0x190a7, (0x8b, 0xa21), 0x89, 0x51, (0x90, 5))

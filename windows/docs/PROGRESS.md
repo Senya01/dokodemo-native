@@ -4599,3 +4599,7 @@ The recorder accepts the rating and reply transcripts only from the correspondin
 ## Graded kana after a dictionary reload
 
 The word connection test reports one accepted ending and one rejected ending for the same registered spelling. It exercises these two endings in the live dictionary and again after restoring history. The recorder requires both checks from this specific test. A transcript from before the reload check cannot establish coverage.
+
+## Evidence for both returns in Toro topic 914
+
+The starting word test records the decision and the return reached by each lesson visit. The reader checks both destinations in the original profile 32 mask before combining traces. It then verifies both outcomes again in the published procedure. The two other rating topics still have eligible words after the lesson series.

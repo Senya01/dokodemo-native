@@ -575,6 +575,7 @@ def check_exit_counts(actor, packed, digits, exits, index):
 
 def program_summary(tests, maps, *, archived=False):
     """Check the contributing runs and their union before drawing the procedure map."""
+    check_rating_map(tests, maps)
     if not maps:
         return {}
     from native_code_inventory import ACTORS, read_script_index
@@ -2232,8 +2233,9 @@ def focus_fields(rows):
 
 # Owner-specific probes are validated even when their traces add no new
 # direction. Actual branch and return totals come only from the VM masks.
+RATING_TEST = "game-toro-lesson-categories"
 RATING_PROBES = {
-    "game-toro-lesson-categories": (
+    RATING_TEST: (
         ("Starting preference actor 0 opinions 12 final 1 fallback 17",
          {"choice_opinions": 12, "choice_fallback": 17}),
         ("Toro starting ratings 30 rank 914 last 1 retry 1",
@@ -2274,6 +2276,41 @@ def checked_grammar(tests, *, current=True):
 
 def rating_fields(name):
     return {k: v for _, counts in RATING_PROBES.get(name, ()) for k, v in counts.items()}
+
+
+def rating_topic(row, *, visited):
+    # The original index pins rank 914 to 254D0. Command 16 (254F2)
+    # falls through to the decline at 19 or jumps to the success at 52.
+    decline, success = (19 << 2) | 2 | visited, (52 << 2) | visited
+    require(isinstance(row, str) and re.fullmatch(r"[0-9a-f]{9}", row)
+            and row[3:] == f"{decline:03x}{success:03x}", "Wrong starting word returns")
+    return int(row[:3], 16)
+
+
+def check_rating_map(tests, maps):
+    """The published union must still contain the lesson's own measured paths."""
+    test = tests.get(RATING_TEST, {})
+    counts = test.get("observations", {})
+    if test.get("state") != "passed" or "choice_starting" not in counts:
+        return
+    if not maps and "route_profile" not in counts and any(t.get("state") == "failed" for t in tests.values()):
+        return  # Failed suites do not build a map.
+    record = maps.get("Toro", {}) if isinstance(maps, dict) else {}
+    require(isinstance(record, dict), "Missing Toro program")
+    returns = record.get("returns", [])
+    require(counts.get("route_profile") == 32 and type(counts.get("route_commands")) is int
+            and counts["route_commands"] >= 53 and isinstance(returns, list) and len(returns) > 914,
+            "Missing lesson trace for rank 914")
+    group = rating_topic(returns[914], visited=True)
+    branches = record.get("decisions", [])
+    packed = record.get("procedures", "")
+    require(isinstance(branches, list) and group < len(branches) and branches[group] == "3"
+            and isinstance(packed, str) and len(packed) == 9*len(branches),
+            "Missing paired starting word decision")
+    word = int(packed[9*group:9*group+9], 16)
+    route = next(n for n, name, *_ in route_tests("toro") if name == RATING_TEST)
+    require((word & 4095) == (3072 | 53) and ((word >> 12) & 1023) == 53 and word & (1 << (28+route)),
+            "Incomplete lesson procedure for rank 914")
 
 
 def checked_ratings(tests, *, current=True):

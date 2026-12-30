@@ -16,6 +16,31 @@ void Visit(gameplay::RoomTalkState talk,const gameplay::ColdRoomActor& body,
           "Unexpected return or retry for a timed question");
     if(!retry) Check(visits.accepted==answers.size(),"Wrong number of answers to a timed question");
 
+    // The union cannot distinguish reversed outcomes. Bind the rating
+    // comparison and the return to each individual visit before merging.
+    if(actor==0 && topic==0x254d0) {
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        const auto& steps=trace->program;
+        unsigned guards=0,returns=0;
+        for(std::size_t i=0;i<steps.size();++i) {
+            const auto& op=steps[i];
+            if(op.site==0x254f2) {
+                Check(rank==914 && op.opcode==0x11 &&
+                      op.outcome==(retry?Outcome::fallthrough:Outcome::jump) &&
+                      i+1<steps.size() && steps[i+1].site==(retry?0x254f6u:0x254f9u),
+                      "Wrong starting word branch or successor");
+                ++guards;
+            }
+            if(op.site==0x254f8 || op.site==0x255ba) {
+                Check(guards==1 && op.opcode==0x31 && op.site==(retry?0x254f8u:0x255bau) &&
+                      i>=2 && steps[i-2].opcode==(retry?0x86:0x87) && steps[i-1].opcode==0x70,
+                      "Wrong starting word return");
+                ++returns;
+            }
+        }
+        Check(guards==1 && returns==1,"Missing or repeated starting word decision");
+    }
+
     std::vector<roster_sweep::RosterPick> picks;
     constexpr unsigned draws[]{0x2677,0x2678,0x268d,0x268d,0x268d};
     for(std::size_t i=0;i<trace->program.size();++i) {

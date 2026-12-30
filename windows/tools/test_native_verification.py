@@ -1193,6 +1193,51 @@ class JournalTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         checked_ratings({name: dict(row, observations={**fields, k: bad})})
 
+    def test_rating_pair_comes_from_one_lesson_trace(self):
+        from record_native_run import ConditionalCoverage, trace_members
+
+        # A separate procedure contributes an earlier conditional. Its two
+        # bits cannot substitute for either direction at rank 914.
+        size = 55
+        layout = [1026, 3072 | 53]
+        full = (1 << size)-1
+        sites = ((1 << 1) | (1 << 18)).to_bytes(7, "little").hex()
+        decisions = ConditionalCoverage(sites, size, 2)
+        decisions.add(full, "0f")  # Earlier profiles already show both directions.
+
+        def read(edges="0d", mask=full, profile=32, row="00104e0d0"):
+            bits = mask.to_bytes(7, "little").hex()
+            line = (f"route_commands actor=0 profile={profile} total={size} "
+                    f"seen={mask.bit_count()} mask={bits} edges={edges}")
+            return trace_members([line], "Toro", 0, profile, size, route=True, decisions=decisions,
+                                 rating=(layout, row))
+
+        self.assertEqual(read(), full)
+        for bad in (dict(edges="07"), dict(edges="09"), dict(profile=33), dict(row="00104c0d2"),
+                    dict(row="00104f0d1"), dict(row="00004e0d0"),
+                    *(dict(mask=full ^ (1 << (i+2))) for i in (0, 17, 18, 19, 20, 50, 51, 52))):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                read(**bad)
+
+    def test_rating_map_matches_the_decline_and_acceptance(self):
+        from native_verification import RATING_TEST, check_rating_map, rating_fields
+
+        cell = (1 << 30) | (53 << 12) | 3072 | 53
+
+        def verify(pair="3", row="00104f0d1", word=cell, profile=32, hits=53):
+            obs = dict(rating_fields(RATING_TEST), route_profile=profile, route_commands=hits)
+            tests = {RATING_TEST: dict(state="passed", observations=obs)}
+            record = dict(procedures=f"000000402{word:09x}", decisions=["3", pair],
+                          returns=[""]*914+[row])
+            check_rating_map(tests, {"Toro": record})
+
+        verify()
+        for bad in (dict(pair="1"), dict(pair="2"), dict(pair="30"), dict(row="00104e0d1"),
+                    dict(row="00104f0d0"), dict(row="00104d0d3"), dict(word=cell ^ (1 << 30)),
+                    dict(word=cell - (1 << 12)), dict(profile=33), dict(hits=52)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                verify(**bad)
+
     def test_selected_rows_require_their_own_input_and_render_checks(self):
         from native_verification import FOCUS_ROUTES, selection_focus
         from record_native_run import read_selection_focus
