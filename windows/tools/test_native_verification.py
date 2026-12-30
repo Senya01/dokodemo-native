@@ -3734,10 +3734,18 @@ class JournalTests(unittest.TestCase):
         from record_native_run import checked_trace
         name = "game-actor-script-index"
         command = {"programs": ["room-talk-state-tests.exe"], "scripts": ["test_room_script_index.py"]}
-        lines = [f"program_layout actor={i} ranges=1\nScript {actor} rows 1" for i, actor in enumerate(ACTORS)]
+        lines = [
+            f"program_layout actor={i} ranges=1\n"
+            f"{actor} scene inventory compared 133 positions. Player reachability is separate.\n"
+            f"Script {actor} rows 1" for i, actor in enumerate(ACTORS)
+        ]
         valid = "\n".join(lines)
         self.assertEqual(checked_trace(name, valid, command), valid)
-        for payload in ("\n".join(lines[1:]), "\n".join(reversed(lines)), valid + "\n" + lines[-1],
+        scene = lines[0].splitlines()[1] + "\n"
+        for payload in (valid.replace(scene, ""), valid.replace(scene, scene * 2),
+                        valid.replace("133 positions", "132 positions", 1),
+                        valid.replace("Toro scene", "Inu scene", 1),
+                        "\n".join(lines[1:]), "\n".join(reversed(lines)), valid + "\n" + lines[-1],
                         "KSC default slot 8\n"+valid, valid.replace("actor=1", "actor=3", 1)):
             with self.assertRaises(ValueError):
                 checked_trace(name, payload, command)

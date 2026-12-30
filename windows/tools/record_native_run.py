@@ -6371,15 +6371,17 @@ def checked_trace(name, output, command, *, slots=None):
         require(not positions, f"Unexpected slot checks in {name}")
         return output
     # --loaded-code compares the actor program and returns before the general
-    # opcode checks. Each actor emits its layout before its service inventory.
+    # opcode checks. Each layout must be followed by the same actor's
+    # loaded scene comparison and then its service inventory.
     if name == "game-actor-script-index":
         require(command["programs"] == ["room-talk-state-tests.exe"] and
                 command.get("scripts") == ["test_room_script_index.py"] and not positions,
                 "Unexpected actor layout runner")
         rows = [row for row in rows if row]
-        require(len(rows) == 2*len(ACTORS) and all(
-            rows[2*i].startswith(f"program_layout actor={i} ") and
-            rows[2*i+1].startswith(f"Script {actor} ") for i, actor in enumerate(ACTORS)),
+        require(len(rows) == 3*len(ACTORS) and all(
+            rows[3*i].startswith(f"program_layout actor={i} ") and
+            rows[3*i+1] == f"{actor} scene inventory compared 133 positions. Player reachability is separate." and
+            rows[3*i+2].startswith(f"Script {actor} ") for i, actor in enumerate(ACTORS)),
             "Incomplete or out-of-order actor layout transcript")
         return output
     first = int(name.endswith("-outing-gifts"))
