@@ -2678,6 +2678,12 @@ dialog #close {display:block}
         };
         render("Before",frame.old_first,frame.old_last,frame.old_pixels,frame.cut);
         render("After",frame.first,frame.last,frame.pixels,frame.outside);
+        if(showCommand) {
+          const motion=el("button","Inspect "+actor+" · ASC "+frame.command,"link");
+          motion.type="button";
+          motion.onclick=()=>showCommand(actor,frame.command);
+          card.append(motion);
+        }
         sideView.append(card);
       }
       function showPoses(row,actor,scene) {

@@ -4311,3 +4311,7 @@ Each camera with an earlier cut needs a scene comparison, in roster order. The r
 ## The scene comparison in Side edges
 
 Select a gold side tile to see the background comparison for that scene and camera. Each pair uses a common scale. The vertical marks are the screen edges, and each bar spans the first and last columns that change when the actor is drawn. The original columns extend beyond either 0 or 479. The fitted bar stays inside the same marks.
+
+## The command behind a cut
+
+Each scene comparison links to the action playing in that particular frame. The link opens both the matching ASC number and the correct companion. The camera selection remains available on returning to the scene grid.
