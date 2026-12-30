@@ -976,11 +976,11 @@ dialog #close {display:block}
 #questions .description {margin:10px 0}
 @media (max-width:1220px) {
   #topic-grid,#question-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
-  .questions-group:first-child {grid-column:span 4}
+  :is(#topic-grid,#question-grid) > .questions-group:first-child {grid-column:span 4}
 }
 @media (max-width:650px) {
   #topic-grid,#question-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .questions-group:first-child {grid-column:span 2}
+  :is(#topic-grid,#question-grid) > .questions-group:first-child {grid-column:span 2}
   .questions-field {grid-auto-rows:8px}
 }
 #procedures {--part:#4a8fbc;--waiting:#d6a652;--other:#414f60}

@@ -5083,3 +5083,7 @@ The test teaches the same title before and after changing a negative trait answe
 ## Farewell service in each ending
 
 Each of the five scripts contains one GAME75 site. Each companion now reports its service calls separately for the day before departure, departure, extension, resume, the later eve and the last day. The check matches the original addresses and expects zero, one, one, zero, zero and one call respectively before it combines alternate replies. An extra call, a missing scene or a call from another companion fails the check.
+
+## Small screen layout for controls and saved data
+
+The first actor spans a row only in the two dialogue grids that group the five companions. Controller, hold, storage, startup, adoption and menu tiles now use their own columns. The stray span used to reserve an empty column and push the right edge eight pixels into the margin on a narrow phone. The layout check covered 34 widths from 320 to 1,800 pixels.
