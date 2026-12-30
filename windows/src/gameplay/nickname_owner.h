@@ -11,6 +11,8 @@
 namespace dokodemo::recovered { class PackageView; }
 namespace dokodemo::gameplay {
 class TitleRenderer;
+// Reject malformed character pairs before the font can substitute a glyph.
+bool IsUiText(std::string_view text);
 float MeasureUiText(std::string_view text,const recovered::PackageView& font,float scale=1.f,float spacing=2.f);
 void DrawUiText(std::string_view text,int left,int y,const recovered::PackageView& font,
                 std::vector<std::uint8_t>& vram,std::size_t offset,std::array<unsigned,3> ink,

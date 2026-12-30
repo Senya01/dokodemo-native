@@ -1,4 +1,5 @@
 #include "room_vocabulary.h"
+#include "nickname_owner.h"
 #include "profile_date.h"
 #include "room_learned_word.h"
 #include "recovered/calendar_native.h"
@@ -450,14 +451,11 @@ bool CheckCardQuestion(const KscSaveValue& note) {
         const auto close=name?v.text.find('\x16',1):std::string::npos;
         Require(!name || (close!=std::string::npos && close>1 && close+1<v.text.size()),
                 "Unbalanced highlighted name");
-        for (std::size_t cursor=0;cursor<v.text.size();) {
-            if (name && (cursor==0 || cursor==close)) {++cursor;continue;}
-            recovered::Glyph glyph;
-            Require(recovered::read_glyph(reinterpret_cast<const std::uint8_t*>(v.text.data()+cursor),
-                    v.text.size()-cursor,glyph) && glyph.index>=32 && glyph.index<8224,
-                    "Invalid card question glyph");
-            cursor+=glyph.consumed;
-        }
+        const std::string_view text=v.text;
+        if (name) {
+            Require(IsUiText(text.substr(1,close-1)) && IsUiText(text.substr(close+1)),
+                    "Invalid highlighted card question");
+        } else Require(IsUiText(text),"Invalid card question glyph");
     }
     return true;
 }

@@ -83,6 +83,10 @@ void DrawText(std::string_view text, float x, int y, const recovered::PackageVie
 }
 }
 
+bool IsUiText(std::string_view text) {
+    return CountUnits(text).has_value();
+}
+
 float MeasureUiText(std::string_view text,const recovered::PackageView& font,float scale,float spacing) {
     float width=0;
     for (std::size_t i=0;i<text.size();) {

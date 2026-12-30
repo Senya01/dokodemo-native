@@ -5135,3 +5135,7 @@ Word Memo and the other full-screen lists pause the scene draw. The same clock u
 ## Declining to give a phone number
 
 A cancelled number still has a string type. A packed visiting card previously left the empty reply in its storage form. The receiver now reconstructs the same live value as a saved question. The test packs the real answer, decodes it and checks the receiving inbox without filling in a phone number.
+
+## Retaining the oldest pending question
+
+A fallback glyph let malformed text evict an older question when the inbox was full. Card questions now use the same character check as the name editor, with separate validation for a highlighted name and its suffix. The test tries five invalid byte sequences, checks the entire inbox after each and accepts the next valid note.

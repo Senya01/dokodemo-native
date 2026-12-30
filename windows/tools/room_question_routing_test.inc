@@ -120,6 +120,18 @@ void CheckQuestionRouting(const std::filesystem::path& media) {
         peer.WriteQuestionText(row,6,"old");
     }
     peer.SetCalendarMinute(26);
+    // Keep the tied oldest entries intact until a readable question arrives.
+    const auto full=freeze(peer);
+    auto damaged=single;
+    damaged.children[0].word=0x20200103u;
+    damaged.children[3]={0x50000000u,"A",{}};
+    for(const auto* raw:{"\x7f","\xa0\x40","\x82\x16","\x82\x7f","\x82\xfd"}) {
+        damaged.children[5]={0x50000000u,raw,{}};
+        bool refused=false;
+        try { peer.ReceiveCardQuestion(601,damaged); }
+        catch(const std::runtime_error&) { refused=true; }
+        Check(refused && freeze(peer)==full,"Unreadable question displaced a pending entry");
+    }
     peer.ReceiveCardQuestion(601,single);
     Check(peer.QuestionField(4,2)==0x3000001au && !peer.QuestionField(4,6) && peer.QuestionText(4,6).empty() &&
           peer.QuestionField(17,2)==0x30000003u && peer.QuestionText(17,6)=="old",
