@@ -31,6 +31,60 @@ Point Unit(Point p) {
     return p;
 }
 
+// Probe real lit surfaces independently of camera coverage. This checks
+// the Windows falloff at mesh vertices before texture and specular terms.
+void CheckSceneSevenSurfaces(const std::filesystem::path& directory,unsigned hour) {
+    using namespace dokodemo::gameplay;
+    const auto season=RoomSolarSeason(11,18);
+    OutingScene scene;
+    std::string error;
+    if (!scene.Load(directory,7,RoomPeriod(season,hour,32),error)) throw std::runtime_error(error);
+    RoomLighting rig;
+    Require(scene.PrepareFrame(season,(hour*60+32)*3600u,rig),"Missing scene 7 lighting");
+    const auto lamp=std::find_if(rig.points.begin(),rig.points.end(),
+                                [](const auto& light){return light.spot_exponent>0;});
+    Require(lamp!=rig.points.end() && lamp->color[0]>0,"Missing scene 7 beam");
+    const auto raw=ReadAsset(directory/("destination-"+std::to_string(scene.resource())+".bin"));
+    const auto size=Number(raw,8,4);
+    Require(Number(raw,0,4)==0x314d5352 && size<=raw.size()-12,"Expected destination mesh");
+    const dokodemo::model::Bytes bytes(raw.begin()+12,raw.begin()+12+size);
+    const auto dvs=dokodemo::model::parseDvs(bytes);
+    const auto floorFace=dokodemo::model::triangles(dvs.nodes.at(55).geometry).at(102);
+    Require(floorFace[0]==25 && floorFace[2]==27,"Floor edge changed");
+    const auto sample=[&](unsigned index,unsigned vertex,float expected) {
+        const auto& node=dvs.nodes.at(index);
+        const auto& g=node.geometry;
+        Matrix world{};
+        Require(g.materialIndex==(index==55 ? 77 : 40) && g.weightRecords.empty() &&
+                scene.Background().NodeWorld(index,scene.main_clips(),world),"Unexpected receiver");
+        const auto transform=[](const auto& m,const Point& v,float w) {
+            Point out{};
+            for (unsigned r=0;r<3;++r) out[r]=m[r]*v[0]+m[r+4]*v[1]+m[r+8]*v[2]+m[r+12]*w;
+            return out;
+        };
+        const auto pos=g.positions.at(vertex);
+        const auto normal=g.normals.at(vertex);
+        Point p{pos.x,pos.y,pos.z},n{float(normal[0]),float(normal[1]),float(normal[2])};
+        if (!node.optionalMatrix.empty()) {
+            p=transform(node.optionalMatrix,p,1);
+            n=transform(node.optionalMatrix,n,0);
+        }
+        const auto delta=Sub(lamp->position,transform(world,p,1));
+        const auto l=Unit(delta);
+        n=Unit(transform(world,n,0));
+        const auto dot=[](const Point& a,const Point& b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];};
+        const auto value=std::max(0.f,dot(n,l))*lamp->SpotFactor(l,dot(delta,delta));
+        Require(std::abs(value-expected)<.003f,"Incorrect scene 7 surface illumination");
+    };
+    // Two floor corners straddle half intensity. Vertex 13 is nearer but off axis.
+    sample(55,floorFace[0],.2699f);
+    sample(55,floorFace[2],.1569f);
+    sample(55,13,.0406f);
+    // Opposite normals near the beam centre on the same untextured prop.
+    sample(46,20,.7736f);
+    sample(46,2,0.f);
+}
+
 Matrix FaceView(const RoomMesh& mesh,const dokodemo::model::Node& node,const Sample& sample) {
     Matrix world{};
     Require(mesh.NodeWorld(sample.node,{},world),"Missing material transform");
@@ -217,6 +271,7 @@ int CheckRoomEmission(const std::filesystem::path& game) {
         {"bg_room",6,4,4,0,false},
         {"gift-78",1,1,0,0,true,false},
     };
+    for (unsigned hour:{2u,11u,17u}) CheckSceneSevenSurfaces(game/"assets/game/post-profile",hour);
     std::set<std::string> gifts;
     unsigned emitters=0,background=0,controls=0;
     for (const auto& sample:samples) {

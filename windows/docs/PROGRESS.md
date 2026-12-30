@@ -4719,3 +4719,7 @@ The point and spot setters at 8EBBC and 8ED30 use the reciprocal of the range or
 ## Direction and width of authored beams
 
 The test obtains the axis from the scene transforms independently of the shader and uses the stored full angle to test half power. It covers the two television beams and four destination beams.
+
+## Floor and prop lighting at the food stall
+
+Five authored vertices in each scene 7 variant include both sides of the half intensity angle and a back facing control. The check compares illumination before material and texture application.
