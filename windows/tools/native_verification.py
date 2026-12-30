@@ -2606,6 +2606,43 @@ def read_walk_speech(actor, found, cameras):
     return fields
 
 
+DIALOGUE_FIELDS = ("walks", "overlap", "hidden", "clipped", "edges", "pan", "lift")
+DIALOGUE_TRACES = {
+    "Toro": "f1111230019474b1ac036fa6907f23f636cbe862008724f53347069ddb8c5ea0",
+    "Robo": "f1f61a0088997ed0ad3524e1250357365d27355ada031cb3c13a54a25f799a36",
+    "Usagi": "42adcc416656f0e67674b51e1527a0e86cf66cb11dfc92f5c9c6303463e98528",
+    "Inu": "a5b0d8338a4115cdb61179f9f0cb702004134cf916bf55eec4b462640d402b84",
+    "Kaeru": "59d88bf3da29bdd56a4e0df520a901115e7c0f4e38bed96f85797f9f3668df5e",
+}
+
+
+def pack_dialogue(motion, lines):
+    require(len(motion) == len(lines) == 20, "Incomplete dialogue views")
+    fields = {}
+    for scene, row in enumerate(lines):
+        require(len(row) == len(DIALOGUE_FIELDS)+1 and row[0] == scene and
+                all(type(v) is int and v >= 0 for v in row), "Unexpected dialogue view")
+        _, walks, overlap, hidden, clipped, edges, pan, lift = row
+        require(0 < walks == motion[scene]["walks"] and overlap <= walks and
+                overlap <= hidden <= 480*272*overlap and clipped <= walks and
+                clipped <= edges <= 2*(480+272-2)*clipped and pan <= walks and lift <= walks,
+                "Invalid dialogue visibility measurements")
+        for field, value in zip(DIALOGUE_FIELDS, row[1:], strict=True):
+            fields[f"dialogue_{scene}_{field}"] = value
+    return fields
+
+
+def read_dialogue(actor, found, cameras):
+    rows = []
+    for scene, camera in enumerate(cameras):
+        data = {field: found.get(f"dialogue_{scene}_{field}") for field in DIALOGUE_FIELDS}
+        rows.append((scene, *data.values()))
+        camera["dialogue"] = data
+    fields = pack_dialogue([c["sequence"] for c in cameras], rows)
+    require(digest(rows) == DIALOGUE_TRACES[actor], f"Changed {actor} dialogue pose measurements")
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2676,6 +2713,9 @@ def activity_tables(tests, *, current=True):
         if current or any(k.startswith("speech_") for k in found):
             require(cameras and all("sequence" in c for c in cameras), "Speech needs continuous walks")
             fields.update(read_walk_speech(actor, found, cameras))
+        if current or any(k.startswith("dialogue_") for k in found):
+            require(cameras and all("sequence" in c for c in cameras), "Dialogue needs continuous walks")
+            fields.update(read_dialogue(actor, found, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

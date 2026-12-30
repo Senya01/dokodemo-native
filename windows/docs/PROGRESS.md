@@ -4373,3 +4373,7 @@ Seven headless journeys from the same test inputs produced matching message addr
 The five scene jobs hold one ready pose per distinct action. Each case takes 32 steps into dialogue and 28 steps back to wide, keeping the script-owned camera coordinates, field of view, interpolation and mode intact. The test checks the added camera movement on the actor plane, switches to a paired shot in a separate copy and checks for residual offsets after the return.
 
 Across 5,927 poses the earlier Windows projection had 1,093 overlaps covering 210,256 actor pixels. Four poses put a total of 72 actor pixels on the edge. The current projection cleared both checks. The test draws the actor and an empty four-line panel with its tail as separate layers. Eight additional full room comparisons included background objects and lighting. These held poses are separate from the live introductions.
+
+## Validate each dialogue view
+
+Each of the 100 views records the number of activities, earlier overlaps and edge contacts, their pixel counts and the number of horizontal and vertical camera adjustments. The reader checks the scene order and requires the walk count to match the same actor's movement test. It checks all fields against a digest for that actor. Missing data stays unmeasured on an older report. Five omitted sets and 700 individual counter changes were rejected on the measured inputs.

@@ -1293,6 +1293,26 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack_greetings({}, greeting_lines(lines))
 
+    def test_dialogue_views(self):
+        from native_verification import pack_dialogue
+        from record_native_run import dialogue_lines
+
+        motion = [{"walks": 3} for _ in range(20)]
+        rows = [f"Walk dialogue {scene} 3 2 110 1 4 3 1" for scene in range(20)]
+        samples = dialogue_lines(["Walk speech 3 follow", *rows])
+        fields = pack_dialogue(motion, samples)
+        self.assertEqual(len(fields), 20 * 7)
+        self.assertEqual(fields["dialogue_8_hidden"], 110)
+        self.assertEqual(fields["dialogue_19_edges"], 4)
+        for bad in (samples[1:], samples + samples[:1], samples[::-1]):
+            with self.assertRaises(ValueError):
+                pack_dialogue(motion, bad)
+        for i, value in enumerate((False, 4, 4, 1, 4, 1501, 4, -1)):
+            row = list(samples[0])
+            row[i] = value
+            with self.subTest(field=i), self.assertRaises(ValueError):
+                pack_dialogue(motion, [tuple(row), *samples[1:]])
+
     def test_speakers_in_motion(self):
         from native_verification import pack_walk_speech
         from record_native_run import speech_lines

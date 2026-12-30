@@ -24,7 +24,7 @@ from native_verification import (
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     pack_activity_moods, activity_mood_summary,
-    pack_activity_cameras, activity_camera_summary, pack_activity_framing, pack_greetings, pack_pose_checks, pack_walk_sides, pack_side_replays, pack_walk_speech, SEQUENCE_FIELDS,
+    pack_activity_cameras, activity_camera_summary, pack_activity_framing, pack_greetings, pack_pose_checks, pack_walk_sides, pack_side_replays, pack_walk_speech, pack_dialogue, SEQUENCE_FIELDS,
     TORO_TRAIT_QUESTIONS, CALENDAR_INPUTS, CALENDAR_SELECTORS, calendar_words, selector_counters, trait_expiry,
     ROOT, REVISION, ROUTE_PROFILES, check_plan, digest, file_hash, load_json, route_observations, route_tests,
     ASC_ALPHABET, ASC_ENTRIES, ASC_EXECUTION, contact_lessons, follow_up_lessons, ordinary_counts, word_counts,
@@ -1707,6 +1707,10 @@ def activity_routes(entries, lines, actor):
     return routes
 
 
+def dialogue_lines(lines):
+    return [tuple(map(int, line.split()[2:])) for line in lines if line.startswith("Walk dialogue ")]
+
+
 def speech_lines(lines):
     pairs = []
     for line in lines:
@@ -1884,6 +1888,7 @@ def activity_details(name, output, summary):
     record.update(pack_walk_sides(motion, side_lines(lines)))
     record.update(pack_side_replays(record, replay_lines(lines)))
     record.update(pack_walk_speech(motion, speech_lines(lines)))
+    record.update(pack_dialogue(motion, dialogue_lines(lines)))
     activity_tables({name: {"state": "passed", "observations": record}})
     return record
 
