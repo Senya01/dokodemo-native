@@ -17,6 +17,7 @@ unsigned Minute(int y,int m,int d) {
 unsigned Version() { return 0x30000000u|Minute(2004,11,16); }
 
 struct Live {
+    AcceptedProfile profile{};
     RoomTalkState talk;
     RoomInventory inventory;
     RoomSceneRows scene;
@@ -28,7 +29,7 @@ struct Live {
         ProfileText nickname,player,phone;
         Require(nickname.Assign("POKO") && player.Assign("AKI") && phone.Assign("123"),
                 "Invalid save field profile");
-        const auto profile=AdoptProfile(actor,nickname,player,2,1980,2,29,1,phone,{0,0,0,0,18,11,2026});
+        profile=AdoptProfile(actor,nickname,player,2,1980,2,29,1,phone,{0,0,0,0,18,11,2026});
         std::string error;
         if (!talk.Load(media,profile,error) || !inventory.Load(assets,error) ||
             !topics.Load(media,profile.packed_birthday,error,RoomTopicTable::Actor(actor)) ||

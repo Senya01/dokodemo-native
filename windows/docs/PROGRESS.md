@@ -5039,3 +5039,7 @@ After switching from Toro to Robo, the occupied room can open both Memories and 
 ## Entering a phone number
 
 The last character of a full phone number could sit outside the field on the first editable frame. The Windows editor now keeps the tail visible even during rapid input, and resets excess scrolling on deletion. The test compares the 128 by 16 pixel field with the actual font after entering 13 characters, deleting six, and reopening the full number. It also checks the length limit and the confirmed text.
+
+## An outing at midnight
+
+Close the travel menu on the last update of a day. Whether the player selects the trip or cancels it, the visit on day 13 takes priority. The input manager enters its action state in three updates. A single Circle on its first eligible poll must produce one confirmation on the next update. Four questions, the guest’s departure and the first Right in the room complete each check.

@@ -1,3 +1,113 @@
+// Build the day-12 profile in memory. All movement, menu closure, day-13
+// registration and the invitation run through ordinary PostProfile updates.
+int CheckMidnightTravel(const std::filesystem::path& game) {
+    using namespace dokodemo::gameplay;
+    constexpr unsigned right=0x20,down=0x40,circle=0x2000,back=0x4000;
+    auto source=std::make_unique<room_save_field_checks::Live>(game,0);
+    const auto first=room_save_field_checks::Minute(2026,11,18);
+    source->topics.StartActorScript(first);
+    source->topics.FinishIntroduction(first);
+    auto flags=source->talk.ProgressFlagWords();
+    flags[0].word|=1u; // Completed introduction, no scheduled visit yet.
+    source->talk.RestoreContactHistory(source->talk.ContactHistoryTables(),flags);
+    for (unsigned i=0;i<12;++i) {
+        const auto date=first+1440u*i;
+        Require(source->day.RegisterDay(date),"Missing day before travel");
+        if (i) source->topics.ResetMessageDay(date);
+    }
+    auto profile=std::make_unique<RetailUtilityContents>();
+    profile->profile.Adopt(source->profile);
+    profile->actor=RoomSaveOwners::Export(source->talk,source->scene,source->day,
+                                         source->inventory,source->topics).ToActorGraph();
+    source.reset();
+
+    for (const unsigned close : {circle,back}) {
+        const ResumeDayRoom::Calendar start{0,0,59,23,29,11,2026};
+        ResumeDayRoom run(game,*profile,start);
+        run.Start(12,12);
+        run.Until([&]{return run.room.room_controller_free() && run.room.activity_snapshot().remaining_ticks>=30;},
+                  "No day-12 pause before travel",6000);
+        const auto activity=run.room.activity_snapshot().serial;
+        const auto serial=run.room.conversation_snapshot().serial;
+        run.Step(right);
+        run.Rest(10);
+        run.Step(down);
+        Require(run.room.teaching_snapshot().menu_cursor==1,"No home outing row");
+        run.Until([&]{return run.room.activity_snapshot().remaining_ticks==11;},"Missed close window",60);
+        // One edge, then ten closing updates. The last update also ends
+        // the actor's pause, before the manager polls the closed menu.
+        run.Step(close);
+        run.Rest(9);
+        Require(run.room.teaching_snapshot().menu_open && run.room.activity_snapshot().remaining_ticks==1,
+                "Menu and room pause did not reach their last update together");
+        run.calendar={0,0,0,0,30,11,2026};
+        run.Step();
+        const auto menu=run.room.teaching_snapshot();
+        Require(!menu.menu_open && menu.menu_result==(close==circle ? 2 : -1) &&
+                !run.room.activity_snapshot().remaining_ticks && !run.clears && !run.scheduled,
+                "Midnight did not fall on the travel result poll");
+
+        unsigned input=0,shown=0,hidden=0,offers=0,press=0,confirms=0,choices=0,returns=0;
+        bool dialogue=false;
+        for (unsigned tick=0;tick<6000 && !returns;++tick) {
+            const auto held=std::exchange(input,0u);
+            run.Step(held);
+            const auto view=run.room.conversation_snapshot();
+            if (view.message_revealed && !view.displayed_lines.empty()) dialogue=true;
+            Require(run.clears==1 && run.scheduled==1 && view.serial==serial && !view.running && !view.boundary_pc &&
+                    run.room.activity_snapshot().serial==activity && !run.destination,
+                    "Travel or an ambient contact displaced the day-13 visit");
+            for (const auto& effect:run.room.requested_effects()) {
+                if (!choices && effect.bank==5 && !effect.group && effect.sequence==4 && effect.scaled && effect.volume==128) {
+                    Require(press && run.frames==press+1,"Confirmation missed the first posted Circle");
+                    ++confirms;
+                }
+            }
+            for (const auto& event:run.room.departure_events()) {
+                const std::string_view name=event.name;
+                if (name=="scheduled-room-event" || name=="scheduled-room-return") {
+                    Require(event.values.at(0).second==2 && event.values.at(1).second==13,
+                            "Incorrect day or scheduled callback");
+                    if (name=="scheduled-room-return") ++returns;
+                } else if (name=="scheduled-navigation") {
+                    ++(event.values.at(0).second ? shown : hidden);
+                } else if (name=="scheduled-actor-command" && event.values.at(0).second==79 && !hidden) {
+                    ++offers;
+                } else if (name=="scheduled-room-choice") {
+                    Require(!held && confirms==1 && view.option_count==2,"Unexpected visit question");
+                    ++choices;
+                    input=circle;
+                }
+            }
+            Require(run.room.activity_snapshot().secondary_loaded==(returns==0),"Incorrect visitor lifetime");
+            if (!returns) Require(!run.room.room_controller_free(),"Menu released the visit's input");
+            // The visit opens on tick 0. The first three gate polls enter
+            // await_request, begin_action and action. Queue one fresh Circle
+            // for tick 3, the first poll that can post (12,5) to tick 4.
+            if (tick<=2)
+                Require(shown==1 && offers==1 && !hidden && !view.message_pc && !held,
+                        "Invitation missing during the scheduled input handoff");
+            if (tick==2) {
+                press=run.frames+1;
+                input=circle;
+            }
+            if (press && run.frames==press+1) Require(confirms==1,"Visit ignored the first eligible Circle");
+        }
+        Require(dialogue && shown==1 && hidden==1 && offers==1 && confirms==1 && choices==4 && returns==1,
+                "Incomplete day-13 travel interruption");
+        run.Until([&]{return run.room.room_controller_free();},"Visit retained input after return",55);
+        Require(run.room.activity_snapshot().serial==activity && !run.room.activity_snapshot().secondary_loaded,
+                "Visitor or activity crossed the cleanup wait");
+        run.Step(right);
+        Require(run.room.teaching_snapshot().menu_open && run.room.teaching_snapshot().menu_cursor==0 &&
+                !run.saves && run.clears==1 && run.scheduled==1 && !run.destination,
+                "The first free Right failed or replayed travel");
+        std::cout << "Day 13 after " << (close==circle ? "outing" : "cancel") << " at " << press
+                  << " confirmations " << confirms << " answers " << choices << " returns " << returns << '\n';
+    }
+    return 0;
+}
+
 // Cross midnight after Circle has admitted an ordinary action, before its
 // topic is selected. Only the day-12 variant advances the stay in memory.
 int CheckMidnightContact(const std::filesystem::path& game, const std::filesystem::path& slot,
@@ -11,6 +121,7 @@ int CheckMidnightContact(const std::filesystem::path& game, const std::filesyste
     const auto donor=ReadRetailSlot(slot);
     auto saved=DecodeRetailUtilityRequest(donor,RetailSaveProfile{});
     const auto actor=saved.profile.ReadProfile().actor;
+    if(actor==0 && previous_day==12) CheckMidnightTravel(game);
     auto before=RoomSaveOwners::FromActorGraph(saved.actor);
     const auto flags=before.progress_flags[0].children.at(0).word;
     const auto midnight=before.day_words[1].children.at(0).word+1440u;
