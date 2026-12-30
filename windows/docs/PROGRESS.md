@@ -4587,3 +4587,7 @@ Eight replies reach the comparison and write their note. The other two take an e
 ## A topic with no remaining positive words
 
 Each of the 30 protected matches can receive a different opinion in an ordinary lesson. With one positive match left Toro uses it. After the last change a new conversation reaches the empty lookup and retries. The test uses the teaching handler and the original dictionary entries. It does not delete a starting word or write the rating field directly.
+
+## Fallback words after the last preferred match
+
+The preference tests change 12 opinions for Toro and three for Robo. Each checks the last preferred word, then draws every eligible fallback after the last change. The two primary groups still contain 17 and three words respectively. This is separate from the empty primary lookup for Toro topic 914.

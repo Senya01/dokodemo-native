@@ -25,6 +25,65 @@ void InuPartner(const gameplay::RoomTalkState& original,const gameplay::ColdRoom
     std::cout<<"Inu partner names asked "<<asked<<" retried "<<skipped<<'\n';
 }
 
+// These two topics prefer positive words but accept others in the
+// same class. Repeat the original spellings until the preference is empty.
+void StartingPreference(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                        const recovered::PackageView& font,unsigned species,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& body=state->body;
+    auto& words=talk.vocabulary();
+    const unsigned primary=species?0x8bbf:0x4fc2, extra=species?0x8bc5:0x4fc8;
+    const unsigned topic=species?0x41a4a:0x22f6e, draw=species?0x41a5b:0x22f7f;
+    Check(PlaceRank(talk,topic)==(species?186u:938u),"Wrong starting preference topic");
+    words.BeginConversation();
+    if(!species) {
+        // The cold saying lookup can leave secondary marks in field 17.
+        // A successful ordinary draw clears them before the comparison.
+        Paths path{Draws::zero,false,false};
+        Counts warm;
+        RunPath(talk,body,font,0,talk.fallback_list().CandidateCount(),914,0x254d0,
+                path,{0},warm,nullptr,state.get());
+        Check(warm.direct==1,"Missing first ordinary draw before the rating comparison");
+    }
+    words.BeginConversation();
+    std::vector<unsigned> all,preferred;
+    for(unsigned row=1;row<=162;++row) if(words.MatchesPredicate(row,primary)) {
+        Check((words.FieldInt(row,0)&0x10) && !words.FieldInt(row,17),"Unexpected starting word marks");
+        all.push_back(row);
+        if(words.MatchesPredicate(row,extra)) preferred.push_back(row);
+    }
+    Check(all.size()==(species?3u:17u) && preferred.size()==(species?3u:12u),
+          "Wrong starting word groups");
+    const auto rank=PlaceRank(talk,topic);
+    const auto visit=[&](unsigned bound,unsigned pick,unsigned row) {
+        TopicProbe probe;
+        probe.draws[draw]={bound,pick,0,talk_sweep::Kind::lookup};
+        timed_question::Visit(talk,body,font,species,rank,topic,false,
+                              species?Answers{0,0}:Answers{0},probe,seen);
+        const unsigned line=species?0x41af7:0x22fa5;
+        const auto& uses=probe.operands.at(line);
+        Check(probe.draws.at(draw).used==1 && !uses.empty() && uses.front().row==int(row) &&
+              uses.front().field==1 && uses.front().local==1,
+              "The lookup or the displayed word ignored the rating");
+        probe.Expect(line,std::string(words.FieldText(row,1)));
+    };
+    const Answers fourth{3};
+    for(unsigned row:preferred) {
+        if(row==preferred.back()) visit(1,0,row);
+        const std::string spelling(words.FieldText(row,1)),reading(words.FieldText(row,2));
+        capacity_test::Lesson(talk,body,font,0,row,false,0,&fourth,reading,spelling,nullptr,true);
+    }
+    words.BeginConversation();
+    Check(words.CountMatches(primary)==all.size(),"The primary list lost a starting word");
+    for(unsigned i=0;i<all.size();++i) {
+        Check(!words.MatchesPredicate(all[i],extra),"A positive starting word remained");
+        visit(unsigned(all.size()),i,all[i]);
+    }
+    std::cout<<"Starting preference actor "<<species<<" opinions "<<preferred.size()
+             <<" final 1 fallback "<<all.size()<<'\n';
+}
+
 // The action has to be familiar and carry the second positive trait.
 // Kaeru uses a fallback for the person, even with an unrelated name.
 void KaeruHome(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,

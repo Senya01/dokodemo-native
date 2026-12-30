@@ -1894,6 +1894,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         }
         CheckLessonChoices(base,base_actor,font,species,nullptr,nullptr,nullptr,&seen);
         CheckRepeatedTrait(base,base_actor,font,species);
+        if(species<2) known_word::StartingPreference(base,base_actor,font,species,seen);
         if(species==1) {
             CheckRoboRepeat(base,base_actor,font,seen);
             CheckRoboSeries(base,base_actor,font,seen);

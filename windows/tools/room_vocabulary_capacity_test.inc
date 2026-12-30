@@ -18,7 +18,8 @@ std::string Word(unsigned index) {
 unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
             const recovered::PackageView& font,unsigned index,unsigned expected,bool cancel=false,
             unsigned category=0,const Answers* path=nullptr,const std::string& kana={},
-            const std::string& converted={},TopicProbe* probe=nullptr) {
+            const std::string& converted={},TopicProbe* probe=nullptr,bool starting_opinion=false) {
+    const auto serial=talk.learned_word_serial();
     const auto reading=kana.empty()?Word(index):kana;
     const auto name=converted.empty()?(kana.empty()?std::string("\x96\xbc")+reading.substr(2):kana):converted;
     Check(talk.BeginTeaching(),"Could not start the next lesson");
@@ -46,7 +47,7 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
         if(!talk.answer_visible()) answered=false;
         unsigned buttons=0;
         if(talk.answer_interactive() && !answered && !previous) {
-            if(!questions) Check(talk.answer_options().size()==19,"No lesson menu");
+            if(!questions) Check(talk.answer_options().size()==(starting_opinion?5u:19u),"Wrong lesson menu");
             const auto option=path && questions<path->size() ? path->at(questions) :
                               questions ? 0u : category ? category-1 : 16u;
             Check(option<talk.answer_options().size(),"The learned subtype offered different answers");
@@ -74,6 +75,12 @@ unsigned Lesson(gameplay::RoomTalkState& talk,gameplay::ColdRoomActor& body,
     }
     const auto id=talk.learned_word_row();
     const auto& v=talk.vocabulary();
+    if(starting_opinion) {
+        Check(expected && expected<=162 && questions==1 && talk.learned_word_serial()==serial &&
+              v.FindWritten(name)==int(expected) && v.FieldText(expected,2)==reading &&
+              v.FieldInt(expected,12)==0x108 && !v.HasField(163,0),"Wrong repeat rating on a starting word");
+        return questions;
+    }
     Check(questions && id && *id==expected && v.FieldText(*id,1)==name &&
           v.FieldText(*id,2)==reading,"Missing capacity word or return");
     if(path) Check(questions>=path->size(),"Not all subtype answers were accepted");
