@@ -4583,3 +4583,7 @@ The selector test reaches draw 599 through the existing first-day history driver
 ## Ten replies to the title question
 
 Eight replies reach the comparison and write their note. The other two take an early return. The test checks the actual word and label in the note, cancellation in the editor and declining the offer. Editor output is provided directly. The early returns do not count as taking the other direction of the later comparison.
+
+## A topic with no remaining positive words
+
+Each of the 30 protected matches can receive a different opinion in an ordinary lesson. With one positive match left Toro uses it. After the last change a new conversation reaches the empty lookup and retries. The test uses the teaching handler and the original dictionary entries. It does not delete a starting word or write the rating field directly.

@@ -240,6 +240,75 @@ void ToroRomance(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Toro romance spellings declined "<<declined<<" answered "<<accepted<<'\n';
 }
+// CT529B requires a positive rating on a matching word. A free lesson
+// with its original spelling reaches the five-way opinion question.
+// Keep the spelling and reading from the local dictionary throughout.
+void ToroStartingRatings(const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                         const recovered::PackageView& font,ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    auto& talk=state->talk;
+    auto& body=state->body;
+    auto& words=talk.vocabulary();
+    const auto serial=talk.learned_word_serial();
+    constexpr unsigned filter=0x529b,rank=914,topic=0x254d0;
+    words.BeginConversation();
+    Check(words.CountMatches(filter)==30,"Unexpected number of positive starting words");
+    unsigned changed=0;
+    for(unsigned row=1;row<=162;++row) {
+        if(!words.MatchesPredicate(row,filter)) continue;
+        const std::string spelling(words.FieldText(row,1)),reading(words.FieldText(row,2));
+        Check(words.FindWritten(spelling)==int(row) && !reading.empty() &&
+              (words.FieldInt(row,0)&0x10) && words.FieldInt(row,12)==2,"Wrong starting word");
+        if(changed==29) {
+            // Control on a copy. The last matching word must be spoken twice.
+            TopicProbe last;
+            timed_question::Visit(talk,body,font,0,rank,topic,false,{0},last,seen);
+            last.Expect(0x2552b,spelling);
+            last.Expect(0x25593,spelling);
+        }
+        Check(talk.BeginTeaching(),"Could not repeat a starting word");
+        unsigned previous=0,editors=0,answers=0;
+        for(unsigned tick=0;tick<20000 && !talk.finished();++tick) {
+            if(!body.Advance()) throw std::runtime_error(body.error());
+            if(auto bound=talk.random_requested()) {
+                Check(*bound>0,"Empty starting word draw");
+                talk.SupplyRandom(0);
+            }
+            if(talk.word_entry_requested()) {
+                Check(++editors==1,"Unexpected second starting word editor");
+                talk.FinishWordEntry(spelling,reading);
+            }
+            unsigned button=0;
+            if(talk.answer_interactive() && !previous) {
+                Check(!answers && talk.answer_options().size()==5,"Missing starting word rating");
+                button=talk.answer_cursor()==3 ? 0x2000u : 0x40u;
+                answers+=button==0x2000;
+            }
+            talk.Step(button,true,body.command_ready(),&font);
+            previous=button;
+            if(!talk.error().empty()) throw std::runtime_error(talk.error());
+            if(auto pc=talk.ordinary_frontier()) throw std::runtime_error("Starting word frontier "+std::to_string(*pc));
+            if(button==0x2000) Check(talk.last_answer()==4,"Wrong starting word answer");
+            if(auto cmd=talk.actor_command()) Check(body.Request(*cmd),"Unsupported starting word motion");
+            body.SetMood(talk.mood());
+        }
+        ++changed;
+        Check(talk.finished() && talk.ordinary_source_return() && editors==1 && answers==1 &&
+              talk.learned_word_serial()==serial && !words.HasField(163,0) &&
+              words.FieldText(row,1)==spelling && words.FieldText(row,2)==reading &&
+              words.FieldInt(row,12)==0x108 && !words.MatchesPredicate(row,filter) &&
+              words.CountMatches(filter)==30-changed,"The rating did not remove exactly one word");
+    }
+    words.BeginConversation();
+    Check(changed==30 && !words.CountMatches(filter),"A repeat mark hid a positive word");
+    TopicProbe retry;
+    timed_question::Visit(talk,body,font,0,rank,topic,true,{},retry,seen);
+    // RecordProgram stores opcode + 1 and two direction bits starting at bit 9.
+    Check(!retry.messages.count(0x25510) && seen.sites.at(0x254f2)==0x612 &&
+          seen.sites.at(0x254f8)==0x32,"Missing both lookup outcomes or the refusal return");
+    std::cout<<"Toro starting ratings "<<changed<<" rank "<<rank<<" last 1 retry 1\n";
+}
+
 // Ask one question until its own answers exclude every matching word.
 // Only the unmodified dispatcher advances the list of the last 100 topics.
 struct TraitQuestion {
