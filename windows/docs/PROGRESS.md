@@ -4259,3 +4259,7 @@ Two additional controlled visits in game-out-and-back reach Toro near the viewer
 ## What the two returns verify
 
 Scene 4 uses background 43. The camera reports heights 535 and 858 on the way into and out of follow mode. Scene 10 uses background 61, with heights 563 and 942. These are the integer readings on the two switch updates. Each visit needs its own model, command, activity serial, switch frame and later activity at home. No extra visit is added to the main destination count.
+
+## The full pose view
+
+Under Camera limits by scene, choose Full pose. The grid compares two Windows projections of the same pose. Gold marks the views where the previous camera cut off visible pixels at the top or bottom. Pick a square to see both views of that actor, the activity number and the measured pixel rows. The sample is the closest measured pose for each pair. A green square applies to that sample only.

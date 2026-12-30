@@ -515,6 +515,19 @@ dialog #close {display:block}
 #track-compare i {display:block;height:5px;background:var(--line)}
 #track-compare i b {display:block;height:100%;background:var(--blue)}
 #track-compare .active {color:var(--blue);font-weight:bold}
+#track-compare[hidden],#track-poses[hidden] {display:none}
+#track-poses {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px 24px;margin-top:12px}
+.pose-extent {display:flex;align-items:center;gap:12px;line-height:1.55}
+.pose-extent span,.pose-extent small {display:block}
+.pose-extent span {font:12px/1.7 var(--mono)}
+.pose-extent small {color:var(--muted)}
+.pose-extent.chosen strong {color:var(--blue)}
+.pose-bars {position:relative;width:64px;flex:none;height:120px;background:#0d141c}
+.pose-bars i {position:absolute;width:18px}
+.pose-bars .screen {inset-inline:0;width:100%;border-block:1px solid #8da3b7;background:#1a2939}
+.pose-bars .crop {left:12px;background:#efbe60}
+.pose-bars .uncut {left:12px;background:#7b8998}
+.pose-bars .fitted {right:12px;background:#39b873}
 #greeting-cells button:hover,#greeting-cells button:focus-visible {outline:2px solid white;outline-offset:1px;z-index:1}
 #track-inspector:has(#greeting-panel:not([hidden])) #track-details {grid-template-columns:minmax(0,1fr)}
 #track-inspector:has(#greeting-panel:not([hidden])) .question-actions {grid-row:1;justify-content:flex-start}
@@ -1180,6 +1193,7 @@ dialog #close {display:block}
           <strong id="track-name"></strong>
           <p id="track-range"></p>
           <div id="track-compare"></div>
+          <div id="track-poses" hidden></div>
           <div id="track-frames" hidden></div>
         </div>
         <div class="question-actions">
@@ -2580,6 +2594,45 @@ dialog #close {display:block}
       $("#track-measure-label").hidden=!ready;
       const isFraming=()=>ready && measure.value==="framing";
       const corrections={none:"Unchanged",shift:"Framed",off:"Origin outside"};
+      const poses=$("#track-poses");
+      const measured=ready && actorNames.every(actor=>v.activities[actor].cameras.every(
+        r=>r.poses?.wide && r.poses.follow && r.sequence));
+      const isPose=()=>measured && measure.value==="height";
+      const heightKey={none:"Already inside",east:"Needed framing"};
+      if(measured) measure.add(new Option("Full pose","height"));
+      function showPoses(row,actor,scene) {
+        poses.replaceChildren();
+        poses.hidden=!isPose();
+        if(poses.hidden) return;
+        const {wide,follow}=row.poses;
+        $("#track-name").textContent=actor+" · "+locationName(scene)+" · ASC "+wide.command;
+        $("#track-range").textContent="Nearest pose at Y "+fmt(wide.depth)+" · Update "+fmt(wide.tick+1);
+        const first=Math.min(0,wide.old_first,follow.old_first);
+        const height=Math.max(320,wide.old_last+1,follow.old_last+1)-first;
+        for(const [lens,label] of byView) {
+          const metric=row.poses[lens], group=el("div",undefined,"pose-extent");
+          group.classList.toggle("chosen",lens===view.value);
+          const bars=el("div",undefined,"pose-bars");
+          bars.setAttribute("aria-hidden","true");
+          const band=(name,a,b)=>{
+            const box=el("i",undefined,name);
+            box.style.top=100*(a-first)/height+"%";
+            box.style.height=100*(b-a+1)/height+"%";
+            bars.append(box);
+          };
+          band("screen",0,271);
+          band(metric.outside?"crop":"uncut",metric.old_first,metric.old_last);
+          band("fitted",metric.first,metric.last);
+          const details=el("div");
+          const extent=(a,b)=>a+"–"+b;
+          details.append(el("strong",label),
+            el("span","Before "+extent(metric.old_first,metric.old_last)),
+            el("span","After "+extent(metric.first,metric.last)),
+            el("small",metric.outside?fmt(metric.outside)+" px outside before":"Inside both times"));
+          group.append(bars,details);
+          poses.append(group);
+        }
+      }
       function showFrames(row,actor,scene) {
         frames.replaceChildren();
         const sample=row.framing;
@@ -2668,6 +2721,9 @@ dialog #close {display:block}
         if(!highlight && jumps.length) jumps[0].cell.tabIndex=0;
         const chart=$("#track-compare");
         chart.replaceChildren();
+        chart.hidden=isPose();
+        showPoses(row,actor,scene);
+        if(chart.hidden) return;
         for(const [which,label] of [["wide","Wide"],["follow","Follow"]]) {
           const [west,east]=limits(row,which==="follow");
           const moved=isFraming()?row.framing[which+"_moves"]:west+east;
@@ -2748,7 +2804,7 @@ dialog #close {display:block}
         $("#greeting-count").textContent=jumps.length+" clear views";
       }
       function paint(next=picked) {
-        const adjust=isFraming(), legendText=adjust?corrections:edges;
+        const adjust=isFraming(), height=isPose(), legendText=height?heightKey:adjust?corrections:edges;
         $("#greeting-panel").hidden=!adjust || !jumps.length;
         const counts={none:0,west:0,east:0,both:0,shift:0,off:0};
         $("#track-guide").textContent=adjust?
@@ -2757,9 +2813,25 @@ dialog #close {display:block}
         $("#track-note").textContent=adjust?
           "Bars show the share of updates with a framing adjustment. The endpoint diagrams compare scene renders with and without the actor at one pose per view. The pixel check covers two destinations.":guides[1];
         walks.hidden=!adjust;
+        if(height) {
+          $("#track-guide").textContent="Each square compares the same pose at the closest point of a walk. Gold marks a view where the earlier Windows view cropped the actor.";
+          $("#track-key").setAttribute("aria-label","Vertical extent");
+          $("#track-note").textContent="Bars show the first and last occupied rows. The left bar shows the earlier projection. The green bar shows the fitted pose. The two lines mark the screen from row 0 to 271. These measurements exclude the background.";
+        }
         const follow=view.value==="follow";
         let outside=0,updates=0;
         for(const {row,actor,scene,button} of choices) {
+          if(height) {
+            const pose=row.poses[view.value];
+            const edge=pose.outside?"east":"none";
+            counts[edge]++;
+            outside+=pose.outside;
+            button.dataset.edge=edge;
+            button.title=actor+" · "+locationName(scene)+" · "+view.value+" · ASC "+pose.command+
+              " · "+fmt(pose.outside)+" px outside before · "+pose.lost+" after";
+            button.setAttribute("aria-label",button.title);
+            continue;
+          }
           const [west,east]=limits(row,follow);
           const count=adjust?row.framing[view.value+"_moves"]:west+east;
           const edge=adjust?(follow && row.framing.past_edge?"off":count?"shift":"none"):
@@ -2780,7 +2852,9 @@ dialog #close {display:block}
           span.append(dot,title+" "+counts[edge]);
           legend.append(span);
         }
-        $("#track-count").textContent=fmt(outside)+" of "+fmt(updates)+(adjust?" updates adjusted":" updates beyond a limit");
+        $("#track-count").textContent=height?
+          counts.east+" corrected views · "+fmt(outside)+" px outside before":
+          fmt(outside)+" of "+fmt(updates)+(adjust?" updates adjusted":" updates beyond a limit");
         choose(next||choices[0]);
       }
       if(ready) {
