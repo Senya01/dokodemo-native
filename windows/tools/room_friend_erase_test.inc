@@ -36,6 +36,34 @@ void FriendMenuTests(dokodemo::gameplay::RoomVocabulary words) {
     words.WriteNumber(699,11,0);
     press(0x2000); rest(9); effects({4,10});
     press(0x40); effects({6});
+    // Stay on the same Delete row through each decline. The question must
+    // inherit both horizontal ages from the closing action list.
+    constexpr unsigned right=0x20, left=0x80, circle=0x2000, cross=0x4000;
+    struct Attempt { unsigned arrows; bool late; unsigned extra; };
+    constexpr Attempt attempts[]{{right,false,0},{right,true,0},{right|left,false,cross}};
+    const auto step=[&](unsigned buttons) { book.Step(buttons,true,nullptr); };
+    for(const auto& attempt:attempts) {
+        step(circle | (attempt.late ? 0u : attempt.arrows));
+        // Ten closing steps, one prepare step, ten opening steps.
+        for(unsigned n=0;n<21;++n) step(attempt.arrows);
+        effects({4,11,10});
+        Require(book.active_delete_choice()==0,"Delete prompt did not open on Yes");
+        if(attempt.late) {
+            step(right|cross); // Age 21. Cross does not answer a Yes/No question.
+            effects({});
+            Require(book.active_delete_choice()==0,"Right repeated before its due sample");
+        }
+        // At age 22 Right takes priority over Left and a fresh Circle.
+        step(attempt.arrows|circle|attempt.extra);
+        effects({6});
+        Require(book.active_delete_choice()==1 && !book.deletion_pending(),
+                "Held Right confirmed contact deletion instead of moving to No");
+        rest(1);
+        press(circle); rest(19); effects({4,11,10});
+        Require(book.actions_ready() && book.action_cursor()==1 && book.selected_row()==699 &&
+                !book.deletion_pending() && book.count()==99 && words.HasField(699,1),
+                "Declining deletion lost the selected friend or its Delete row");
+    }
     press(0x2000); rest(20); effects({4,11,10});
     Require(book.active_delete_choice()==0,"No active confirmation for contact 699");
     press(0x2000); effects({4,11});

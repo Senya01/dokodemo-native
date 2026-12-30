@@ -4679,3 +4679,7 @@ The same sixteen menu contexts expose 212 cursor positions, including submenu pa
 ## The open menu behind the notebook
 
 On a fresh draw, the popup clip did not supply the nested sprite references for the parent menu. The renderer now binds the open panel before applying each of the popup and closing clips. The menu matrix checks the visible panel and the close transition. Its button outcomes remain unchanged.
+
+## Directional input at a removal prompt
+
+The notebook hands the horizontal repeat samples from the closing action list to the new Yes or No prompt. The input check covers three timing and button combinations per resident, leaving the contact intact on No. It then verifies the existing deletion route.

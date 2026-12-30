@@ -167,7 +167,9 @@ void RoomFriendNotebook::HandleInput(std::uint32_t buttons,bool fade_complete,re
         } else if (action_==1 && action_count_==3 &&
                    !(vocabulary_->FieldInt(contacts_.at(selected_),11)&4)) {
             // 2B388 checks protection again before opening the question.
-            question_.Open(buttons);
+            // The action list has already sampled the final closing frame.
+            const auto& held=directions_.samples();
+            question_.Open(buttons,true,{held[2],held[3]});
             phase_=Phase::confirm_delete;
         } else phase_=Phase::list;
         return;
