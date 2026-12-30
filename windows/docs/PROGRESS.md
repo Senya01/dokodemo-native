@@ -5139,3 +5139,7 @@ A cancelled number still has a string type. A packed visiting card previously le
 ## Retaining the oldest pending question
 
 A fallback glyph let malformed text evict an older question when the inbox was full. Card questions now use the same character check as the name editor, with separate validation for a highlighted name and its suffix. The test tries five invalid byte sequences, checks the entire inbox after each and accepts the next valid note.
+
+## Inu’s penultimate-day visit
+
+An occupation lesson supplies a liked word with a known positive trait. The normal selector picks row 76. Four replies check both word sources, the final lines and the success flag. These paths cover 151 of the 154 commands in procedure 1201, and the previous early exit supplies the other three. This test begins at the scheduled selection.

@@ -616,6 +616,60 @@ void RoboContest(const gameplay::RoomTalkState& original,const gameplay::ColdRoo
     }
     std::cout<<"Robo contest returned "<<matches<<'\n';
 }
+// On day 13, a liked word with a confirmed first trait opens a choice
+// between an existing word and the one the player taught Inu.
+void InuDayThirteen(const std::filesystem::path& dir,const ReturnedVisit& state,
+                    const recovered::PackageView& font,ObservedProgram& seen) {
+    const auto& words=state.talk.vocabulary();
+    Check(words.CountMatches(0x80b5)==1 && words.MatchesPredicate(163,0x80b5),
+          "Wrong learned word for Inu on day 13");
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::inu)) throw std::runtime_error(error);
+    // Model the completed scheduled visit at the selector boundary.
+    calendar.SetStayDay(13,14,2);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(3,1,"Inu day 13 after trait lessons");
+    const auto choice=calendar.SelectPenultimateTopic(draws);
+    Check(choice.topic_pc==0x53484 && choice.selected_row==76 && choice.progress_on_success==0x200,
+          "Missing Inu's day 13 comparison");
+
+    const auto& pool=talk_sweep::ReadSpeech(state.talk).pool;
+    const auto learned=words.DisplayName(163),other=words.DisplayName(37);
+    const std::vector<std::string> first{pool.at(0xc1b7),pool.at(0xd272)};
+    const std::vector<std::string> second{other,learned,pool.at(0x9f9c)};
+    constexpr unsigned endings[]{0x535de,0x536b2,0x53709,0x53768};
+    for(unsigned i=0;i<std::size(endings);++i) {
+        auto visit=std::make_unique<gameplay::RoomTalkState>(state.talk);
+        visit->SetRoomDay(13);
+        visit->SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,12,1,12,0})));
+        const auto trace=talk_sweep::Track(*visit,true);
+        Counts totals;
+        Paths paths{Draws::zero,false,true};
+        TopicProbe probe;
+        probe.draws[0x931b]={1,0,0,talk_sweep::Kind::lookup};
+        const Answers path=i ? Answers{1,i-1} : Answers{0};
+        RunPath(std::move(*visit),state.body,font,3,0,76,0x53484,paths,path,totals,&choice,nullptr,&probe);
+        Check(totals.direct==1 && totals.accepted==path.size() && probe.draws.at(0x931b).used==1 &&
+              PromptReturns(*trace,3,1,false)==Answers{0x534e8} && probe.options.size()==path.size() &&
+              probe.options.front()==first && (!i || probe.options.back()==second) &&
+              probe.messages.count(endings[i]) &&
+              std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                  return step.site==0x537a1 && step.opcode==0x31;
+              }),"Inu missed the day 13 menu, reply or return");
+        probe.Expect(0x53516,other);
+        probe.Expect(0x53541,learned);
+        if(i==1) {
+            probe.Expect(0x5368a,words.DisplayName(21));
+            probe.Expect(0x536b2,learned);
+        } else if(i==2) {
+            probe.Expect(0x536e6,learned);
+            probe.Expect(0x53709,other);
+        }
+        RecordProgram(seen,*trace);
+    }
+}
+
 // On day 23 Inu first needs a liked occupation with its first trait confirmed.
 // The second lookup accepts either occupation, except for the one just used.
 void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkState& original,
@@ -626,7 +680,7 @@ void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkSta
     auto& words=talk.vocabulary();
     capacity_test::Lesson(talk,state->body,font,0,163,false,3);
     words.BeginConversation();
-    Check(words.MatchesPredicate(163,0x836b) && !words.CountMatches(0x8359),
+    Check(words.MatchesPredicate(163,0x836b) && !words.CountMatches(0x8359) && !words.CountMatches(0x80b5),
           "An occupation qualified before the trait lesson");
     RepeatForTraits(talk,state->body,font,3,1,1,TraitPolicy::roles,"Inu occupation traits");
     capacity_test::Lesson(talk,state->body,font,1,164,false,3);
@@ -635,6 +689,7 @@ void InuOccupations(const std::filesystem::path& dir,const gameplay::RoomTalkSta
           (words.FieldInt(163,14)&words.FieldInt(163,15)&1) &&
           words.MatchesPredicate(163,0x836b) && words.MatchesPredicate(164,0x836b) &&
           words.FieldInt(164,4)<5,"Wrong occupations for Inu's extended stay");
+    InuDayThirteen(dir,*state,font,seen);
 
     // As in CheckStayDays, model the completed visit at the selector boundary.
     talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,12,11,12,0})));
