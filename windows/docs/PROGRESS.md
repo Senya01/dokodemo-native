@@ -4149,3 +4149,7 @@ Each of the 100 scene summaries records the number of trials, movement updates, 
 ## Compare camera limits by scene
 
 The Scene activities section now shows a numbered square for each companion and scene. Switch between Wide and Follow to see which horizontal limits the actor passed. Choose a scene to see the measured positions and update counts in both views, then open the activities for that companion and scene. The panel needs complete camera measurements from all five scene tests.
+
+## Two camera grids on the README
+
+Each grid has 20 scenes per companion. A square shows whether the test ever crossed the west limit, east limit, both or neither. At least one target reached a limit in 95 of the 100 wide camera checks and 70 of the 100 follow camera checks. The update counters use the same positions and camera modes as the interactive map.

@@ -118,7 +118,8 @@ def dense_panels(svg, left, top, width, gap, grid, palette, step, kind):
         cols = columns[name]
         panel = cols*step + 2*padding
         accepted = {"cue": "BGTA", "motion": "DRTN", "activities": "RPW", "approach": "TWDCM",
-                    "mood-times": ("same", "ready", "approach", "both"), "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
+                    "mood-times": ("same", "ready", "approach", "both"),
+                    "wide-limit": "NWEB", "follow-limit": "NWEB", "rotation": "AB", "outings": "AB", "framing": "RG", "guest": "ABCDEF", "recap": "RGPS", "phrase": "ABC", "name": "ABC", "familiar": "NPCR", "species": "NUE", "repeat-words": "YN", "stories": "NRAQSDC", "imported": "DWR", "phone": "AB", "wheel": "AB", "replies": "PCAR", "souvenir": "SRD", "attention": "TWD", "posture": "WRAD", "invite": "ABCD", "recall": "DA", "guest-profile": "SQT", "calendar-words": "PBL", "interview": "SQT", "excursion": "VRB", "selector-trace": "H", "selector-answer": "AFB", "addressed": "QTDR", "calendar": "ABCD", "first-calendar": "ABCD", "household": "A", "history": "SP", "card": "PSRBL", "present": "KDLT", "letter": "ABCD", "topic": "ABG", "selection": "BCD", "endings": "FRBP", "returns": "AD", "topic-decisions": "3", "question": "ABC", "procedure": "AB", "decision": "A", "pairing": "A", "word": "A", "switch": "A", "call": "ABM"}[kind]
         reached = sum(v in accepted for v in cells)
         eligible = len(cells) - (cells.count("-") if kind == "pairing" else 0)
         svg.extend((rectangle(left, top, panel, height, "#1b242c"), text(left+padding, top+16, name, 12),
@@ -616,6 +617,26 @@ def map_svg(data: dict) -> str:
             bottom = dense_panels(svg, margin, top, width-2*margin, gap, times, palette, 5, "mood-times")
             svg.append(text(margin, bottom+10, "Counts show rows with multiple moods. Colours show which times changed. "
                             "Open a row on the map for times in updates.", 12, "#aec6db"))
+            bottom += 19
+        if all(len(bank.get("cameras", ())) == 20 for bank in rows.values()):
+            palette = {"N": ("#39b873", "Within limits"), "W": ("#7abfff", "West only"),
+                       "E": ("#efbe60", "East only"), "B": ("#ce99ec", "Both sides")}
+            for prefix, title, series in (("", "Wide", "wide-limit"), ("follow_", "Follow", "follow-limit")):
+                marks, outside, updates = {}, 0, 0
+                for actor in grid:
+                    marks[actor] = ""
+                    for sample in rows[actor]["cameras"]:
+                        west, east = sample[prefix+"west"], sample[prefix+"east"]
+                        outside += west + east
+                        updates += sample["updates"]
+                        marks[actor] += "NWEB"[bool(west) + 2*bool(east)]
+                cells = "".join(marks.values())
+                legend = [(color, f"{label}  {cells.count(kind)}") for kind, (color, label) in palette.items()]
+                label = f"{title} camera limits    {outside:,} / {updates:,} updates"
+                top = section(bottom+18, label, legend)
+                bottom = dense_panels(svg, margin, top, width-2*margin, gap, marks, palette, 16, series)
+            note = "Scenes 0–19 per companion. A colour shows which limits the actor passed. Totals count updates beyond either limit."
+            svg.append(text(margin, bottom+10, note, 12, "#aec6db"))
             bottom += 19
     if verification.get("run") and not progress["stale"]:
         from native_verification import attention_contacts
