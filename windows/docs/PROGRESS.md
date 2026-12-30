@@ -4531,3 +4531,7 @@ The paper has room for seven rows but the controls share the bottom row. Windows
 ## Read the archive slot before copying
 
 A wrap from slot 1 to 10 used to move the highlight hundreds of pixels below the list. The archive keeps the active row within the three-row view during easing. The regression copies into slot 10 and returns to slot 1 without the previous 70 idle updates between a wrap and the next action.
+
+## Discard field focus with a replacement draft
+
+Leaving replacement via Select Menu discarded the text draft but remembered the phone row. The next complete form now starts on the nickname again. The expired-slot route checks both reviews and the first Down press, which should reach the player name. The draft stays intact when returning to the same review.

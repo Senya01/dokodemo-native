@@ -50,6 +50,7 @@ void GuiTitleState::InstallPanel() {
     if (panel_ == 0) { // 30E70 clears the previous character and profile on return.
         selected_ = 0;
         replacing_slot_ = false;
+        profile_row_ = 0; // A restored full form keeps this row at confirmation.
         nickname_present_ = player_present_ = phone_present_ = false;
         gender_value_ = year_ = month_ = day_ = zodiac_ = blood_ = -1;
         list_phase_ = ListPhase::idle;

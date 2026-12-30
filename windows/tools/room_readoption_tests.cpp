@@ -182,6 +182,25 @@ int CheckReplacementSlot(const std::filesystem::path& install,const std::filesys
         tap(0x80); edit_cancel(0,2); // Back to Toro's default in this draft.
         tap(cross); choose_new();
         edit_cancel(0,4); // A new draft starts from the saved slot.
+        // A complete form keeps its row during review. Leaving via Select
+        // Menu discards that draft, including the last selected field.
+        const auto open_review=[&] {
+            tap(circle); panel(3);
+            tap(0x8000); tap(circle); panel(4);
+            Require(title.profile_present_mask()==127 && title.active_profile_row()==0,
+                    "New replacement inherited the discarded form cursor");
+            tap(right); tap(circle); wait(16); // No, review the profile.
+        };
+        open_review();
+        tap(0x10);
+        Require(title.active_profile_row()==6,"Up did not select the phone row");
+        tap(cross); panel(3);
+        tap(0x8000); tap(0x80); tap(0x80); tap(circle); panel(2);
+        tap(cross); choose_new();
+        open_review();
+        tap(down);
+        Require(title.active_profile_row()==1,"Down did not select the saved player name");
+        std::cout<<"Visible focus draft mask "<<title.profile_present_mask()<<" down "<<title.active_profile_row()<<std::endl;
         Require(ReadRetailSlot(slot)==before,"Cancelled nickname edits changed the saved game");
         draft.reset();
         WriteRetailSlot(slot,install,staged);
