@@ -2482,6 +2482,57 @@ def read_walk_sides(actor, found, cameras):
     return fields
 
 
+REPLAY_FIELDS = ("command", "tick", "old_pixels", "old_first", "old_last", "cut",
+                 "pixels", "first", "last", "outside")
+REPLAY_TRACES = {
+    "Toro": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "Robo": "86c479b49bc41074d95ad00fe081f38afdda3ed21b1cf3401317ed3df28f4358",
+    "Usagi": "a83db4d61ee83a117c09d2f79ea32b8b968651c3e80f051feafbafc4840eb664",
+    "Inu": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "Kaeru": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+}
+
+
+def pack_side_replays(found, replays):
+    cases = [(scene, name) for scene in range(20) for name in ("wide", "follow")
+             if found[f"side_{scene}_{name}_clipped"]]
+    require(len(replays) == len(cases), "Incomplete actor and background checks")
+    fields = {"side_replay_count": len(cases)}
+    for (scene, name), row in zip(cases, replays, strict=True):
+        require(row[:2] == (scene, name) and type(row[0]) is int and len(row) == 2+len(REPLAY_FIELDS)
+                and all(type(n) is int for n in row[2:]), "Unexpected side replay")
+        command, tick, old, a, b, cut, new, low, high, outside = row[2:]
+        start = -144 if a < 0 else 144
+        require(command > 0 and tick >= 0 and start < a < b < start+479 and (a < 0 or b >= 480) and
+                0 < low < high < 479 and start < low and high < start+479 and
+                0 < cut <= old and outside == 0 and 1000 < min(old, new) and max(old, new) <= 480*272,
+                "Invalid scene replay columns")
+        for field, value in zip(REPLAY_FIELDS, row[2:], strict=True):
+            fields[f"side_replay_{scene}_{name}_{field}"] = value + (144 if field == "old_first" else 0)
+    return fields
+
+
+def read_side_replays(actor, found, entries, cameras):
+    pairs = []
+    for scene, camera in enumerate(cameras):
+        commands = {c for i, c, _ in entries if i == scene}
+        for lens in ("wide", "follow"):
+            target = camera["sides"][lens]
+            if not target["clipped"]:
+                continue
+            data = {field: found.get(f"side_replay_{scene}_{lens}_{field}") for field in REPLAY_FIELDS}
+            require(all(type(v) is int for v in data.values()) and data["command"] in commands and
+                    data["tick"] < camera["updates"], "Missing activity for scene replay")
+            data["old_first"] -= 144
+            pairs.append((scene, lens, *data.values()))
+            target["replay"] = data
+    fields = pack_side_replays(found, pairs)
+    supplied = {k: v for k, v in found.items() if k.startswith("side_replay_")}
+    require(fields == supplied and type(supplied.get("side_replay_count")) is int and
+            digest(pairs) == REPLAY_TRACES[actor], f"Changed {actor} moving scene trace")
+    return fields
+
+
 def activity_tables(tests, *, current=True):
     """Check all rows before showing any scene detail for the given companion."""
     from native_code_inventory import ACTORS
@@ -2547,6 +2598,8 @@ def activity_tables(tests, *, current=True):
         if current or any(k.startswith("side_") for k in found):
             require(cameras and all("sequence" in c for c in cameras), "Side checks require continuous walks")
             fields.update(read_walk_sides(actor, found, cameras))
+            if current or any(k.startswith("side_replay_") for k in found):
+                fields.update(read_side_replays(actor, found, entries, cameras))
         require(found.keys() == fields.keys() | totals.keys() and
                 all(found.get(k) == n and type(found[k]) is int for k, n in totals.items()),
                 f"Invalid {actor} activity totals")

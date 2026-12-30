@@ -4303,3 +4303,7 @@ The two Side edges panels use the same samples as the interactive map. The numer
 ## Side cuts with the actual background
 
 When a scene and camera have an earlier cut, the scene jobs keep the pose with the most missing actor pixels. That pose is rendered with and without the actor, in each projection. The comparison uses the side indicated by the correction. During the movement in scene 19, Robo's logical location was on the right while its foot was on the left. All nine records match the independent before and after frames, with four poses for Robo and five for Usagi. No test frame is packaged with the game.
+
+## What the nine scene replays record
+
+Each camera with an earlier cut needs a scene comparison, in roster order. The record includes the activity, the scene update, the original visible columns including any overrun, the adjusted columns and the visible pixel counts. Checks rejected changes to each of the 90 measurements, to the five replay counts and to missing groups. An older camera summary keeps its results without gaining a scene comparison.

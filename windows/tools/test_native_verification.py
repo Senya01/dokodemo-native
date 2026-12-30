@@ -1293,6 +1293,30 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack_greetings({}, greeting_lines(lines))
 
+    def test_side_replay_positions(self):
+        from native_verification import pack_side_replays
+        from record_native_run import replay_lines
+
+        found = {f"side_{i}_{mode}_clipped": 0 for i in range(20) for mode in ("wide", "follow")}
+        self.assertEqual(pack_side_replays(found, []), {"side_replay_count": 0})
+        found["side_3_wide_clipped"] = 1
+        found["side_7_follow_clipped"] = 4
+        pairs = replay_lines(["Walk replay 3 wide 116 482 5100 276 481 15 5121 272 477 0",
+                              "Walk replay 7 follow 32 299 5043 -12 108 31 5051 2 122 0"])
+        result = pack_side_replays(found, pairs)
+        self.assertEqual(result["side_replay_7_follow_old_first"], 132)
+        self.assertEqual(result["side_replay_3_wide_old_first"], 420)
+        self.assertEqual(result["side_replay_3_wide_last"], 477)
+        for incomplete in (pairs[:1], pairs + pairs, pairs[::-1]):
+            with self.assertRaises(ValueError):
+                pack_side_replays(found, incomplete)
+        for i, value in ((0, 3), (1, "wide"), (2, 0), (3, -1), (4, True), (5, -144),
+                         (5, 0), (6, 335), (7, 0), (7, 5044), (8, 1000), (9, 0), (10, 479), (11, 1)):
+            changed = list(pairs[1])
+            changed[i] = value
+            with self.subTest(field=i, value=value), self.assertRaises(ValueError):
+                pack_side_replays(found, pairs[:1] + [tuple(changed)])
+
     def test_walking_side_limits(self):
         from native_verification import pack_walk_sides
         from record_native_run import side_lines
