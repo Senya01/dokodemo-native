@@ -4823,3 +4823,7 @@ Three lessons and later preference answers make the words available through norm
 ## Meeting another Robo
 
 The resident receives a Robo card and a Usagi card in separate local trials. The conversation test checks the partner comparison at rank 23, the next instruction, the reply and the completed return. These checks cover local card processing. They do not measure transport between computers.
+
+## A long second answer
+
+At rank 832 the second answer starts with an eight-character object and continues for eleven more characters. The test compares the wrapped text and highlight using the loaded font and moves down before confirming. The response is a single choice.

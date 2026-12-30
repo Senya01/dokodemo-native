@@ -3,6 +3,7 @@
 #include "room_talk_sweep.h"
 #include "gameplay/room_talk_state.h"
 #include "gameplay/room_answer_renderer.h"
+#include "gameplay/nickname_owner.h"
 #include "gameplay/room_conversation_flow.h"
 #include "gameplay/room_inventory.h"
 #include "gameplay/room_calendar_items.h"
@@ -2427,6 +2428,60 @@ void PromptedLookup(gameplay::RoomTalkState talk,const recovered::PackageView& f
     }
 }
 
+void CheckWrappedObjectReply(const std::filesystem::path& dir,const recovered::PackageView& font,
+                             gameplay::RoomTalkState talk) {
+    // Rank 832, CT5CF4 draw 6. The second answer starts with an emphasized
+    // eight-glyph object, followed by eleven more glyphs and no hard break.
+    talk.vocabulary().BeginConversation();
+    Check(talk.BeginOrdinaryTopic(0x7d43a),"Start ordinary object question");
+    for(unsigned tick=0;tick<12000 && !talk.answer_interactive() && !talk.finished();++tick) {
+        if(auto n=talk.random_requested()) talk.SupplyRandom(*n==1057?832u:*n==12?6u:0u);
+        talk.Step(0,true,true,&font);
+        if(!talk.error().empty()) throw std::runtime_error(talk.error());
+    }
+    const auto& choices=talk.answer_options();
+    const std::string object(talk.vocabulary().FieldText(152,1));
+    Check(talk.answer_interactive() && talk.message_pc()==0x2d655 && choices.size()==2 &&
+          object.size()==16 && choices[1].size()==39 && choices[1].find("\x16"+object+"\x16")==0,
+          "Missing starting object in the second answer at 2D69D");
+    const auto label=object+choices[1].substr(object.size()+2);
+    std::vector<std::string_view> lines;
+    for(std::string_view rest=label;!rest.empty();) {
+        // Fit from the right. This label contains double-byte glyphs and one ASCII space.
+        auto n=rest.size();
+        while(n && gameplay::MeasureUiText(rest.substr(0,n),font)>160)
+            n-=(n==1 || rest[n-1]==' ')?1u:2u;
+        Check(n>0,"Cannot fit a glyph in SELECT");
+        lines.push_back(rest.substr(0,n));
+        rest.remove_prefix(n);
+    }
+    Check(lines.size()==2 || lines.size()==3,"Expected a wrapped second answer");
+    gameplay::RoomAnswerRenderer gui;
+    std::string error;
+    if(!gui.Load(dir.parent_path(),error)) throw std::runtime_error(error);
+    std::vector<std::uint8_t> frame(4*512*272),expected(frame.size());
+    talk.Step(0x40,true,true,&font);
+    Check(talk.answer_cursor()==1 && gui.Draw(choices,1,talk.answer_frame(),talk.answer_closing(),
+          font,frame,0,talk.answer_ticks()),"Draw the focused object answer");
+    // Open SELECT node 34 starts at (308,56) for three physical lines,
+    // (308,52) for four. The first choice occupies a single 21 px row.
+    const int top=(lines.size()==2?56:52)+21;
+    const int bottom=top+21*int(lines.size())-4;
+    for(int y=top;y<bottom;++y) for(int x=308;x<468;++x) {
+        auto* pixel=expected.data()+4*(512*y+x);
+        pixel[0]=234; pixel[1]=125; pixel[2]=126;
+    }
+    for(unsigned i=0;i<lines.size();++i)
+        gameplay::DrawUiText(lines[i],308,top+21*int(i),font,expected,0,{253,253,253});
+    for(int y=top;y<bottom;++y) for(int x=308;x<468;++x) {
+        const auto at=4*(512*y+x);
+        Check(std::equal(expected.data()+at,expected.data()+at+3,frame.data()+at),
+              "Wrapped object answer lost its text, position or full highlight");
+    }
+    talk.Step(0x2000,true,true,&font);
+    Check(talk.last_answer()==2,"The wrapped answer did not commit as a single choice");
+}
+
 void PainPhrase(gameplay::RoomTalkState talk,const recovered::PackageView& font,unsigned rank,unsigned answer) {
     // The four pool strings in CT5627, independently read from NEKO.KSC.
     const std::string phrases[]={"\x83\x59\x83\x4c\x83\x59\x83\x4c","\x83\x60\x83\x4e\x83\x60\x83\x4e",
@@ -4709,6 +4764,7 @@ void DuplicateLesson(const std::filesystem::path& dir,const recovered::PackageVi
     const std::string kanji="\x90\xb6",nama="\x82\xc8\x82\xdc";
     if(change_reading) {
         const auto game=dir.parent_path().parent_path().parent_path();
+        CheckWrappedObjectReply(dir,font,talk);
         OutingWithLearnedWord(talk,font,game);
         FreeSeasonalClothing(talk,font,game);
         FreeActionLesson(talk,font,game);
