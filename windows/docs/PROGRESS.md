@@ -5375,3 +5375,7 @@ The eleven daytime fixtures select the morning catalogue explicitly. November us
 ## Robo’s alternative to the bulletin
 
 Two controlled invitations take the alternative to the news bulletin. The test checks the displayed word, motions and caller return after cleanup. The invitation suite covers all 158 commands in procedure 1415.
+
+## Usagi’s August destination
+
+The August selector runs against an existing room fixture. Both opening replies lead to refusal, a cancelled reservation or a new place. Four uses of the new word and the early and complete script returns are checked.

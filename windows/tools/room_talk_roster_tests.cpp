@@ -1331,6 +1331,72 @@ void CheckKaeruJulyClothes(const std::filesystem::path& dir,ReturnedVisit& state
     Check(commands.size()==106,"Incomplete July clothing dialogue");
 }
 
+// The other August question at 56332 asks for a place before it
+// chooses a garment. Exercise the monthly selector and callback only.
+void CheckUsagiAugustPlace(const std::filesystem::path& dir,const recovered::PackageView& font,
+                           const gameplay::RoomTalkState& original,const gameplay::ColdRoomActor& actor,
+                           ObservedProgram& seen) {
+    auto state=std::make_unique<ReturnedVisit>(ReturnedVisit{original,actor});
+    capacity_test::Lesson(state->talk,state->body,font,0,163,false,14);
+    auto& words=state->talk.vocabulary();
+    words.BeginConversation(); // StartNamedTopicSelection, before selecting the next contact
+    Check(words.MatchesPredicate(163,0x8bc4) && words.MatchesPredicate(163,0x8bca),
+          "Missing taught garment for Usagi's August question");
+    gameplay::RoomActivityEvent calendar;
+    std::string error;
+    if(!calendar.Load(dir,0,error,gameplay::RoomTopicTable::Actor::usagi)) throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(168,3,"Usagi August place");
+    gameplay::RoomEventSelection choice;
+    for(unsigned n=0;n<4 && choice.topic_pc!=0x56332;++n)
+        choice=calendar.SelectCatalogTopic(1u<<(15+8),true,draws);
+    Check(choice.topic_pc==0x56332 && choice.selected_row==71 && !choice.progress_on_success,
+          "Missing August place callback");
+
+    const auto place=capacity_test::Word(1);
+    enum Reply { decline, cancel, teach };
+    for(unsigned opening:{0u,1u}) for(auto reply:{decline,cancel,teach}) {
+        auto talk=std::make_unique<gameplay::RoomTalkState>(state->talk);
+        const auto trace=talk_sweep::Track(*talk,true);
+        Counts totals;
+        Paths path{Draws::zero,false,true};
+        TopicProbe visit;
+        visit.expected_reservation=164;
+        if(reply!=decline) visit.entries.push_back(reply==teach?place:std::string{});
+        RunPath(std::move(*talk),state->body,font,2,0,71,0x56332,path,{opening,unsigned(reply==decline)},
+                totals,&choice,nullptr,&visit);
+        Check(totals.direct==1 && totals.accepted==visit.options.size() && visit.options.size()>=2 &&
+              visit.options[0].size()==2 && visit.options[1].size()==3 &&
+              visit.observed_reservations==unsigned(reply!=decline) &&
+              visit.messages.count(0x56347) && visit.messages.count(0x56392),
+              "Wrong opening question, lesson offer or editor reservation");
+        const auto& code=trace->program;
+        const auto gate=std::find_if(code.begin(),code.end(),[](const auto& step){return step.site==0x56425;});
+        const bool taught=reply==teach;
+        using Outcome=gameplay::RoomScriptVisits::Outcome;
+        Check(gate!=code.end() && gate->opcode==0x11 &&
+              gate->outcome==(taught?Outcome::jump:Outcome::fallthrough) &&
+              visit.messages.count(0x5647e)==unsigned(taught) && visit.messages.count(0x5657e)==unsigned(taught) &&
+              std::any_of(code.begin(),code.end(),[&](const auto& step) {
+                  return step.site==(taught?0x565c5u:0x5642bu) && step.opcode==0x31;
+              }),"Wrong August continuation or return");
+        if(taught) {
+            const auto expect=[&](unsigned line,unsigned control,int row,unsigned local,std::string_view text) {
+                const auto& fields=visit.operands.at(line);
+                Check(std::count_if(fields.begin(),fields.end(),[&](const auto& word) {
+                    return word.row==row && word.field==1 && word.local==local && word.control_pc==control &&
+                           visit.messages.at(line).substr(word.offset,word.length)==text;
+                })==1,"Usagi substituted the wrong place or garment");
+            };
+            expect(0x5647e,0x56480,164,2,place);
+            expect(0x56492,0x564b2,163,3,words.FieldText(163,1));
+            expect(0x564e9,0x564f4,164,2,place);
+            expect(0x56519,0x5651b,164,2,place);
+        } else Check(totals.accepted==2,"A declined or cancelled place continued the interview");
+        RecordProgram(seen,*trace);
+    }
+}
+
 // Usagi's July, August and December contacts can all ask for a
 // wearable. A lesson supplies it before the calendar callback starts.
 void CheckUsagiCalendarClothes(const std::filesystem::path& dir,const recovered::PackageView& font,
@@ -1750,7 +1816,10 @@ void CalendarRequirements(const std::filesystem::path& dir,const recovered::Pack
         CheckToroLunch(dir,font,original,actor,seen);
         CheckDecemberLayers(dir,font,original,actor,seen);
         CheckPenultimateTopics(dir,font,original,actor,seen);
-    } else if(species==2) CheckUsagiCalendarClothes(dir,font,original,actor,seen);
+    } else if(species==2) {
+        CheckUsagiCalendarClothes(dir,font,original,actor,seen);
+        CheckUsagiAugustPlace(dir,font,original,actor,seen);
+    }
     roster_sweep::WriteCommands(seen,species,roster_sweep::Profile::catalog_inputs);
 }
 
