@@ -4217,3 +4217,7 @@ The out-and-back record now includes the frame of the call, visible text pixels,
 ## The greeting beside the actor
 
 The scene grid adds the greeting envelope in gold beside the actor in green. Each diagram reports the horizontal gap, measured from the rightmost panel or tail pixel, and whether the earlier placement was missing or covered the actor. The rectangles describe layer bounds at the end of one walk. They do not measure text legibility for every message.
+
+## Twenty greeting tiles
+
+The framing grid includes four greeting tiles per companion. A tile shows the measured horizontal gap in pixels. Its colour indicates a restored panel, a corrected overlap or an already clear placement. Clicking a tile selects the corresponding camera and scene. Arrow keys move between gaps, with Home and End for the first and last samples.

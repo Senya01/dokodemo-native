@@ -484,6 +484,16 @@ dialog #close {display:block}
   #track-frames .view-box b {outline:2px solid Highlight}
   #track-frames .view-box i {outline:1px dashed CanvasText}
 }
+#greeting-panel {margin:14px 0 12px;border-top:1px solid var(--line);padding-top:12px}
+#greeting-count {font-weight:400;color:var(--muted)}
+#greeting-cells {display:grid;grid-template-columns:66px repeat(4,minmax(0,1fr));gap:4px;
+  max-width:530px;align-items:center;margin:8px 0}
+#greeting-cells button {background:var(--shade);color:#0a1823;border-radius:2px;min-height:26px;font:bold 13px/1 var(--mono)}
+#greeting-cells button[aria-pressed=true] {outline:2px solid white;outline-offset:0;box-shadow:inset 0 0 0 2px var(--bg)}
+#greeting-cells small {text-align:center;line-height:1.2}
+#greeting-cells small:first-child {text-align:left}
+#greeting-cells strong {font-size:13px}
+#greeting-panel .legend {margin-top:7px;gap:6px 12px}
 #track-view [data-edge=none] {--shade:#39b873}
 #track-view [data-edge=west] {--shade:#7abfff}
 #track-view [data-edge=east] {--shade:#efbe60}
@@ -1149,6 +1159,16 @@ dialog #close {display:block}
       </div>
     </div>
     <div id="track-walks" hidden></div>
+    <div id="greeting-panel" hidden>
+      <b id="greeting-title">Greeting clearance · <span id="greeting-count"></span></b>
+      <div class="legend">
+        <span><i class="swatch" data-edge="none"></i>Already clear</span>
+        <span><i class="swatch" data-edge="east"></i>Overlap fixed</span>
+        <span><i class="swatch" data-edge="west"></i>Restored</span>
+      </div>
+      <div id="greeting-cells" role="group" aria-labelledby="greeting-title"></div>
+      <p class="description">Select a gap to inspect the actor and greeting above. Colours compare the two placements at the end of each walk.</p>
+    </div>
     <p id="track-note" class="description">Bars show the share of updates beyond either limit. The test samples each movement until the actor is ready, then for 30 more updates. It runs both camera modes independently. A limit applies to the camera target, so the actor can still be visible.</p>
   </div>
 </section>
@@ -2606,6 +2626,14 @@ dialog #close {display:block}
           " · "+fmt(row.updates)+" sampled updates";
         $("#track-test").href="#"+testId("game-"+actor.toLowerCase()+"-scene-jobs");
         showFrames(row,actor,scene);
+        let highlight=false;
+        for(const {cell,lens,item:entry} of jumps) {
+          const selected=entry===item && lens===view.value;
+          cell.setAttribute("aria-pressed",String(selected));
+          cell.tabIndex=selected?0:-1;
+          highlight||=selected;
+        }
+        if(!highlight && jumps.length) jumps[0].cell.tabIndex=0;
         const chart=$("#track-compare");
         chart.replaceChildren();
         for(const [which,label] of [["wide","Wide"],["follow","Follow"]]) {
@@ -2649,8 +2677,47 @@ dialog #close {display:block}
           group.append(button);
         });
       }
-      function paint() {
+      const grid=$("#greeting-cells"), jumps=[];
+      const byView=[["wide","Wide"],["follow","Follow"]];
+      const endpoints=choices.filter(item=>item.row.framing?.wide?.greeting && item.row.framing?.follow?.greeting);
+      if(endpoints.length) {
+        const scenes=[...new Set(endpoints.map(item=>item.scene))];
+        grid.append(el("small","Gap (px)"));
+        for(const scene of scenes) for(const [,name] of byView)
+          grid.append(el("small",scene+" "+name));
+        for(const actor of actorNames) {
+          grid.append(el("strong",actor));
+          for(const item of endpoints.filter(item=>item.actor===actor)) for(const [lens,label] of byView) {
+            const pose=item.row.framing[lens], panel=pose.greeting;
+            const gap=pose.left-panel.right-1, index=jumps.length;
+            const cell=el("button",String(gap));
+            cell.dataset.edge=!panel.old_pixels?"west":panel.old_cover?"east":"none";
+            const change=!panel.old_pixels?"Restored":panel.old_cover?"Overlap fixed":"Already clear";
+            const title=actor+" · Scene "+item.scene+" · "+label+" · "+change+" · "+gap+" px gap";
+            cell.title=title;
+            cell.type="button";
+            cell.setAttribute("aria-label",title);
+            cell.onclick=()=>{
+              view.value=lens;
+              paint(item);
+              cell.focus();
+            };
+            cell.onkeydown=e=>{
+              const i={ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index-4,ArrowDown:index+4,
+                Home:0,End:jumps.length-1}[e.key];
+              if(i===undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+              e.preventDefault();
+              jumps[i]?.cell.click();
+            };
+            grid.append(cell);
+            jumps.push({cell,lens,item});
+          }
+        }
+        $("#greeting-count").textContent=jumps.length+" clear views";
+      }
+      function paint(next=picked) {
         const adjust=isFraming(), legendText=adjust?corrections:edges;
+        $("#greeting-panel").hidden=!adjust || !jumps.length;
         const counts={none:0,west:0,east:0,both:0,shift:0,off:0};
         $("#track-guide").textContent=adjust?
           "Each square shows camera adjustments for one companion in one scene. In follow mode, gold marks a walk where the actor origin would have left the screen.":guides[0];
@@ -2682,7 +2749,7 @@ dialog #close {display:block}
           legend.append(span);
         }
         $("#track-count").textContent=fmt(outside)+" of "+fmt(updates)+(adjust?" updates adjusted":" updates beyond a limit");
-        choose(picked||choices[0]);
+        choose(next||choices[0]);
       }
       if(ready) {
         walks.append(el("span","Inspect endpoint frames"));
@@ -2707,7 +2774,7 @@ dialog #close {display:block}
           walks.append(shop);
         }
       }
-      view.onchange=measure.onchange=paint;
+      view.onchange=measure.onchange=()=>paint();
       $("#track-filter").onclick=()=>{
         byActor.value=picked.actor;
         byScene.value=String(picked.scene);
