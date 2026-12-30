@@ -4675,3 +4675,7 @@ The reader checks the setting changes against the home track from the same outin
 ## Single button results in each room menu
 
 The same sixteen menu contexts expose 212 cursor positions, including submenu parents. The controller handles six separate single button presses per position. The reader checks 424 moves, 172 stationary results, 80 submenu entries, 264 returns to a parent, 160 cancellations and 172 dispatched commands against the eligible choices. Selecting a command does not prove its downstream action.
+
+## The open menu behind the notebook
+
+On a fresh draw, the popup clip did not supply the nested sprite references for the parent menu. The renderer now binds the open panel before applying each of the popup and closing clips. The menu matrix checks the visible panel and the close transition. Its button outcomes remain unchanged.

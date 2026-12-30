@@ -245,6 +245,72 @@ int RoomMenuMatrixTests(const std::filesystem::path& game) {
         position(0);
         close(away?left:cross,-1);
 
+        // Capture the home Notebook in both archive states. The departed
+        // four-choice version is a control even without an archive.
+        if(!away && mounted && (!restricted || !archived)) {
+            auto capture=[&](const RoomMenu& state) {
+                std::fill(vram.begin()+surface,vram.end(),std::uint8_t{});
+                check(state.Draw(vram,surface),"notebook capture");
+            };
+            // MMENU uses unscaled white face sprites above a tinted backing
+            // when selected. Bounds are inclusive and exclude the shadow.
+            auto label=[&](int x,int y,int w,int h,std::array<int,5> expected,int minimum) {
+                std::array<int,5> ink{0,480,272,-1,-1};
+                int backing=0;
+                for(int j=y;j<y+h;++j) for(int i=x;i<x+w;++i) {
+                    const auto* p=vram.data()+surface+4*(512*j+i);
+                    if(p[0]==255 && p[1]==255 && p[2]==255) {
+                        ++ink[0];
+                        ink[1]=std::min(ink[1],i); ink[2]=std::min(ink[2],j);
+                        ink[3]=std::max(ink[3],i); ink[4]=std::max(ink[4],j);
+                    }
+                    if(restricted ? (p[0]<40 && p[1]>=100 && p[2]<70) :
+                                     (p[0]>215 && p[1]<100 && p[2]<61)) ++backing;
+                }
+                check(ink==expected,"wrong or clipped Notebook label");
+                check(backing>=minimum,"Notebook label missing its selected backing");
+            };
+            open();
+            tap(down,6);
+            if(!restricted) tap(down,6);
+            wait(8);
+            position(notebook.index);
+            capture(menu);
+            const int parent_y=restricted?80:109;
+            label(9,parent_y,108,33,{511,16,parent_y+8,115,parent_y+27},1000);
+            const std::vector<std::uint8_t> parent(vram.begin()+surface,vram.end());
+            auto compare=[&](int y,int from,int width) {
+                const auto p=parent.data()+4*(512*y+from);
+                check(std::equal(p,p+4*width,vram.data()+surface+4*512*y),
+                      "lost or displaced Notebook parent");
+            };
+            tap(circle,4,0);
+            for(int f=0;f<=21;++f) {
+                if(f) wait(1);
+                capture(menu);
+                // Even at full width popup node 105 begins at x=117.
+                for(int y=0;y<272;++y) compare(y,0,117);
+            }
+            tap(up,6);
+            position(notebook.index,notebook.choices.back().column,true);
+            capture(menu);
+            if(restricted || archived) {
+                const int y=restricted?122:149;
+                label(151,y,160,30,{587,158,y+6,294,y+22},1000);
+            } else label(167,135,96,31,{312,174,143,250,159},300);
+            tap(cross,5);
+            position(notebook.index);
+            if(!restricted) {
+                auto closing=menu;
+                check(!closing.Step(cross),"early parent close");
+                for(int f=1;f<=5;++f) check(!closing.Step(0),"short parent close");
+                capture(closing);
+                // Clip 1 frame 5 translates the parent 76 pixels left.
+                for(int y=115;y<138;++y) compare(y,76,41);
+            }
+            close(cross,-1);
+        }
+
         // Simultaneous edges are outside the single-button count. The Windows
         // input path can combine Right with a face button on the same frame.
         open();

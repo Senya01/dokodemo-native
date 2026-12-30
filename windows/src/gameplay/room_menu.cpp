@@ -98,8 +98,8 @@ bool RoomMenu::Draw(std::vector<std::uint8_t>& ram,std::size_t offset) const {
     // 11B54..11E08: root0, the context switch, seven category
     // controls, and the four submenu marker controls are independent tracks.
     std::vector<Cb2aClip> tracks;
-    // 12ADC rebinds the root to clip 4. Nodes 22..27 keep their parent
-    // sprite references from clip 0; the friends and System popup clips overlay the open parent.
+    // Draw starts with fresh poses. Bind the open parent first so the
+    // popup and closing clips retain its nested sprite references.
     if(restricted_) {
         tracks.push_back({19,10,false});
         tracks.push_back({clip_,int(frame_),false});
@@ -109,7 +109,9 @@ bool RoomMenu::Draw(std::vector<std::uint8_t>& ram,std::size_t offset) const {
         tracks.push_back({29,sub_==3?column_+2:5,false});
         return scene_.Draw(14,tracks,ram,offset);
     }
-    if(sub_==2 || clip_==5) tracks.push_back({0,10,false});
+    // Only clip 0 supplies nodes 22..27. Clip 1 moves root 0 and
+    // clips 2..5 add the Notebook, Friends and System popups.
+    if(clip_!=0) tracks.push_back({0,10,false});
     tracks.push_back({clip_,int(frame_),false});
     tracks.push_back({6,away_?2:1,false});
     for(unsigned i=0;i<7;++i) tracks.push_back({7+i,highlights_[i],false});
