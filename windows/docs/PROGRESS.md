@@ -4271,3 +4271,7 @@ Each Full pose tile links to counts from the continuous walks in that scene. Hei
 ## Full poses on the repository map
 
 The two Full pose sections show twenty scenes per character. Gold means the previous projection lost pixels at the top or bottom. In the Wide sample that affected 18 of 100 views. In Follow it affected 30 of 100. The two totals count camera views, so a scene can occur in both. Each sample uses the same pose for the earlier projection and the adjusted one.
+
+## Toro in the office and the second close view
+
+Choose Full pose and one of Toro's two camera tests. Each link opens an activity in the same scene as the sample. The separate visit panel identifies the command actually in progress when R was pressed. It also shows the two height readings and the later activity back at home. The nearest pose and the visit can come from different commands.

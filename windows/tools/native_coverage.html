@@ -457,7 +457,7 @@ dialog #close {display:block}
 #track-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #track-heading {margin:0;font-size:15px}
 #track-key {margin:0}
-#track-measure-label[hidden],#track-walks[hidden],#track-frames[hidden] {display:none}
+#track-measure-label[hidden],#track-walks[hidden],#pose-visits[hidden],#track-frames[hidden] {display:none}
 #track-view [data-edge=shift] {--shade:#7abfff}
 #track-view [data-edge=off] {--shade:#efbe60}
 #track-frames {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;max-width:530px}
@@ -472,8 +472,11 @@ dialog #close {display:block}
 #track-frames .active .view-box {outline:1px solid var(--blue)}
 #track-frames .view-box i {position:absolute;background:#efbe6066;box-shadow:inset 0 0 0 1px #efbe60}
 #track-frames figcaption span {display:block;color:var(--ink)}
-#track-walks {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
-#track-walks button {padding:4px 0}
+#track-walks,#pose-visits {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;margin:6px 0}
+#track-walks button,#pose-visits button {padding:4px 0}
+#pose-trip {grid-column:1/-1;border-left:3px solid var(--blue);padding:10px 14px;background:var(--panel);line-height:1.55}
+#pose-trip p {margin:4px 0;color:var(--muted)}
+#pose-trip div {font:600 16px/1.5 var(--mono)}
 #store-check {grid-column:1/-1;border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
 #store-check .presses {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
 #store-check .presses span {border-left:2px solid var(--line);padding-left:7px;color:var(--muted)}
@@ -1193,6 +1196,7 @@ dialog #close {display:block}
           <p class="description">Select a gap to inspect the actor and greeting. Colours compare the two placements at the end of each walk.</p>
         </div>
         <div id="track-walks" hidden></div>
+        <div id="pose-visits" hidden></div>
       </div>
       <div id="track-details">
         <div role="status" aria-atomic="true">
@@ -2600,7 +2604,7 @@ dialog #close {display:block}
       $("#track-measure-label").hidden=!ready;
       const isFraming=()=>ready && measure.value==="framing";
       const corrections={none:"Unchanged",shift:"Framed",off:"Origin outside"};
-      const poses=$("#track-poses");
+      const poses=$("#track-poses"), visits=$("#pose-visits");
       const measured=ready && actorNames.every(actor=>v.activities[actor].cameras.every(
         r=>r.poses?.wide && r.poses.follow && r.sequence));
       const isPose=()=>measured && measure.value==="height";
@@ -2655,6 +2659,19 @@ dialog #close {display:block}
         }
         motion.append(el("small","First run of each command. Poses sampled at entry and every 47 updates. Follow shifts estimate camera motion between consecutive updates in the same run."));
         poses.append(motion);
+        const trip=actor==="Toro" && v.near_walks?.[scene];
+        if(!trip) return;
+        const detail=el("section");
+        detail.id="pose-trip";
+        const report=el("a","View trip tests");
+        report.href="#"+testId("game-out-and-back");
+        detail.append(el("strong","Separate Toro visit · "+locationName(scene)+" · ASC "+trip.command),
+          el("p","Background "+trip.model+" · Activity "+trip.serial+" · Update "+fmt(trip.frame)),
+          el("p","Camera height at each press of R"),
+          el("div","Follow "+fmt(trip.follow_height)+" → Wide "+fmt(trip.wide_height)),
+          el("p","Home again · ASC "+trip.home+" · Activity "+trip.home_serial+" · Update "+fmt(trip.home_frame)),
+          report);
+        poses.append(detail);
       }
       function showFrames(row,actor,scene) {
         frames.replaceChildren();
@@ -2836,6 +2853,7 @@ dialog #close {display:block}
         $("#track-note").textContent=adjust?
           "Bars show the share of updates with a framing adjustment. The endpoint diagrams compare scene renders with and without the actor at one pose per view. The pixel check covers two destinations.":guides[1];
         walks.hidden=!adjust;
+        visits.hidden=!height || !visits.childElementCount;
         if(height) {
           $("#track-guide").textContent="Each square compares the same pose at the closest point of a walk. Gold marks a view where the earlier Windows view cropped the actor.";
           $("#track-key").setAttribute("aria-label","Vertical extent");
@@ -2901,6 +2919,20 @@ dialog #close {display:block}
             entry.button.focus();
           };
           walks.append(shop);
+        }
+      }
+      if(measured && v.near_walks) {
+        for(const [id,trip] of Object.entries(v.near_walks)) {
+          const entry=choices.find(c=>c.actor==="Toro" && c.scene===Number(id));
+          if(!entry) continue;
+          if(!visits.childElementCount) visits.append(el("span","Toro camera tests"));
+          const link=el("button",locationName(entry.scene)+" · ASC "+trip.command,"link");
+          link.type="button";
+          link.onclick=()=>{
+            choose(entry);
+            $("#pose-trip a").focus();
+          };
+          visits.append(link);
         }
       }
       view.onchange=measure.onchange=()=>paint();
