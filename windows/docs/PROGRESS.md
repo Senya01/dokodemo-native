@@ -5107,3 +5107,7 @@ Deleting contact 657 at index 96 leaves the cursor on the same row. The name and
 ## A second System request
 
 The home menu now has a consecutive input check alongside the independent cell checks. Hold the button through Save and its success message, release it and reopen the same menu to request Save and Return to Title. This checks both requests through the input gate. It stops before the second write.
+
+## Leaving a word chain
+
+The two local players alternate confirmation and cancellation after the result. Each receives one score update. The winner alone receives the award. A held confirmation must not reopen an editor, a venue, a contact or another menu. Both rooms then resume activity and accept an explicit menu request.

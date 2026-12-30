@@ -250,7 +250,7 @@ void CheckBoardReentry(const std::filesystem::path& install,const RetailUtilityC
 }
 
 void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents& left,
-                const RetailUtilityContents& right,int day,const Reference& reference) {
+                const RetailUtilityContents& right,int day,const Reference& reference,bool burst=false) {
     std::array<Link,2> links;
     std::array<unsigned,2> opens{},finished{};
     std::array<std::unique_ptr<ResumeDayRoom>,2> rooms;
@@ -266,14 +266,45 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
         Connect(*rooms[side],links[side],opens[side],day,reference);
     }
     Introduce(rooms,links,left,right);
-    for (unsigned tick=1;tick<=230;++tick) for (unsigned side=0;side<2;++side) {
+    std::array<unsigned,2> contact{},activity{},promotions{};
+    std::array<bool,2> promoting{},resumed{};
+    for (unsigned side=0;side<2;++side) {
+        contact[side]=rooms[side]->room.conversation_snapshot().serial;
+        activity[side]=rooms[side]->room.activity_snapshot().serial;
+    }
+    const unsigned limit=burst ? 5500u : 230u;
+    for (unsigned tick=1;tick<=limit && !(resumed[0] && resumed[1]);++tick) for (unsigned side=0;side<2;++side) {
+        if (resumed[side]) continue;
         auto& run=*rooms[side];
-        run.Step();
         const unsigned count=side ? 72u : 103u, end=side ? 137u : 138u;
+        // The two peers commit a frame apart. Start after each commit and
+        // hold the final Circle through the first frame without the board.
+        const unsigned age=tick>end ? tick-end : 0u;
+        run.Step(burst && age && age<=90 ? (age%2 || age==90 ? 0x2000u : 0x4000u) : 0u);
+        if (burst && tick>=end) {
+            const auto view=run.room.conversation_snapshot();
+            Require(view.serial==contact[side] && !view.boundary_pc && !view.option_count &&
+                    !view.word_entry_interactive && !run.room.teaching_snapshot().menu_open &&
+                    !run.room.inventory_snapshot().visible,"Result input reopened another action");
+            const auto current=run.room.activity_snapshot();
+            const bool waiting=current.waiting_control==288u;
+            if (waiting && !promoting[side]) ++promotions[side];
+            promoting[side]=waiting;
+            resumed[side]=tick>=230 && view.completed && current.serial>activity[side] &&
+                          current.started_command.has_value() && !waiting;
+        }
         for (const auto& event:run.room.departure_events()) {
-            if (std::string_view(event.name)=="meeting-shiritori-finished")
-                Require(tick==end && ++finished[side]==1 && event.values.at(0).second==(side ? 1 : -1),
-                        "Unexpected Shiritori result update");
+            const std::string_view name=event.name;
+            Require(name!="meeting-closed" && (tick<end || name!="meeting-shiritori-word"),
+                    "Shiritori cancelled or played another word after elimination");
+            if (name=="meeting-shiritori-finished") {
+                Require(tick==end && ++finished[side]==1 && event.values.at(0).second==(side ? 1 : -1) &&
+                        event.values.at(1).second==2,"Unexpected Shiritori result update");
+                if (burst)
+                    Require(event.values.at(2).second==(side ? 20 : 18) &&
+                            event.values.at(3).second==(side ? 0 : -1) &&
+                            event.values.at(4).second==(side ? 202 : -1),"Wrong first Shiritori award");
+            }
         }
         Completion(install,run.room.requested_effects(),0,tick==192);
         Require(reference.Visible(run)==(tick<end+90),"Shiritori board did not follow the 90-update result");
@@ -306,7 +337,12 @@ void CheckRooms(const std::filesystem::path& install,const RetailUtilityContents
     for (unsigned side=0;side<2;++side) {
         const std::vector<Packet> sent{Greeting(side),Identity(players[side]),
                                        Play(side ? reply_word : first_word),Packet{std::uint8_t(side ? 3 : 2)}};
-        Require(finished[side]==1 && !rooms[side]->saves && !links[side].incoming &&
+        if (burst) {
+            Require(resumed[side] && promotions[side]==side && rooms[side]->restored==1,
+                    "Shiritori failed to resume ordinary play with exactly one winner promotion");
+            rooms[side]->OpenMenu();
+        }
+        Require(opens[side]==1 && finished[side]==1 && !rooms[side]->saves && !links[side].incoming &&
                 links[side].polls==3+(side ? 138u : 139u) && links[side].attempts==sent && links[side].sent==sent,
                 "Board replayed a packet, polled after completion or wrote a slot");
     }
@@ -361,6 +397,16 @@ int CheckShiritoriBoard(const std::filesystem::path& install,const std::filesyst
     CheckBoardReentry(install,*left,day,reference);
     CheckPeerSeals(install,*left,day,reference);
     for (bool cancel:{false,true}) CheckExit(install,*right,day,reference,cancel);
+    // With two accepted words only the survivor's bonus reaches 20.
+    for (auto* saved:{left.get(),right.get()}) {
+        auto seeded=RoomSaveOwners::FromActorGraph(saved->actor);
+        RoomExchangeSave score;
+        score.Restore(seeded.rank_item,seeded.exchange_points);
+        Require(score.item_row()==RoomExchangeSave::Row{},"Expected a board fixture without a trophy");
+        seeded.exchange_points.children.at(0).word=0x20000000u+16u;
+        saved->actor=seeded.ToActorGraph();
+    }
+    CheckRooms(install,*left,*right,day,reference,true);
     Require(ReadRetailSlot(source)==input,"Shiritori board changed the source slot");
     std::cout<<"Shiritori identity v1, fields 1/21/22, 5 peer seals, 9 invalid greetings, 20 invalid names, "
                 "retry, repeat, cancel and isolation\n";
