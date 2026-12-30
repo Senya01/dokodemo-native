@@ -4145,3 +4145,7 @@ The source row and mood log supplies an independent count of camera samples. Eac
 ## Camera limits by scene
 
 Each of the 100 scene summaries records the number of trials, movement updates, outer actor coordinates and updates past each camera limit. The wide view reached a horizontal limit on 484,371 updates and the closer follow view on 198,382. These counts describe the target before camera easing. They do not measure visibility or clipping. The verifier checks the per-scene play and update counts against the independent timing record and rejects changed bounds. Older records stay readable without these measurements.
+
+## Compare camera limits by scene
+
+The Scene activities section now shows a numbered square for each companion and scene. Switch between Wide and Follow to see which horizontal limits the actor passed. Choose a scene to see the measured positions and update counts in both views, then open the activities for that companion and scene. The panel needs complete camera measurements from all five scene tests.

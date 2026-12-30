@@ -454,6 +454,41 @@ dialog #close {display:block}
 #topic-now {font-weight:600}
 #topic-grid {display:grid;grid-template-columns:2.06fr 1fr .96fr 1fr 1.07fr;gap:7px}
 #jobs {container-type:inline-size}
+#track-view {margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#track-heading {margin:0;font-size:15px}
+#track-key {margin:0}
+#track-view [data-edge=none] {--shade:#39b873}
+#track-view [data-edge=west] {--shade:#7abfff}
+#track-view [data-edge=east] {--shade:#efbe60}
+#track-view [data-edge=both] {--shade:#ce99ec}
+#track-grid {display:grid;grid-template-columns:66px 1fr;gap:4px 8px;align-items:center;margin:14px 0}
+#track-grid strong {font-size:13px}
+#track-grid > div {display:grid;gap:3px;grid-template-columns:repeat(20,minmax(0,1fr))}
+#track-grid button {padding:0 1px;border:0;border-radius:2px;color:#0a1823;background:var(--shade);
+  font:bold 13px/1 var(--mono);min-height:28px;cursor:pointer}
+#track-grid button[aria-pressed=true] {outline:2px solid white;outline-offset:0;box-shadow:inset 0 0 0 2px var(--bg)}
+#track-grid button:hover,#track-grid button:focus-visible {outline:2px solid white;outline-offset:1px;z-index:1}
+#track-details {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;font-size:14px}
+#track-details p {margin:4px 0;color:var(--muted)}
+#track-details .question-actions {align-self:start}
+#track-compare {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 10px;align-items:center;margin:8px 0}
+#track-compare > span {font:13px/1.5 var(--mono)}
+#track-compare small {display:block;font:12px/1.6 var(--mono)}
+#track-compare i {display:block;height:5px;background:var(--line)}
+#track-compare i b {display:block;height:100%;background:var(--blue)}
+#track-compare .active {color:var(--blue);font-weight:bold}
+@container (max-width:740px) {
+  #track-grid > div {grid-template-columns:repeat(10,minmax(0,1fr))}
+  #track-grid {gap:9px}
+  #track-details {grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:445px) {
+  #track-grid {grid-template-columns:minmax(0,1fr);gap:4px}
+  #track-grid > div {margin-bottom:5px}
+  #track-grid button {font-size:12px;min-height:32px}
+}
+@container (max-width:309px) {#track-grid > div {grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (forced-colors:active) {#track-grid button {border:1px solid ButtonText}}
 #jobs-timing {margin:14px 0 6px;max-width:730px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;
   font:13px/1.5 var(--mono);font-variant-numeric:tabular-nums}
 #jobs-timing > div {padding:6px 7px;background:var(--bg);border-top:2px solid var(--blue);min-width:0}
@@ -1062,6 +1097,30 @@ dialog #close {display:block}
     </div>
   </div>
   <p class="description">The tests explore choices from the idle actor and also request specific setup commands. In scene 7, the filter and motion for four rows per companion were tested separately. Approach colours count rows once across the tested backgrounds. Switch off the prior walk to compare the same row at its initial position. The input counts include artificial combinations of posture, time, mood, television state and previous activity.</p>
+  <div id="track-view" hidden>
+    <div class="header-line">
+      <h3 id="track-heading">Camera limits by scene</h3>
+      <span class="muted" id="track-count"></span>
+    </div>
+    <p class="description" id="track-guide">Each number is a scene. Select a square to compare both cameras on the same actor positions. Colours show which limits the actor passed, even for one update. Scene 0 is home.</p>
+    <div class="excursion-controls">
+      <label>Camera <select id="track-mode"><option value="wide">Wide</option><option value="follow">Follow</option></select></label>
+      <div class="legend" id="track-key" aria-label="Limits passed"></div>
+    </div>
+    <div id="track-grid" role="group" aria-labelledby="track-heading" aria-describedby="track-guide"></div>
+    <div id="track-details">
+      <div role="status" aria-atomic="true">
+        <strong id="track-name"></strong>
+        <p id="track-range"></p>
+        <div id="track-compare"></div>
+      </div>
+      <div class="question-actions">
+        <button id="track-filter" type="button" class="link">Show these activities</button>
+        <a id="track-test">Test details</a>
+      </div>
+    </div>
+    <p class="description">Bars show the share of updates beyond either limit. The test samples each movement until the actor is ready, then for 30 more updates. It runs both camera modes independently. A limit applies to the camera target, so the actor can still be visible.</p>
+  </div>
 </section>
 <section id="cues" aria-labelledby="cues-heading" hidden>
   <div class="header-line"><h2 id="cues-heading">Motion sounds</h2><span id="cues-total" class="muted"></span></div>
@@ -2440,6 +2499,105 @@ dialog #close {display:block}
     reset.onclick=()=>{ byActor.value=byScene.value=byKind.value=""; draw(); };
     $("#jobs-action").onclick=()=>showCommand(current.actor,current.command);
     $("#jobs-start").onclick=()=>showCommand(current.actor,current.setup);
+    function cameraMap() {
+      if(!actorNames.every(actor=>v.activities[actor]?.cameras?.length===20)) return;
+      $("#track-view").hidden=false;
+      const view=$("#track-mode"), field=$("#track-grid"), choices=[];
+      const edges={none:"Within limits",west:"West only",east:"East only",both:"Both sides"};
+      const limits=(row,follow)=>follow?[row.follow_west,row.follow_east]:[row.west,row.east];
+      let picked;
+      function choose(item) {
+        if(picked) {
+          picked.button.tabIndex=-1;
+          picked.button.setAttribute("aria-pressed","false");
+        }
+        picked=item;
+        const {row,button,actor,scene}=item;
+        button.tabIndex=0;
+        button.setAttribute("aria-pressed","true");
+        $("#track-name").textContent=actor+" · "+locationName(scene)+" · "+fmt(row.plays)+" trials";
+        $("#track-range").textContent="Actor X from "+fmt(row.left)+" to "+fmt(row.right)+
+          " · "+fmt(row.updates)+" sampled updates";
+        $("#track-test").href="#"+testId("game-"+actor.toLowerCase()+"-scene-jobs");
+        const chart=$("#track-compare");
+        chart.replaceChildren();
+        for(const [which,label] of [["wide","Wide"],["follow","Follow"]]) {
+          const [west,east]=limits(row,which==="follow");
+          const ratio=100*(west+east)/row.updates;
+          const values=el("div"), line=el("i"), bar=el("b");
+          bar.style.width=ratio+"%";
+          line.append(bar);
+          line.setAttribute("aria-hidden","true");
+          values.append(el("small",fmt(west)+" west · "+fmt(east)+" east · "+
+            (ratio>0 && ratio<.1?"<0.1":ratio.toFixed(1))+"%"),line);
+          chart.append(el("span",label,which===view.value?"active":""),values);
+        }
+      }
+      for(const actor of actorNames) {
+        const group=el("div");
+        group.setAttribute("role","group");
+        group.setAttribute("aria-label",actor);
+        field.append(el("strong",actor),group);
+        v.activities[actor].cameras.forEach((row,scene)=>{
+          const button=el("button",String(scene));
+          button.type="button";
+          button.tabIndex=-1;
+          button.setAttribute("aria-pressed","false");
+          const index=choices.length, item={button,row,actor,scene};
+          button.onclick=()=>choose(item);
+          button.onkeydown=e=>{
+            const cols=getComputedStyle(group).gridTemplateColumns.split(" ").length;
+            const start=index-scene;
+            const next={Home:start,End:start+19,ArrowRight:index+1,ArrowLeft:index-1,
+                        ArrowUp:index-cols,ArrowDown:index+cols}[e.key];
+            if(next===undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+            e.preventDefault();
+            if(choices[next]) {
+              choose(choices[next]);
+              choices[next].button.focus();
+            }
+          };
+          choices.push(item);
+          group.append(button);
+        });
+      }
+      function paint() {
+        const counts={none:0,west:0,east:0,both:0};
+        const follow=view.value==="follow";
+        let outside=0,updates=0;
+        for(const {row,actor,scene,button} of choices) {
+          const [west,east]=limits(row,follow);
+          const edge=west?(east?"both":"west"):(east?"east":"none");
+          counts[edge]++;
+          outside+=west+east;
+          updates+=row.updates;
+          button.dataset.edge=edge;
+          button.title=actor+" · "+locationName(scene)+" · "+edges[edge]+" · "+
+            fmt(west+east)+" of "+fmt(row.updates)+" updates";
+          button.setAttribute("aria-label",button.title);
+        }
+        const legend=$("#track-key");
+        legend.replaceChildren();
+        for(const [edge,title] of Object.entries(edges)) {
+          const span=el("span"), dot=el("i",undefined,"swatch");
+          dot.dataset.edge=edge;
+          span.append(dot,title+" "+counts[edge]);
+          legend.append(span);
+        }
+        $("#track-count").textContent=fmt(outside)+" of "+fmt(updates)+" updates beyond a limit";
+        choose(picked||choices[0]);
+      }
+      view.onchange=paint;
+      $("#track-filter").onclick=()=>{
+        byActor.value=picked.actor;
+        byScene.value=String(picked.scene);
+        byKind.value="";
+        draw();
+        board.querySelector(".questions-field").focus();
+      };
+      paint();
+    }
+    cameraMap();
     draw();
   }
   activityMap();
@@ -5718,7 +5876,7 @@ dialog #close {display:block}
         !(item.name==="controller-input" && /^(?:host|raw|delivered|aliases|key(?:_raw|_game|_chords)?)_\d+$/.test(key)) &&
         !key.startsWith("first_move_") &&
         !(item.name==="game-room-menu-matrix" && /^(?:pick|repeats)_/.test(key)) &&
-        !(item.name.endsWith("-scene-jobs") && /^filter_scene_\d+_/.test(key)) &&
+        !(item.name.endsWith("-scene-jobs") && /^(?:(?:filter|camera)_scene_\d+_|mood_(?:mask|time)_\d+$)/.test(key)) &&
         !/^(?:\w+_cells_\d+|calendar_input_\d+_\d+|calendar_pick_\d+|(?:first_)?visit_(?:path|edge)_\d+|(?:asc|topic)_grid_\d+_\d+|cue_(?:grid_\w+|hash_\d+)|timed_(?:(?:pick|voices)_\d+_\d+|(?:offset|restart)_\d+))$/.test(key));
       detail.append(el("p",secs(record.duration_ms)+" · Windows x64 Release · "+short(v.source_revision),"muted"));
       if (evidence.length) {
