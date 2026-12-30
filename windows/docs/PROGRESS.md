@@ -4527,3 +4527,7 @@ An immediate Up on a five-item offer used to leave the last item below the 186-p
 ## Keep notebook selection clear of the footer
 
 The paper has room for seven rows but the controls share the bottom row. Windows keeps the selected word within the six-row target on long repeats and wraps. After 439 lessons on each character the test follows all 437 words on the date tab, wraps from the newest to the oldest and back and opens the actions on the selected word.
+
+## Read the archive slot before copying
+
+A wrap from slot 1 to 10 used to move the highlight hundreds of pixels below the list. The archive keeps the active row within the three-row view during easing. The regression copies into slot 10 and returns to slot 1 without the previous 70 idle updates between a wrap and the next action.

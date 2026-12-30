@@ -172,6 +172,9 @@ std::optional<unsigned> RoomMemories::Step(RetailSaveProfile& profile, std::uint
             // 3C8AC / 3C9C0 move the scroll target by one 60-pixel entry.
             const float top = float(state_.selection * 60);
             target_scroll_ = std::clamp(target_scroll_, top - 60.f, top);
+            // Circle can act on the next tick. Keep the whole selected row in
+            // the 180-pixel list even when a wrap or repeat outruns the easing.
+            state_.scroll = std::clamp(state_.scroll, top - 120.f, top);
             effects_.push_back(6);
         }
     } else if (edge & 0x2000) {

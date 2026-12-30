@@ -21,6 +21,8 @@ int CheckMemorySlot(const std::filesystem::path& install,bool writing) {
         const auto initial=sample->bytes();
         const auto touch=[&](unsigned button,bool open=true) {
             Require(!list.Step(*sample,button,open),"A direction copied the diary");
+            const float y=60.f*list.selection()-list.snapshot().scroll;
+            Require(y>=0.f && y+60.f<=180.f,"Selected archive slot clipped during navigation");
         };
         for(unsigned n=0;n<10;++n) touch(down,n==9);
         Require(list.ready() && !list.selection() && list.archive_mode()==writing,"Wrong archive opening");
@@ -144,12 +146,11 @@ int CheckMemorySlot(const std::filesystem::path& install,bool writing) {
         Require(copies==1 && boot.Notebook().archive_actor==int(actor) &&
                 boot.Notebook().archive_entries==state.profile.MainDiaryCount(),"Missing copied rows");
         key(up);
-        wait(70);
         Require(boot.Notebook().selection==9 && boot.Notebook().archive_actor==-1,"No wrap to slot ten");
         key(circle);
         Require(copies==2 && boot.Notebook().archive_slot==10,"Slot ten copy failed");
+        std::cout<<"Visible focus archive slot "<<boot.Notebook().archive_slot<<" copies "<<copies<<std::endl;
         key(down);
-        wait(70);
         Require(boot.Notebook().archive_slot==1,"No wrap to the first slot");
         overwrite(false);
         Require(copies==2,"Negative answer copied a memory");
