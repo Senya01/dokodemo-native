@@ -22,6 +22,7 @@ from native_verification import (
     OUTING_FIELDS, outing_routes, outing_returns, roof_conversations,
     FIRST_MOVES, first_move_ticks, pack_moves,
     TITLE_CAPACITIES, TITLE_CAPACITY_FIELDS, check_title_storage,
+    TITLE_CLOCK_FIELDS, TITLE_MOUNT_FIELDS, TITLE_REACHED, TITLE_TIMES, check_title_changes,
     NEW_YEAR_CONTACTS, new_year_counters, controller_counts, menu_counts, menu_repeat_count, menu_slots,
     ACTIVITY_APPROACHES, activity_tables, pack_activities, pack_approaches,
     pack_activity_moods, activity_mood_summary,
@@ -4536,6 +4537,30 @@ def travel_measurements(name, output):
     return result
 
 
+def read_title_changes(output):
+    rows = [s for s in output.splitlines() if s.startswith(("Title mount", "Title validation",
+                                                            "Title slot changes", "Title clock"))]
+    require(len(rows) == 10 and rows[-2:] == [
+        "Title slot changes rooms 2 new 1 boot 1 menu 1 withdrawn 1",
+        "Title clock earlier/equal/later, 2 changes before validation, notices=4, text pixels=2528, "
+        "declined=1, character selection=1, Continue=2, empty room=1, slot unchanged before entry"],
+        "Missing title slot changes, clock notice or Continue")
+    counts = dict(clock_notices=4, changes_before_validation=2, text_pixels=2528,
+                  cancelled_replacements=1, carousel_entries=1, continues=2, empty_rooms=1)
+    for i, line in enumerate(rows[:5]):
+        m = re.fullmatch(r"Title validation ([a-z]+) ([a-z]+) notices ([0-2]) reached ([a-z]+)", line)
+        require(m, "Bad title validation observations")
+        first, second, n, reached = m.groups()
+        values = TITLE_TIMES.index(first), TITLE_TIMES.index(second), int(n), TITLE_REACHED.index(reached)
+        counts.update({f"clock_{i}_{key}": val for key, val in zip(TITLE_CLOCK_FIELDS, values)})
+    for i, line in enumerate(rows[5:8]):
+        m = re.fullmatch(r"Title mount initial ([01]) choice ([12]) present ([01]) warnings ([01]) ([01]) room ([01])", line)
+        require(m, "Bad title mount observations")
+        counts.update({f"mount_{i}_{key}": int(val) for key, val in zip(TITLE_MOUNT_FIELDS, m.groups())})
+    check_title_changes(counts)
+    return counts
+
+
 def read_title_capacity(output):
     rows = [s for s in output.splitlines() if s.startswith(("Title capacity", "Title storage"))]
     require(len(rows) == len(TITLE_CAPACITIES) + 1, "Missing or duplicate title storage line")
@@ -5215,12 +5240,7 @@ def measurements(name, output):
     if name == "game-title-transition":
         return read_title_capacity(output)
     if name == "game-title-clock":
-        lines = [s for s in output.splitlines() if s.startswith("Title clock ")]
-        require(lines == ["Title clock earlier/equal/later, 2 changes before validation, notices=4, "
-                          "text pixels=2528, declined=1, character selection=1, Continue=2, empty room=1, "
-                          "slot unchanged before entry"], "Missing title clock, blocked selection or cold Continue")
-        return {"clock_notices": 4, "changes_before_validation": 2, "text_pixels": 2528,
-                "cancelled_replacements": 1, "carousel_entries": 1, "continues": 2, "empty_rooms": 1}
+        return read_title_changes(output)
     if name == "game-readoption":
         stages = (("empty", 2, 3, 3), ("mounted", 3, 2, 1), ("cold", 3, 2, 1),
                   ("replacement", 3, 2, 1), ("cancel", 3, 2, 1), ("apply", 3, 0, 0),

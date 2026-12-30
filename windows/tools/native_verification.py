@@ -2143,6 +2143,50 @@ def check_title_storage(found):
     return rows
 
 
+# Verified states for game-title-clock. Mount rows capture presence at
+# boot and just before confirming the menu, not a live check by Continue.
+TITLE_MOUNT_FIELDS = ("initial", "variant", "present", "boot_warning", "menu_warning", "room")
+TITLE_MOUNTS = (
+    (0, 2, 1, 0, 0, 1),  # Arrives during the opening
+    (1, 1, 0, 0, 1, 0),  # Disappears before the menu read
+    (0, 2, 0, 1, 0, 1),  # Arrives during the warning, withdrawn after validation
+)
+TITLE_TIMES = ("earlier", "equal", "later")
+TITLE_REACHED = ("menu", "carousel", "transition", "room")
+TITLE_CLOCK_FIELDS = ("start", "finish", "notices", "reached")
+TITLE_CLOCKS = (
+    (0, 0, 2, 1), (1, 1, 1, 0), (2, 0, 1, 0), (0, 2, 0, 2), (2, 2, 0, 3),
+)
+
+
+def check_title_changes(counts):
+    base = dict(clock_notices=4, changes_before_validation=2, text_pixels=2528,
+                cancelled_replacements=1, carousel_entries=1, continues=2, empty_rooms=1)
+    group = {}
+    for kind, fields, cases in (("mount", TITLE_MOUNT_FIELDS, TITLE_MOUNTS),
+                                ("clock", TITLE_CLOCK_FIELDS, TITLE_CLOCKS)):
+        group[kind] = []
+        for i, values in enumerate(cases):
+            row = dict(zip(fields, values))
+            base.update({f"{kind}_{i}_{key}": val for key, val in row.items()})
+            group[kind].append(row)
+    require(counts == base and all(type(value) is int for value in counts.values()),
+            "Invalid title mount or clock sequence")
+    return group
+
+
+def title_changes(tests, *, current=True):
+    test = tests.get("game-title-clock")
+    if not test or test["state"] != "passed":
+        return {}
+    counts = test["observations"]
+    if not current and not any(k.startswith(("mount_", "clock_0_")) for k in counts):
+        return {}
+    require(test["programs"] == ["post-profile-tests.exe"] and test["scripts"] == ["test_room_readoption.py"],
+            "Unexpected title clock runner")
+    return check_title_changes(counts)
+
+
 def menu_dispatch(tests, *, current=True):
     """Admit only selections with both a result and a verified input recipient."""
     test = tests.get("game-room-menu-matrix")
@@ -3798,6 +3842,7 @@ def validate_record(run, *, archived=False):
     first_moves(run["tests"], current=False)
     controller_input(run["tests"], current=False)
     title_storage(run["tests"], current=False)
+    title_changes(run["tests"], current=False)
     menu_dispatch(run["tests"], current=False)
     activity_tables(run["tests"], current=False)
     card_reports(run["tests"], current=False)
@@ -3875,6 +3920,7 @@ def verification(root, features, plan, run=None, local=None):
         first_moves(results)
         controller_input(results)
         title_storage(results)
+        title_changes(results)
         menu_dispatch(results)
         activity_tables(results)
         card_reports(results)

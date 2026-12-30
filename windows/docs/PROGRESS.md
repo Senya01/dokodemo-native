@@ -4413,3 +4413,7 @@ The release verifier requires all seven ordered pairs from game-title-transition
 ## The slot changes while the title is open
 
 The title test runs on a private copy of a completed stay. When the slot arrives during the opening, Continue loads the empty room. When the slot disappears, New Pokepi uses the menu free space reading and opens the carousel after confirmation. The last case adds a slot during a boot warning, confirms that warning and removes the slot after the second read. Continue uses the profile it already read. Each case checks both menu settings and the bytes of all six files in the isolated mount. The original slot stays unchanged.
+
+## Evidence for each title clock and slot decision
+
+The Windows record keeps three slot changes and five clock comparisons. Each comparison records both clock values relative to the save, notice count and the last observed screen. One route ends as the transition starts. A separate later-time route reaches the empty room. Current records require all 45 measurements from the pinned test and wrapper. Older records with no slot or clock rows leave the grid empty.

@@ -4516,18 +4516,50 @@ Chest entry=2 controls=6 clocks=2 reset=2"""
         self.assertEqual(title_storage({}), [])
 
     def test_title_clock_notice_includes_text_and_the_other_choice(self):
-        row = ("Title clock earlier/equal/later, 2 changes before validation, notices=4, text pixels=2528, "
-               "declined=1, character selection=1, Continue=2, empty room=1, slot unchanged before entry")
+        from native_verification import title_changes
+
         name = "game-title-clock"
-        self.assertEqual(measurements(name, row), {
-            "clock_notices": 4, "changes_before_validation": 2, "text_pixels": 2528,
-            "cancelled_replacements": 1, "carousel_entries": 1, "continues": 2, "empty_rooms": 1})
-        for token in ("earlier", "equal", "later", "2 changes", "notices=4", "2528", "declined=1",
+        lines = [
+            "Title validation earlier earlier notices 2 reached carousel",
+            "Title validation equal equal notices 1 reached menu",
+            "Title validation later earlier notices 1 reached menu",
+            "Title validation earlier later notices 0 reached transition",
+            "Title validation later later notices 0 reached room",
+            "Title mount initial 0 choice 2 present 1 warnings 0 0 room 1",
+            "Title mount initial 1 choice 1 present 0 warnings 0 1 room 0",
+            "Title mount initial 0 choice 2 present 0 warnings 1 0 room 1",
+            "Title slot changes rooms 2 new 1 boot 1 menu 1 withdrawn 1",
+            "Title clock earlier/equal/later, 2 changes before validation, notices=4, text pixels=2528, "
+            "declined=1, character selection=1, Continue=2, empty room=1, slot unchanged before entry",
+        ]
+        row = "\n".join(lines)
+        actual = measurements(name, row)
+        old = {"clock_notices": 4, "changes_before_validation": 2, "text_pixels": 2528,
+               "cancelled_replacements": 1, "carousel_entries": 1, "continues": 2, "empty_rooms": 1}
+        self.assertEqual({k: actual[k] for k in old}, old)
+        record = dict(programs=["post-profile-tests.exe"], scripts=["test_room_readoption.py"],
+                      state="passed", observations=actual)
+        samples = title_changes({name: record})
+        self.assertEqual([x["room"] for x in samples["mount"]], [1, 0, 1])
+        self.assertEqual([x["reached"] for x in samples["clock"]], [1, 0, 0, 2, 3])
+        self.assertEqual(title_changes({name: dict(record, observations=old)}, current=False), {})
+        self.assertEqual(title_changes({name: dict(record, state="failed")}), {})
+        with self.assertRaises(ValueError):
+            title_changes({name: dict(record, observations=old)})
+        with self.assertRaises(ValueError):
+            title_changes({name: dict(record, scripts=[])})
+        for key in actual:
+            for replacement in (actual[key] + 1, float(actual[key])):
+                with self.assertRaises(ValueError, msg=key):
+                    title_changes({name: dict(record, observations={**actual, key: replacement})})
+        for token in (*lines, "earlier", "equal", "later", "2 changes", "notices=4", "2528", "declined=1",
                       "selection=1", "Continue=2", "room=1", "unchanged"):
             with self.assertRaises(ValueError):
                 measurements(name, row.replace(token, "-", 1))
-        with self.assertRaises(ValueError):
-            measurements(name, row+"\n"+row)
+        for bad in (row + "\n" + row, row.replace(lines[0], lines[1]), row.replace("withdrawn 1", "withdrawn 0"),
+                    row.replace("choice 1", "choice 2"), row.replace("notices 1", "notices 2")):
+            with self.assertRaises(ValueError):
+                measurements(name, bad)
 
     def test_title_options_require_mute_at_handoff_and_music_request(self):
         name = "game-readoption"
