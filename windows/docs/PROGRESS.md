@@ -5047,3 +5047,7 @@ Close the travel menu on the last update of a day. Whether the player selects th
 ## Keyboard shortcuts on the map
 
 Alt with an arrow key used to move the active square and cancel the shortcut. Detail controls now leave Alt and Meta combinations to the browser. The ordinary arrow keys still change the selection, and Shift with Left or Right still switches groups.
+
+## Returning to a hidden test
+
+Going back to a check hidden by Find or Open checks only now reveals the check and brings it into view. Closing the narrow inspector returns focus to the same tile. Checks at widths of 320, 390 and 1,360 pixels cover a text search and the open checks filter.

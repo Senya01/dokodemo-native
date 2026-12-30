@@ -7327,11 +7327,15 @@ dialog #close {display:block}
     }
   });
   $("#close").onclick=()=>sheet.close();
+  function revealTile(key) {
+    if (sheet.open) sheet.close();
+    const target=tiles.get(key);
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"center"});
+  }
   $("#locate").onclick=()=>{
     clearFilters();
-    if (sheet.open) sheet.close();
-    tiles.get(current).focus({preventScroll:true});
-    tiles.get(current).scrollIntoView({block:"center"});
+    revealTile(current);
   };
   const search=$("#find"), only=$("#open");
   const searchable=new Map();
@@ -7421,7 +7425,12 @@ dialog #close {display:block}
   window.addEventListener("hashchange",()=>{
     const tile=location.hash.slice(1);
     if (entries.has(tile)) {
+      const target=tiles.get(tile);
+      const filtered=target.disabled || target.closest("[hidden]");
       clearFilters();
+      // A filtered fragment could not receive focus. Give the narrow
+      // inspector a visible tile to return to when the dialog closes.
+      if (filtered) revealTile(tile);
       select(tile);
       return;
     }
