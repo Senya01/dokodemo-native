@@ -65,6 +65,85 @@ void RequireBranch(const gameplay::RoomScriptVisits& trace,unsigned gate,unsigne
           "Unexpected person or player branch");
 }
 
+// The first day group includes a profile story. Its switch reads
+// G9[6] in order 3, 0, 1, 2. Only type 2 draws a second word.
+template<class Initialize>
+void InuProfileStory(const std::filesystem::path& dir,gameplay::AcceptedProfile& profile,
+                     const Initialize& initialize,const recovered::PackageView& font,ObservedProgram& seen) {
+    constexpr unsigned topic=0x51083;
+    struct Case { unsigned arm,opening,filter,line,row; };
+    constexpr Case cases[]{
+        {2,0x51134,0x7edf,0x51185,26},
+        {3,0x511a9,0x7eeb,0x511fa,93},
+        {4,0x5121e,0x7ef7,0x51288,26},
+        {1,0x510bf,0x7ed3,0x51110,10}
+    };
+    const auto prior=profile;
+    unsigned returned=0;
+    for(int blood=0;blood<4;++blood) {
+        const auto& item=cases[blood];
+        profile=gameplay::AdoptProfile(3,prior.nickname,prior.player,2,1980,1,1,blood,prior.phone,prior.adopted_at);
+        const auto birthday=profile.packed_birthday;
+        auto state=std::make_unique<ReturnedVisit>();
+        initialize(state->talk,state->body,2,12);
+        profile=prior;
+        auto& talk=state->talk;
+        talk.SetRoomDay(2);
+        talk.SetCalendarMinute(recovered::CalendarScalar7C660(recovered::CalendarRecord689B8({2026,11,20,12,0})));
+        auto& words=talk.vocabulary();
+        words.BeginConversation();
+        Check(words.FieldInt(600,24)==blood && words.MatchesPredicate(item.row,item.filter) &&
+              (blood!=2 || words.MatchesPredicate(93,0x7f03)),"Missing Inu profile or story word");
+        gameplay::RoomActivityEvent events;
+        std::string error;
+        if(!events.Load(dir,birthday,error,gameplay::RoomTopicTable::Actor::inu))
+            throw std::runtime_error(error);
+        events.SetStayDay(2,14,talk.progress_flags());
+        recovered::RngNativeOwner draws;
+        draws.ApplyInitializerTimeT32(168,4,"Inu profile story");
+        gameplay::RoomEventSelection choice;
+        for(unsigned n=0;n<2048 && choice.topic_pc!=topic;++n) {
+            auto available=events;
+            choice=available.SelectDayGroup(draws);
+        }
+        Check(choice.selected_row==57 && choice.topic_pc==topic,"Wrong Inu day-group story");
+        const auto& pool=talk_sweep::ReadSpeech(talk).pool;
+        for(unsigned first:{0u,1u}) for(unsigned last:{0u,1u}) {
+            const auto trace=talk_sweep::Track(talk,true);
+            Counts totals;
+            Paths path{Draws::zero,false,true};
+            TopicProbe probe;
+            RunPath(talk,state->body,font,3,0,0,topic,path,{first,last},totals,&choice,nullptr,&probe);
+            const auto hits=[&](unsigned site,unsigned op,unsigned arm=0) {
+                return std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                    return step.site==site && step.opcode==op && step.arm==arm;
+                });
+            };
+            Check(totals.direct==1 && totals.accepted==2 && totals.alternate==first+last &&
+                  hits(0x510b7,0x13,item.arm)==1 && probe.messages.count(item.opening) &&
+                  hits(0x5134f,0x13,last+1)==1 && probe.messages.count(last?0x513f2:0x5137e) &&
+                  !hits(0x512cf,0x31) && hits(0x51424,0x31)==1,"Wrong Inu profile case or return");
+            Check(probe.options.size()==2 &&
+                  probe.options[0]==std::vector<std::string>{pool.at(0xa009),pool.at(0xd19f)} &&
+                  probe.options[1]==std::vector<std::string>{pool.at(0xbc79),pool.at(0xd1c5)},
+                  "Wrong Inu story menus");
+            const auto word=[&](unsigned line,unsigned local,unsigned control,unsigned row) {
+                const auto& use=probe.operands.at(line).at(local-1);
+                Check(use.row==int(row) && use.local==local && use.field==1 && use.control_pc==control &&
+                      probe.messages.at(line).substr(use.offset,use.length)==words.FieldText(row,1),
+                      "Wrong word or slot in Inu's profile story");
+            };
+            Check(probe.operands.at(item.line).size()==(blood==2?2u:1u),"Incorrect story word count");
+            word(item.line,1,item.line+3,item.row);
+            if(blood==2) word(item.line,2,0x51290,93);
+            word(0x5130f,1,0x5131a,item.row);
+            RecordProgram(seen,*trace);
+            ++returned;
+        }
+    }
+    std::cout<<"Inu profile story blood types 4 reply pairs 4 returned "<<returned<<'\n';
+}
+
 // Compare the day before the twentieth birthday with the birthday itself.
 template<class Initialize>
 void InuMatchmaking(gameplay::AcceptedProfile& profile,const Initialize& initialize,

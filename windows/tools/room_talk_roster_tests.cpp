@@ -2171,6 +2171,7 @@ void CheckFallbackRoster(const std::filesystem::path& dir,const recovered::Packa
         if(species==3) {
             first_day::Inu(dir,font,base,base_actor,seen);
             first_day::InuBreaks(dir,font,base,base_actor,seen);
+            player_forms::InuProfileStory(dir,profile,initialize,font,seen);
             player_forms::InuMatchmaking(profile,initialize,font,seen);
             player_forms::InuFeelingOlder(profile,initialize,font,seen);
             player_forms::YoungAge(profile,initialize,font,seen);

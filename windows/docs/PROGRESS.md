@@ -4991,3 +4991,7 @@ Pressing Back just as the carousel became interactive used to leave the guide lo
 ## Toro’s lunch question after a lesson
 
 After a food lesson, the test enters the noon selector and chooses the second opening reply. Submitting the learned spelling reuses row 163 on all three lines. The temporary row is released and the lesson count stays unchanged. Both replies return to the caller. The combined traces reach all 209 commands in procedure 1954.
+
+## Inu’s question about blood type
+
+Sixteen controlled conversations cover the four choices in the profile editor and both answers at each prompt. The test checks both words on the longer path and follows the return. The combined traces reach 196 of 201 commands in procedure 1182. The switch default is outside the profile editor’s four choices.
