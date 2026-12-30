@@ -2098,6 +2098,10 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
     bool invited=false,opened_bag=false,bag_closed=false,diary_created=false;
     unsigned presents=0,previous=0,last_message=0;
     bool moved=false, introduction_checked=false;
+    // Inspect the first complete four-line panel in the actual game
+    // framebuffer, separately from the isolated activity silhouettes.
+    constexpr unsigned intro[]{0,0x5ac3e,0x5f96b,0x63751,0x6279c};
+    bool panel_seen=false, text_seen=false;
     unsigned completed_activities=0;
     RoomActivitySnapshot previous_activity{};
     std::set<unsigned> message_sites;
@@ -2124,6 +2128,34 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
             throw std::runtime_error(std::string(name)+" room at update "+std::to_string(frame)+": "+room.last_error());
         previous=buttons;
         const auto state=room.conversation_snapshot();
+        if(state.message_pc==intro[actor] && !text_seen) {
+            unsigned fill=0,ink=0,left=480,right=0,cabinet=0,wall=0;
+            for(unsigned y=0;y<272;++y) for(unsigned x=0;x<480;++x) {
+                const auto* p=vram.data()+offset+4*(512*y+x);
+                if(y>=110 && y<135) {
+                    if(x>=18 && x<30) cabinet+=p[0];
+                    if(x>=74 && x<86) wall+=p[0];
+                }
+                if(x<240) continue;
+                if(p[0]==0xfb && p[1]==0xf3 && p[2]==0xbb) {
+                    left=std::min(left,x);
+                    right=std::max(right,x);
+                    ++fill;
+                }
+                if(x>=306 && x<=461 && p[0]==0x55 && p[1]==0x2f && p[2]==0x0d) ++ink;
+            }
+            if(fill>=8000 && right>=left && right-left==155) {
+                Require(left==306 && right==461,"Intro dialogue shifted out of its column");
+                // With Robo's raised arm the cabinet edge moves between
+                // two 12 x 25 patches. In the old view both saw the cabinet.
+                if(actor==1 && !panel_seen)
+                    Require(wall>cabinet+300*70,"Robo lost the camera space for the first line");
+                panel_seen=true;
+                text_seen=ink!=0;
+                if(text_seen) std::cout<<name<<" opening panel "<<left<<".."<<right
+                                      <<" ink "<<ink<<" at "<<frame<<'\n';
+            }
+        }
         if(state.message_pc && state.message_pc!=last_message) {
             Require(invited,"Held Circle accepted the first-day invitation");
             message_sites.insert(state.message_pc);
@@ -2137,6 +2169,7 @@ int CheckNamedIntroduction(const std::filesystem::path& game,unsigned answer,boo
         }
         if(opened_bag && !room.inventory_snapshot().visible) bag_closed=true;
         if(room.introduction_finished() && !introduction_checked) {
+            Require(panel_seen && text_seen,"The first room message never showed a full panel with text");
             if (actor>=2) {
                 constexpr unsigned first[]{0x5f96b,0x63751,0x6279c};
                 constexpr unsigned gift[]{0x630b9,0x672d4,0x670d9};

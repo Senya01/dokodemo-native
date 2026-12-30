@@ -4385,3 +4385,7 @@ Choose Dialogue close-up under Camera limits by scene. The 100 tiles each cover 
 ## Dialogue checks on the README map
 
 The README shows one dialogue tile per companion and location. Gold marks the 68 cases with an earlier overlap or edge contact. Blue marks the 16 other cases with a camera adjustment. Green marks the 16 cases that needed no camera adjustment. These are native rendering measurements within existing checks. They do not increase the feature count or establish PSP matching.
+
+## The opening line in the room
+
+The Robo, Usagi, Inu and Kaeru introduction tests check the first full panel in the actual 480 by 272 framebuffer. Each must show the panel interior across columns 306 to 461 with visible text. The Robo case also samples the cabinet edge against the wall, so a misplaced speaker cannot pass on the panel position alone. On the first full panel, the measured red-channel difference was −12.7 in the earlier Windows frame and 135.8 with the camera correction. Toro keeps the existing cabinet and return checks.
