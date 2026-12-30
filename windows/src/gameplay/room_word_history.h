@@ -26,6 +26,8 @@ struct RoomNjFirstSlot {
 struct RoomNjSuffix {
     std::map<unsigned,unsigned> resulting_class;
     std::vector<RoomNjFirstSlot> whole_slots, prefix_slots;
+    // Supplied by the general kana search. Projected groups use their own slots.
+    std::vector<bool> allowed_initial;
 };
 
 // GuiSoftkey owns the two banks. 1FD80 opens an edit session on it.
@@ -39,6 +41,7 @@ public:
     static constexpr std::size_t registration_slots=(0x223a-62)/(85+2);
     // Two counts and six bytes per row in the native save extension.
     static constexpr std::size_t max_saved_bytes=4+learning_slots*(6+27)+registration_slots*(6+2*field_bytes);
+    bool empty() const { return learned_.empty() && registered_.empty(); }
     bool Learn(const RoomNjCandidate& selected);
     bool Register(std::string_view reading, std::string_view written);
     std::vector<std::uint8_t> Save() const;

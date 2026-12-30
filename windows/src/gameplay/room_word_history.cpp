@@ -16,6 +16,8 @@ std::optional<RoomNjCandidate> JoinedPrefix(const RoomNjCandidate& head,std::str
                                              const RoomNjSuffix& suffix) {
     if(query.size()<2 || head.reading!=query.substr(0,2) ||
        head.written.size()+query.size()-2>RoomWordHistory::field_bytes) return {};
+    if(!suffix.allowed_initial.empty() &&
+       (head.left_pos>=suffix.allowed_initial.size() || !suffix.allowed_initial[head.left_pos])) return {};
     const auto end=suffix.resulting_class.find(head.right_pos);
     if(end==suffix.resulting_class.end()) return {};
     return RoomNjCandidate{std::string(query),head.written+std::string(query.substr(2)),head.left_pos,end->second};

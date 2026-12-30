@@ -56,6 +56,38 @@ struct Lists {
     }
 };
 
+void learned_particle(const RoomWordConversion& cold) {
+    // Select a real single-kanji alternative absent from the cold joins.
+    const Text stem="\x82\xd0", particle="\x82\xf0", blocked="\x82\xa2";
+    const auto heads=cold.Lookup(stem), plain=cold.Lookup(stem+particle), other=cold.Lookup(stem+blocked);
+    check(heads && plain && other,"Missing phonetic queries for a learned stem");
+    const auto absent=[](const auto& rows,const Text& spelling) {
+        return std::none_of(rows.begin(),rows.end(),[&](const auto& r){ return r.written==spelling; });
+    };
+    const auto head=std::find_if(heads->begin(),heads->end(),[&](const auto& row) {
+        return row.reading==stem && row.left_pos==186 && row.right_pos==32 &&
+               absent(*plain,row.written+particle) && absent(*other,row.written+blocked);
+    });
+    check(head!=heads->end(),"No single-kanji selection for the learned join");
+    auto live=cold;
+    Text written,reading,input=stem;
+    check(live.CommitCandidate(*head,written,reading,input,8)==true &&
+          written==head->written && reading==stem,"Failed to learn the selected head");
+    const auto verify=[&](const RoomWordConversion& engine,unsigned left) {
+        const auto joined=engine.Lookup(stem+particle), denied=engine.Lookup(stem+blocked);
+        check(joined && !joined->empty() && joined->front().written==written+particle &&
+              joined->front().reading==stem+particle && joined->front().left_pos==left &&
+              joined->front().right_pos==257,"Lost learned head or terminal class on a legal join");
+        check(denied && absent(*denied,written+blocked),"Attached an incompatible ending");
+    };
+    verify(live,190);
+    check(live.FinishWord(written,reading) && reading==stem,"Failed to register the learned head");
+    verify(live,198);
+    auto restored=cold;
+    check(restored.RestoreHistory(live.SaveHistory()),"Cannot reload the learned head");
+    verify(restored,198);
+}
+
 void learn(const RoomWordConversion& cold, unsigned index, unsigned alternative, const char* reference) {
     const auto query=prefix+suffixes[index];
     const auto candidates=cold.Lookup(query);
@@ -97,6 +129,7 @@ int main(int argc, char** argv) try {
     RoomWordConversion cold;
     Text error;
     if (!cold.Load(argv[1],error)) throw std::runtime_error(error);
+    learned_particle(cold);
     Lists original;
     for (const auto& suffix : suffixes) original.read(cold,prefix+suffix);
     original.verify("Cold","3d464f4dd1cc8ae7488feb5a61b331307e14a7f58f08c05606e352233daee5e5");

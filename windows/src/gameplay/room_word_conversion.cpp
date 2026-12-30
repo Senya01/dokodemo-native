@@ -683,7 +683,33 @@ std::optional<std::vector<RoomWordConversion::Candidate>> RoomWordConversion::Lo
     std::vector<Candidate> predictions;
     for(const auto& row:lexicon_.predictions)
         if(row.reading.compare(0,query.size(),query)==0) predictions.push_back(row);
-    auto choices=history_.Compose(query,predictions,Lexicon::KanaSearch(lexicon_,query).Forms());
+    // The projected groups supply these connections only for selected
+    // readings. The graded one-kana tails have one terminal class per
+    // compatible predecessor, so grade cannot change the joined spelling or class.
+    RoomNjSuffix suffix;
+    if(!history_.empty() && query.size()==4 && query[0]=='\x82' && query[2]=='\x82') {
+        const auto tail=query.substr(2);
+        for(const auto& item:lexicon_.Entries(tail)) {
+            const auto& form=item.form;
+            if(!item.IsSuffix() || !lexicon_.Allows(lexicon_.terminal_class,form.right_pos)) continue;
+            if(form.written!=tail) {
+                suffix.resulting_class.clear();
+                break;
+            }
+            // Keep the first compatible terminal in dictionary order.
+            for(unsigned prev=1;prev<=lexicon_.right_count;++prev)
+                if(lexicon_.Allows(form.left_pos,prev))
+                    suffix.resulting_class.emplace(prev,form.right_pos);
+        }
+        // A selected prediction need not be allowed to open a phrase.
+        // Match KanaSearch::Forms when it is reused as a learned head.
+        if(!suffix.resulting_class.empty()) {
+            suffix.allowed_initial.resize(lexicon_.left_count+1);
+            for(unsigned left=1;left<=lexicon_.left_count;++left)
+                suffix.allowed_initial[left]=lexicon_.Allows(left,lexicon_.initial_class);
+        }
+    }
+    auto choices=history_.Compose(query,predictions,Lexicon::KanaSearch(lexicon_,query).Forms(),suffix);
     if(choices.size()>100) choices.resize(100);
     return choices;
 }

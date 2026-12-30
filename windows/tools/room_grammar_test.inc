@@ -157,11 +157,114 @@ int Connections(const std::filesystem::path& directory) {
     RoomWordConversion cold;
     Text error;
     if(!cold.Load(directory,error)) throw std::runtime_error(error);
+    // Find an offered prediction whose class cannot start a phrase.
+    // Its user registration can start one and promote the same spelling.
+    unsigned promotions=0;
+    for(unsigned trail=0x9f;trail<=0xf1;++trail) {
+        const Text stem{'\x82',static_cast<char>(trail)};
+        if(stem==prefix || !Phonetic(stem)) continue;
+        const auto heads=cold.Lookup(stem);
+        check(bool(heads),"Missing one-kana search");
+        for(const auto& head:*heads) {
+            if(head.reading!=stem || head.left_pos==186 || linked(head.left_pos,1)) continue;
+            auto live=cold;
+            Text written,reading,input=stem;
+            check(live.CommitCandidate(head,written,reading,input,8)==true && reading==stem,
+                  "Cannot select a prediction with a restricted initial class");
+            const auto saved=live.SaveHistory();
+            auto registered=live;
+            check(registered.FinishWord(written,reading),"Cannot finish the predicted spelling");
+            for(const auto* tail:endings) {
+                if(tail->reading.size()!=2 || tail->reading[0]!='\x82' || tail->grade ||
+                   tail->reading!=tail->written || !linked(2,tail->right) ||
+                   !linked(tail->left,head.right_pos) || !linked(tail->left,101)) continue;
+                const auto key=stem+tail->reading, spelling=written+tail->reading;
+                const auto plain=cold.Lookup(key), chosen=registered.Lookup(key);
+                if(!plain || plain->empty() || plain->front().written==spelling ||
+                   !chosen || chosen->empty() || chosen->front().written!=spelling ||
+                   chosen->front().left_pos!=198) continue;
+                auto verify=[&] {
+                    const auto rows=live.Lookup(key);
+                    check(rows && std::equal(rows->begin(),rows->end(),plain->begin(),plain->end(),
+                        [](const auto& a,const auto& b) {
+                            return a.written==b.written && a.reading==b.reading &&
+                                   a.left_pos==b.left_pos && a.right_pos==b.right_pos;
+                        }),"An invalid initial class changed the two-kana order or grammar");
+                };
+                verify();
+                check(live.RestoreHistory({}) && live.RestoreHistory(saved),"Cannot restore the prediction");
+                verify();
+                ++promotions;
+            }
+        }
+    }
+    check(promotions>0,"Missing registration that legally promotes the joined spelling");
     std::cout<<"Grammar boundaries "<<connected.size()<<" admitted "<<admitted.size()
              <<" complete "<<complete.size()<<" partial "<<partial.size()<<" negative "<<refused.size()<<'\n';
     Lists lists;
     for(const auto& key:keys) lists.read(cold,key);
     lists.verify("Connections","cb84fe6dfee9e2de54bfb0ba7a9226d7fd831b2f2dc1b3c0cf0b061c3776c23f");
+    // Include every terminal alternative for a graded key, even grade zero.
+    // The connection matrix must give one class per compatible predecessor.
+    std::map<Text,std::map<unsigned,unsigned>> graded;
+    for(const auto* row:endings)
+        if(row->grade && row->reading.size()==2 && row->reading[0]=='\x82' && linked(2,row->right))
+            graded.try_emplace(row->reading);
+    for(const auto* row:endings) {
+        if(!graded.count(row->reading) || !linked(2,row->right)) continue;
+        check(row->written==row->reading,"A graded ending changes its spelling");
+        for(unsigned prev=1;prev<=lexicon.outgoing;++prev) {
+            if(!linked(row->left,prev)) continue;
+            auto& target=graded.at(row->reading)[prev];
+            check(!target || target==row->right,"Graded ending requires ranking by class");
+            target=row->right;
+        }
+    }
+    Text accepted,blocked;
+    for(const auto& [key,links]:graded) (links.count(101)?accepted:blocked)=key;
+    check(graded.size()==2 && !accepted.empty() && !blocked.empty(),"Missing contrasting graded endings");
+
+    // Select a real base that cannot take either ending. Registration
+    // reclassifies it and permits exactly one of the two joins.
+    auto witness=[&] {
+        for(unsigned trail=0x9f;trail<=0xf1;++trail) {
+            const Text stem{'\x82',static_cast<char>(trail)};
+            if(stem==prefix || !Phonetic(stem)) continue;
+            const auto heads=cold.Lookup(stem);
+            if(!heads) continue;
+            for(const auto& head:*heads) {
+                if(head.reading!=stem || head.left_pos!=190 || head.right_pos==32 ||
+                   head.written.size()!=2 || static_cast<unsigned char>(head.written[0])<0x89 ||
+                   graded.at(accepted).count(head.right_pos) || graded.at(blocked).count(head.right_pos)) continue;
+                auto absent=[&](const RoomWordConversion& engine,const Text& tail) {
+                    const auto rows=engine.Lookup(stem+tail);
+                    return rows && std::none_of(rows->begin(),rows->end(),
+                        [&](const auto& item){ return item.written==head.written+tail; });
+                };
+                if(!absent(cold,accepted) || !absent(cold,blocked)) continue;
+                auto live=cold;
+                Text written,reading,input=stem;
+                check(live.CommitCandidate(head,written,reading,input,8)==true &&
+                      absent(live,accepted) && absent(live,blocked),"Joined an incompatible learned base");
+                check(live.FinishWord(written,reading) && reading==stem,"Failed to register a base");
+                const auto verify=[&] {
+                    const auto rows=live.Lookup(stem+accepted);
+                    check(rows && std::any_of(rows->begin(),rows->end(),[&](const auto& item) {
+                        return item.written==written+accepted && item.reading==stem+accepted &&
+                               item.left_pos==198 && item.right_pos==graded.at(accepted).at(101);
+                    }),"Missing the registered spelling with its graded terminal");
+                    check(absent(live,blocked),"Registered spelling took a disconnected graded terminal");
+                };
+                verify();
+                const auto saved=live.SaveHistory();
+                check(live.RestoreHistory({}) && live.RestoreHistory(saved),"Failed to reload the registration");
+                verify();
+                return true;
+            }
+        }
+        return false;
+    };
+    check(witness(),"No keyboard base distinguishes the graded joins");
     return 0;
 }
 

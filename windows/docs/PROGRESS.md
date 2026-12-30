@@ -4567,3 +4567,7 @@ The introduction test now saves a custom question, reloads the dictionary and qu
 ## The completed profile after a farewell
 
 The normal and extended endings keep the completed slot until a new System save. The replacement driver used to wait for a single filled row and failed after the title began restoring all seven. It now requires confirmation on the complete form, checks the diary against the player from the completed stay and compares the player, gender, birthday, blood group and phone after saving. The linked route covers a new Toro and a different companion, Robo. The first adoption still uses guided entry.
+
+## Particles after a learned spelling
+
+A two-kana query can now reuse a spelling learned from one kana even outside the groups with precomputed links. The start of a phrase, the join and the terminal all have to agree with the grammar table. A prediction that cannot open the phrase leaves the whole-word order unchanged. Registration can change its grammatical class. The tests cover learned and registered choices, two graded endings, a blocked join and a reload. Longer expressions and full candidate ranking remain separate.
