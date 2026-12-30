@@ -5343,3 +5343,7 @@ The word continues after each of the two shorter effects ends. At each of five v
 ## Four sounds during one turn
 
 A replay uses the ticks of nine requests captured from a local Friends round. At the usual Windows update rate the preceding cue has reached sample 2,692 when the losing turn adds three more voices. The test checks the actual buffers and the order in which the voices end. Timing is controlled and device output is disabled.
+
+## Toro’s noon question
+
+The first interview provides the work and school answers. A controlled noon selection checks both follow-ups, response labels and returns. Its 90 distinct commands combine with the other paths to cover all 99 in this procedure. The turn skips earlier scheduling checks.

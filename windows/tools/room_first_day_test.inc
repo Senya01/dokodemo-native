@@ -46,10 +46,45 @@ std::unique_ptr<ReturnedVisit> Survey(const std::filesystem::path& dir,
 void Toro(const std::filesystem::path& dir,const recovered::PackageView& font,
           const gameplay::RoomTalkState& base,const gameplay::ColdRoomActor& actor,ObservedProgram& seen) {
     const auto& pool=talk_sweep::ReadSpeech(base).pool;
+    // The existing first-day room starts at noon. Select the hourly child
+    // through the real table, then replay each answer from the interview.
+    gameplay::RoomTopicTable hourly;
+    std::string error;
+    if(!hourly.Load(dir,gameplay::RoomTopicTable::Actor::toro,0,error))
+        throw std::runtime_error(error);
+    recovered::RngNativeOwner draws;
+    draws.ApplyInitializerTimeT32(1,1,"Toro noon question");
+    const auto noon=hourly.Select(100+12/3,false,draws);
+    Check(noon.selected_row==72 && noon.topic_pc==0x83947 && !noon.queued && !noon.progress_on_success,
+          "Wrong Toro noon question");
     unsigned visits=0;
     for(bool works:{false,true}) for(bool married:{false,true}) {
         auto after=Survey(dir,font,base,actor,{0,0x11b51,0x11b96,0x11c39,18},works,married,seen);
         for(unsigned answer:{0u,1u}) {
+            if(!married) {
+                auto talk=std::make_unique<gameplay::RoomTalkState>(after->talk);
+                const auto trace=talk_sweep::Track(*talk,true);
+                TopicProbe question;
+                Counts totals;
+                Paths path{Draws::zero,false,true};
+                RunPath(std::move(*talk),after->body,font,0,0,*noon.selected_row,*noon.topic_pc,
+                        path,{answer},totals,&noon,nullptr,&question);
+                Check(totals.direct==1 && totals.accepted==1 && totals.alternate==answer &&
+                      question.options.size()==1 && question.options.front().size()==2 &&
+                      question.options.front()[0]==pool.at(works?0x108f3:0x1090c) &&
+                      question.options.front()[1]==pool.at(0x108fa),
+                      "Toro ignored the player's work or school answer at noon");
+                if(!answer) question.Expect(0x83a40,pool.at(works?0x10901:0x10913));
+                const unsigned first=works?0x83984:0x839b3, last=works?0x8399c:0x839cb;
+                Check(question.messages.count(0x83a63)==unsigned(!answer) &&
+                      question.messages.count(0x83aaf)==answer &&
+                      std::count_if(trace->program.begin(),trace->program.end(),[&](const auto& step) {
+                          return step.site>=first && step.site<=last;
+                      })==10 && std::any_of(trace->program.begin(),trace->program.end(),[](const auto& step) {
+                          return step.site==0x83ad0 && step.opcode==0x31;
+                      }),"Toro missed the noon answer branch or its return");
+                RecordProgram(seen,*trace);
+            }
             TopicProbe skipped;
             CheckProfileTopic(after->talk,after->body,font,0,971,0x1eba6,{answer},skipped,{},seen);
             skipped.Expect(0x1ec04,pool.at(works?0x9455:0x82cd));
