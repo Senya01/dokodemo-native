@@ -4133,3 +4133,7 @@ Timing by mood keeps the same row order in the README and in the interactive map
 ## Conversation zoom near the depth keys
 
 The conversation camera now rounds down to tenths when it chooses a depth interval. It interpolates the original coordinate between the two matching angles. Rounding to the nearest tenth could choose the next interval early or jump to the default 30 degrees just below the deepest key. The game and the actor tests share the same camera code. Each companion checks 70 depth and framing combinations, including the floats immediately before and after each key. These boundary inputs are controlled examples.
+
+## Camera tracking during each activity
+
+The test feeds each real movement sample into separate copies of the gameplay camera. One tracks the whole scene and one follows the companion. Each copy starts from a fresh camera toggle. Across 14,579 controlled activity plays, 4,693,436 updates checked the scene limits, both tracking positions, viewing angles and depth curves. The inputs come from the activity tests, including their 20 separately prepared rows. These are component checks. They do not measure screen pixels or imply every activity occurs in a normal playthrough.

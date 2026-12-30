@@ -164,7 +164,56 @@ void Update(Node& v) {
     if(!v.actor.Advance()) throw std::runtime_error("Activity failed: "+v.actor.error());
     if(auto flag=v.actor.game28_write()) v.tv=*flag!=0;
 }
-Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr) {
+// Feed the same actor positions to both real gameplay views. The actor,
+// selector and random stream remain untouched. This exercises the lens and
+// tracking math, not a simultaneous pair of player inputs.
+struct ActivityCameras {
+    RoomCameraState wide,follow;
+    bool away=false;
+    unsigned plays=0,updates=0,west=0,east=0,far_west=0,far_east=0;
+    float low=10000.f,high=-10000.f;
+    void Begin(bool outside) {
+        ++plays;
+        away=outside;
+        wide.SetFollow(true);
+        wide.SetFollow(false);
+        follow.SetFollow(false);
+        follow.SetFollow(true);
+    }
+    void Sample(const ColdRoomActor& actor,bool first) {
+        const auto position=actor.position();
+        const float x=position[0], y=position[1];
+        Check(std::isfinite(x) && std::isfinite(y) && (away || x<3700.f),"Unexpected walking area");
+        // BOOT 8650..8740 gives 507.4 extra units on both sides at 18 degrees.
+        const float limit=away?2500.f:950.f;
+        const float expanded=limit+507.4f;
+        const auto expected=[=](float previous,float bound) {
+            const float target=std::min(bound,std::max(-bound,x));
+            return std::floor(first?target:previous*.95f+target*.05f);
+        };
+        const float normal=expected(wide.x,limit), zoom=expected(follow.x,expanded);
+        wide.Move(position,false,false,false,away);
+        follow.Move(position,false,false,false,away);
+        Check(wide.x==normal && wide.fov==30.f && wide.z==980.f,"Activity wide view diverged");
+        Check(follow.x==zoom && follow.fov==18.f && follow.z==600.f,"Activity follow view diverged");
+        for(bool pair:{false,true}) {
+            Check(std::abs(wide.FovForY(y,pair)-ExpectedLens(y,pair))<.00001f,"Activity depth outside lens curve");
+        }
+        ++updates;
+        west+=x < -limit;
+        east+=x > limit;
+        far_west+=x < -expanded;
+        far_east+=x > expanded;
+        low=std::min(low,x);
+        high=std::max(high,x);
+    }
+    void Report(unsigned scene) const {
+        Check(plays && updates>plays && far_west<=west && far_east<=east,"Empty activity camera run");
+        std::cout<<"Activity camera "<<scene<<' '<<plays<<' '<<updates<<' '<<int(std::floor(low))<<' '
+                 <<int(std::ceil(high))<<' '<<west<<' '<<east<<' '<<far_west<<' '<<far_east<<'\n';
+    }
+};
+Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr,ActivityCameras* cameras=nullptr) {
     Check(v.actor.RequestActivity(id) && !v.actor.command_ready(),"Could not queue activity");
     Check(!v.actor.RequestActivity(id),"A queued activity accepted a second reservation");
     unsigned ready=0;
@@ -172,6 +221,7 @@ Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr) {
         Update(v);
         Check(v.actor.started_activity()==(tick==1?std::optional<unsigned>(id):std::nullopt),
               "Activity start count");
+        if(cameras) cameras->Sample(v.actor,tick==1);
         if(!ready && v.actor.command_ready()) ready=tick;
         if(ready && tick==ready+pause) {
             if(first_ready) *first_ready=ready;
@@ -191,10 +241,12 @@ Node Play(Node v,unsigned id,unsigned pause,unsigned* first_ready=nullptr) {
 // every registered background for the scene. The copy can navigate to
 // the conversation without changing the state used for the next row.
 struct Approaches {
+    ActivityCameras cameras;
     std::vector<RoomMesh> meshes;
     unsigned rows=0, inside=0, direct=0, blocked=0;
     std::map<unsigned,std::string> paths,prepared;
     void Report(unsigned scene) const {
+        cameras.Report(scene);
         std::cout<<"Activity routes "<<scene;
         for(const auto& [index,marks]:paths) {
             std::cout<<' '<<index<<'.'<<marks;
@@ -274,7 +326,7 @@ struct Approaches {
     // RNG and timing. For the four rows per companion without a producer for
     // 62, keep the selector input separate from the idle motion probe.
     void CheckMoods(const Node& base,const Roster& roster,unsigned index,
-                    const RoomActivitySelector& selector,Engine rng,bool first,bool separate=false) const {
+                    const RoomActivitySelector& selector,Engine rng,bool first,bool separate=false) {
         const auto& row=roster[index];
         const auto [prior,pose,tv]=base.key();
         const int period=FirstBit(row[4]);
@@ -306,7 +358,8 @@ struct Approaches {
             }
             Check(bool(command),"No matching mood draw");
             unsigned ready=0;
-            auto ending=Play(std::move(trial),separate?row[1]:*command,30,&ready);
+            cameras.Begin(row[0]!=0);
+            auto ending=Play(std::move(trial),separate?row[1]:*command,30,&ready,&cameras);
             std::string approach;
             Trace(ending,index,&approach);
             results+=" "+std::to_string(mood)+"."+std::to_string(ready)+"."+approach;
@@ -318,7 +371,7 @@ struct Approaches {
 // A separate actor setup can produce a state absent from the idle walk.
 // Keep draws local so this probe cannot change the traversal or its order.
 Node FollowSetup(Node v,unsigned setup,const Roster& rows,unsigned index,
-                 const RoomActivitySelector& selector,Engine draws,const Approaches& routes) {
+                 const RoomActivitySelector& selector,Engine draws,Approaches& routes) {
     const auto& row=rows[index];
     const int period=FirstBit(row[4]),mood=FirstBit(row[5]);
     v.actor.SetMood(mood);
