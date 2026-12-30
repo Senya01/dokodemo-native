@@ -135,6 +135,31 @@ struct Node {
     bool tv;
     State key() const { return {actor.source_field58(),actor.source_field50(),tv}; }
 };
+// The depth keys are continuous even immediately below 3000. Use a
+// separate expression on the original input to catch premature rounding
+// of the interval index, especially at the last segment.
+float ExpectedLens(float y,bool paired) {
+    if(paired) return 28.f-std::clamp(y,0.f,1200.f)*.005f;
+    if(y<=-1000.f) return 23.f;
+    if(y<0.f) return 18.f-y*.005f;
+    if(y<2000.f) return 18.f-y*.0025f;
+    if(y<3000.f) return 13.f-(y-2000.f)*.002f;
+    return 11.f;
+}
+void CheckLensEdges() {
+    for(bool paired:{false,true}) for(float key:{-1000.f,0.f,1200.f,2000.f,3000.f}) {
+        for(float depth:{key-.125f,key-.049f,std::nextafter(key,-5000.f),
+                         key,std::nextafter(key,5000.f),key+.049f,key+.125f}) {
+            RoomCameraState camera;
+            camera.Move({0.f,depth},!paired,false,paired,false);
+            if(std::abs(camera.target_fov-ExpectedLens(depth,paired))>.00001f) {
+                std::cout<<"Conversation depth "<<depth<<" returned "<<camera.target_fov
+                         <<" instead of "<<ExpectedLens(depth,paired)<<std::endl;
+                Check(false,"Conversation lens discontinuity");
+            }
+        }
+    }
+}
 void Update(Node& v) {
     if(!v.actor.Advance()) throw std::runtime_error("Activity failed: "+v.actor.error());
     if(auto flag=v.actor.game28_write()) v.tv=*flag!=0;
@@ -440,6 +465,7 @@ void Walk(const Roster& rows, const RoomActivitySelector& selector,Engine& rng,
 
 void Verify(const std::filesystem::path& game,unsigned species) {
     Check(species<5,"Unknown companion");
+    CheckLensEdges();
     const auto directory=game/"assets/game/post-profile";
     RoomActivitySelector selector;
     std::string error;

@@ -4129,3 +4129,7 @@ Select any activity to see the measured times for each eligible mood. The map un
 ## Compare eligible moods in the activity maps
 
 Timing by mood keeps the same row order in the README and in the interactive map. Of 4,753 rows with more than one eligible mood, 962 change only the ready time, 1,355 only the approach time and 799 both. The remaining 1,637 keep both times. Another 2,565 rows admit only one mood, so no comparison is possible there.
+
+## Conversation zoom near the depth keys
+
+The conversation camera now rounds down to tenths when it chooses a depth interval. It interpolates the original coordinate between the two matching angles. Rounding to the nearest tenth could choose the next interval early or jump to the default 30 degrees just below the deepest key. The game and the actor tests share the same camera code. Each companion checks 70 depth and framing combinations, including the floats immediately before and after each key. These boundary inputs are controlled examples.

@@ -39,6 +39,7 @@
 #include "room_memories_renderer.h"
 #include "room_conversation_flow.h"
 #include "room_activity_phase.h"
+#include "room_camera.h"
 #include "room_activity_selector.h"
 #include "room_inventory.h"
 #include "room_inventory_renderer.h"
@@ -235,130 +236,6 @@ Matrix RoomCamera(float x, float z, float fov, float distance=4400.f) {
     const float z_shift = -2.f * far_z * near_z / (far_z - near_z);
     return {fx, 0, 0, 0, 0, 0, z_scale, 1, 0, fy, 0, 0, -x * fx, -z * fy, distance * z_scale + z_shift, distance};
 }
-struct RoomCameraState {
-    float x = 0, z = 980, fov = 30;
-    float from_x = 0, from_z = 0, from_fov = 0, target_fov = 0, ratio = 0;
-    enum class Mode { wide, approaching, close, retreating, following };
-    Mode mode = Mode::wide;
-    float wide_target_x = 0;
-    bool paired = false;
-    // CT2871/2925/2585/246B/2501 is independent of GAME44's dialogue view.
-    bool follow = false, first_sample = false;
-    unsigned room_motion = 0;
-
-    void SetFollow(bool active) {
-        if (active == follow) return; // NEKO 206D, ROBO 206E, others 2083.
-        follow = active;
-        // GAME80 at 1D328 calls 8794 or 87C0. Both restart tracking at
-        // full weight (8110). The actor target is 600 high (94DC).
-        first_sample = true;
-        paired = false;
-        mode = active ? Mode::following : Mode::wide;
-        fov = active ? 18.f : 30.f;
-        z = active ? 600.f : 980.f;
-    }
-
-    static float HorizontalTarget(float position, bool away, float padding) {
-        // 82A8 and 8650 select DATA+D30, D38 or D40.
-        if (away) return std::clamp(position,-2500.f-padding,2500.f+padding);
-        if (position>3700.f) return std::clamp(position,3700.f-padding,4500.f+padding);
-        return std::clamp(position,-950.f-padding,950.f+padding);
-    }
-
-    static float FovForY(float y) {
-        // 79D8 chooses between the four entries of this actor's PH1 curve.
-        // The five cold-room actor entries all point to the same table.
-        constexpr float depths[]{-1000, 0, 2000, 3000}, fields[]{23, 18, 13, 11};
-        if (y <= depths[0])
-            return fields[0];
-        if (y >= depths[3])
-            return fields[3];
-        float key = std::nearbyint(10.f * y) * .1f;
-        for (unsigned i = 0; i < 3; ++i)
-            if (key >= depths[i] && key < depths[i + 1]) {
-                const auto t = std::clamp((y - depths[i]) / (depths[i + 1] - depths[i]), 0.f, 1.f);
-                return (1.f - t) * fields[i] + t * fields[i + 1];
-            }
-        return 30.f;
-    }
-
-    void Move(const std::array<float, 2> &point, bool request, bool return_wide,
-              bool pair_request, bool away) {
-        const bool snap = first_sample;
-        first_sample = false;
-        if (return_wide && (mode == Mode::approaching || mode == Mode::close)) {
-            // 2989 calls 206D(0,false). Clear only the script toggle so
-            // GAME44(0) can finish its normal animated return.
-            follow = false;
-            // 234F8 -> 7844 records the current pose and samples the
-            // wide horizontal clamp once before reversing the interpolation.
-            from_fov = fov;
-            from_x = x;
-            from_z = z;
-            // 78B8 uses the same scene limits as the moving wide view.
-            wide_target_x = HorizontalTarget(x, away, 0.f);
-            ratio = 1.f;
-            mode = Mode::retreating;
-        }
-        if (pair_request || (request && (mode == Mode::wide || mode == Mode::following))) {
-            // GAME44(1) -> 2352C -> 7844 captures the existing wide camera.
-            from_x = x;
-            from_z = z;
-            from_fov = fov;
-            paired=pair_request;
-            // GAME44(2) -> 23544 sets +B3 and restarts the interpolation.
-            // 7B1C reads two depth keys at DATA+D20 for a shared view.
-            target_fov = paired ? 28.f-6.f*std::clamp(point[1]/1200.f,0.f,1.f) : FovForY(point[1]);
-            ratio = 0;
-            mode = Mode::approaching;
-        }
-        // The five companions have the same -400 entry at D30E4. Both
-        // 8034 (zoom) and 809C (tracking) read it via 82F4 for GAME44(2).
-        const float subject_x = paired ? point[0] - 400.f : point[0];
-        if (mode == Mode::following) {
-            // 86B4..8740 uses abs, sqrt and floor to expand the bounds
-            // by the difference in half-angle roots, in tenths of a unit.
-            constexpr float pi = 3.14159265358979323846f;
-            const float padding = .1f*std::floor(10.f*(4400.f*std::sqrt(pi/12.f) -
-                                                        4400.f*std::sqrt(fov*pi/180.f*.5f)));
-            const float target = HorizontalTarget(point[0],away,padding);
-            x = std::floor(snap ? target : .95f*x + .05f*target); // 8578..8624
-        } else if (mode == Mode::wide) {
-            // 80F0 -> 7CB8 -> 7C3C selects the scene limits on every
-            // update, including the ones after the first full-weight sample.
-            const float target = HorizontalTarget(point[0], away, 0.f);
-            x = std::floor(snap ? target : .95f*x + .05f*target);
-        } else if (mode == Mode::approaching) {
-            // 7FCC samples 4308 with zero endpoint tangents, then advances
-            // by 1/(D98D0 * (60 / source tick scalar 2)).
-            const float s = ratio * ratio * (3.f - 2.f * ratio);
-            fov = (1.f - s) * from_fov + s * target_fov;
-            x = (1.f - s) * from_x + s * subject_x;
-            z = (1.f - s) * from_z + s * 600.f;
-            ratio += 1.f / ((2.f / 3.f) * 30.f);
-            if (ratio > 1.f) {
-                ratio = 1.f;
-                if (fov <= target_fov)
-                    mode = Mode::close;
-            }
-        } else if (mode == Mode::retreating) {
-            const float s = ratio * ratio * (3.f - 2.f * ratio);
-            fov = (1.f - s) * 30.f + s * from_fov;
-            x = (1.f - s) * wide_target_x + s * from_x;
-            z = (1.f - s) * 980.f + s * from_z;
-            ratio -= 1.f / (.833333373f * 30.f);
-            if (ratio < 0.f) {
-                ratio = 0;
-                if (fov >= 30.f)
-                    mode = Mode::wide;
-            }
-        } else {
-            // 808C -> 53E0C floors both held views. Rounding to nearest
-            // can leave the pair ten units off centre indefinitely.
-            x = std::floor(.95f * x + .05f * subject_x);
-        }
-    }
-};
 
 } // namespace
 
