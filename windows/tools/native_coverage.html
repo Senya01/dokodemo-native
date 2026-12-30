@@ -7195,6 +7195,11 @@ dialog #close {display:block}
           :data.lines.length?"The room dispatcher names this ID. Each branch has its own conditions."
           :"No direct ID comparison in the room dispatcher. Other controllers may handle this route.");
         if (!data.owner_line) detail.append(el("p",note,"readout"));
+        if (data.fallback && data.checks?.includes("game-room-talk-state")) {
+          detail.append(el("p",v.default_slots_verified
+            ? "A controlled test verified the next byte, frame and child dispatch for this slot. Ordinary visits are counted separately."
+            : "Source branch only. No current slot measurement is available from the linked test.","muted"));
+        }
         if (data.owner && !data.owner_line) linkToFile(data.owner,[]);
         if (data.conversations?.length) {
           rows("Reached on first attempt",data.conversations.map(testId));

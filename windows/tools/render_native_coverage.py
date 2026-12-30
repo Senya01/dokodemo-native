@@ -147,6 +147,23 @@ def owner_line(source, function, expression):
     return 1 + code.count("\n", 0, start + body.index(expression))
 
 
+def default_slots_verified(status):
+    """The isolated default-slot checks are separate from ordinary dispatch."""
+    from native_code_inventory import DEFAULT_BYTES
+
+    name = "game-room-talk-state"
+    if (not status["run"] or status["stale"] or not status["verified_targets"]
+            or status["tests"].get(name) != "passed"):
+        return False
+    row = status["run"]["tests"].get(name, {})
+    if (row.get("state") != "passed" or row.get("programs") != ["room-talk-state-tests.exe"]
+            or row.get("scripts") != ["test_room_text.py"]):
+        return False
+    observed = {k: v for k, v in row["observations"].items() if k.startswith("ksc_default_slot_")}
+    return (observed == {f"ksc_default_slot_{op}": 1 for op in DEFAULT_BYTES}
+            and all(type(value) is int for value in observed.values()))
+
+
 def direct_conversations(code, run, current):
     """Show direct dispatch separately from implementation and acceptance."""
     names = ("opcodes", "builtins", "game_services")
@@ -388,6 +405,7 @@ def build(boot=None, record=RUN, local=None):
     run = load_json(record) if record.is_file() else None
     status = verification(ROOT, {"groups": data["groups"]}, plan, run, local)
     status["layout"] = case_layout(status["tests"])
+    status["default_slots_verified"] = default_slots_verified(status)
     status["questions"] = conversation_results(status)
     status["programs"] = (program_summary(run["tests"], run.get("script_coverage"))
                           if run and not status["stale"] and status["verified_targets"] else {})

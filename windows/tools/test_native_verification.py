@@ -3794,9 +3794,11 @@ class JournalTests(unittest.TestCase):
             for p in (37, 56, 57, 58, 59, 60, 66, 67, 68, 69):
                 lines.append(f"route_commands actor={i} profile={p} total={size} seen=1 mask={mask.hex()}")
         self.assertEqual(room_test_traces(lines), [lines[i:i+10] for i in range(0, 50, 10)])
+        slots = {}
         def read(rows, runner=command):
-            return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner)
+            return checked_trace(PARTNER_TEST, prefix+"accepted\n"+"\n".join(rows), runner, slots=slots)
         self.assertEqual(read(lines), "accepted")
+        self.assertEqual(slots, {"ksc_default_slot_8": 1, "ksc_default_slot_3": 1, "ksc_default_slot_0": 1})
         for rows in (lines[1:], lines + lines[:1], lines[::-1], [lines[0]]*50,
                      [lines[0], lines[2], lines[1], *lines[3:]], lines[:10]*5,
                      [*lines[:-1], lines[9]], [*lines, "roster_commands"], [*lines, "retry_commands"],
@@ -8381,6 +8383,24 @@ class ControllerMapTests(unittest.TestCase):
     def link(self, proof=None, status=None):
         return link_controllers(ROOT, self.code, status or self.status,
                                 {"GAME17": self.proof if proof is None else proof})
+
+    def test_default_slots_need_current_complete_evidence_from_the_linked_test(self):
+        from render_native_coverage import default_slots_verified
+
+        name = "game-room-talk-state"
+        probes = {f"ksc_default_slot_{op}": 1 for op in (8, 3, 0)}
+        row = dict(state="passed", programs=["room-talk-state-tests.exe"], scripts=["test_room_text.py"],
+                   observations=dict(probes, unrelated=5))
+        status = dict(run={"tests": {name: row}}, stale=[], verified_targets=True, tests={name: "passed"})
+        self.assertTrue(default_slots_verified(status))
+        for change in (dict(run=None), dict(stale=["new source"]), dict(verified_targets=False),
+                       dict(tests={name: "failed"})):
+            self.assertFalse(default_slots_verified({**status, **change}))
+        for change in (dict(observations={}), dict(observations={"ksc_default_slot_0": 1}),
+                       dict(observations=dict(probes, ksc_default_slot_3=2)),
+                       dict(observations=dict(probes, ksc_default_slot_5=1)),
+                       dict(programs=["different.exe"]), dict(scripts=["test_room_script_index.py"])):
+            self.assertFalse(default_slots_verified(dict(status, run={"tests": {name: {**row, **change}}})))
 
     def test_controller_credit_requires_one_scope_and_a_current_measurement(self):
         links = self.link()

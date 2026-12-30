@@ -4642,7 +4642,8 @@ def measured_run(name, output, command):
     # Validate the focus lines before separating them from the original
     # per-test protocol. Some protocols require an exact transcript.
     focus = read_selection_focus(name, output)
-    trace = checked_trace(name, output, command)
+    slots = {}
+    trace = checked_trace(name, output, command, slots=slots)
     if focus:
         trace = "".join(line for line in trace.splitlines(keepends=True)
                         if not line.startswith("Visible focus "))
@@ -4650,7 +4651,7 @@ def measured_run(name, output, command):
     if choices:
         trace = "".join(line for line in trace.splitlines(keepends=True)
                         if not line.startswith(prefixes))
-    return measurements(name, trace) | read_first_moves(name, output) | focus | choices
+    return measurements(name, trace) | read_first_moves(name, output) | focus | choices | slots
 
 
 def read_hall_path(output):
@@ -6268,7 +6269,7 @@ def check_word_requests(name, rows):
                 f"Word requests separated from their own route in {name}")
 
 
-def checked_trace(name, output, command):
+def checked_trace(name, output, command, *, slots=None):
     """Validate the room test's dispatch prelude without changing the saved digest."""
     rows = output.split("\n")
     check_word_requests(name, rows)
@@ -6320,6 +6321,12 @@ def checked_trace(name, output, command):
     require(positions == list(range(first, first + len(expected))) and
             rows[first:first + len(expected)] == expected,
             f"Missing or misplaced default dispatch checks in {name}")
+    # Publish one record per verified slot from the test linked by the map.
+    # Other invocations of the same prelude are not extra coverage.
+    if name == PARTNER_TEST and slots is not None:
+        for index in positions:
+            op = int(rows[index].split()[3])
+            slots[f"ksc_default_slot_{op}"] = 1
     # Keep the original trace for the cross-test union. The per-case parser
     # consumes just the gameplay transcript, after both records were checked.
     return "\n".join(row for row in rows[:first] + rows[first + len(expected):]
